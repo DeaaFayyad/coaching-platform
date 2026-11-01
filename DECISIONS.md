@@ -4,7 +4,7 @@ Log of every non-obvious choice made while planning and building. Format: **Deci
 All entries are **Proposed** until the plan is approved, then **Accepted**. New entries are appended as I build;
 reversals are recorded as new entries that supersede old ones (never silently edited).
 
-Phase 0 entries: D-001 … D-047. Phase 1 entries: D-048 … D-056 and Phase 2 entries: D-057 … D-064 (listed at the end, plus *revisions* of earlier entries noted inline).
+Phase 0 entries: D-001 … D-047. Phase 1 entries: D-048 … D-056 and Phase 2 entries: D-057 … D-064, Phase 3 entries: D-065 … D-072 (listed at the end, plus *revisions* of earlier entries noted inline).
 
 ---
 
@@ -165,3 +165,26 @@ Phase 0 entries: D-001 … D-047. Phase 1 entries: D-048 … D-056 and Phase 2 e
 **D-064 — Workout-logger scope.** Exercises added on the fly don't show "last time" numbers (only planned ones do); completed workouts are read-only (editing past logs is out of scope); RPE tracking is a per-workout toggle, defaulting on when the program prescribes RPE. The in-progress draft lives in local storage (D-021) and is cleared on finish or discard.
 
 **Bug found by rendering it (Phase 1 carry-over):** shadcn's `<CommandDialog>` in this version doesn't provide the cmdk `<Command>` context, so `<CommandInput>` threw when the dialog opened: it broke the ⌘K palette from Phase 1 as well as both new exercise pickers. All three call sites now wrap their content in `<Command>`, and `src/test/command-dialog.test.ts` fails the build if a future usage forgets.
+
+
+---
+
+## Phase 3 additions
+
+**D-065 — Recipes, meal-plan meals and saved meals are validated jsonb arrays of snapshot items, not child tables.** The data model lists `meal_plan_days` as a table (kept), but `recipe_items`, `meal_plan_meals` and `meal_plan_items` are folded into jsonb (`recipes.items`, `meal_plan_days.meals`, `saved_meals.items`). Every item already carries a nutrient snapshot and a provider reference (D-014), so there is no foreign-key integrity to lose, whole-document saves are atomic, and RLS stays tiny (two policies for a whole plan). Reads re-validate each item with Zod and drop anything invalid rather than trusting stored JSON. Trade-off: no SQL-level querying of "which plans use food X"; not needed for the MVP.
+
+**D-066 — REVISES D-016: adherence scoring is steeper.** The first version scored a client eating 25 % over target and logging less at 83 %, barely below their usual 89 %, so a coach would not notice. Found by the seed-data test. Closeness now falls to zero at a deviation of 50 % of the target (`zeroDeviation`, in `lib/nutrition/config.ts`): 10 % off scores 80 %, 25 % off 50 %. Protein stays a floor and the day weights are unchanged.
+
+**D-067 — Who computes nutrient snapshots.** For the client's diary the server always resolves the food from its provider and computes the snapshot, so the browser never supplies nutrients (except quick-add, where the client types them on purpose). Coach recipe and meal-plan builders send snapshot items that are validated by schema: a coach can only affect their own data, and the numbers come from the same search results the server returned.
+
+**D-068 — Food visibility and verification.** A coach's foods are visible to all their clients. A client's own foods go into their coach's network *unverified* and are private to the author and the coach until the coach verifies them, after which they're shared with the coach's other clients. `source` (`coach`/`client`) is set by a database trigger from who created the row, and clients cannot set `verified` (policy plus trigger). A "Needs review" filter on the coach's Foods page lists client-made foods awaiting verification.
+
+**D-069 — Progress photos.** The browser re-encodes the image (D-022), uploads it straight to the private `progress-photos` bucket under `{client_id}/…` (storage RLS: client writes, client and coach read), then calls `registerPhoto`, which checks the path, confirms the object exists, and inserts the row (the table's CHECK ties the path to the client). Reads use 5-minute signed URLs created with the caller's own session. Deleting removes the object then the row. The seed does not include demo photos (it would need binary assets); upload through the app.
+
+**D-070 — Water is a diary field and a built-in habit.** Water lives in `daily_logs.water_ml` (with the +250/+500 mL tracker on the Food tab) and is shown as a built-in "Water" habit with streaks computed from the same data, so there is one source of truth. `habit_kind` therefore has no water value; steps, sleep, tick-box and count habits are rows in `habits`.
+
+**D-071 — Targets over time and day type.** `nutrition_targets` gets a new row per effective date (history preserved, so changing targets never rewrites how past weeks are scored). The day type for a date resolves per D-015; the client can override a day ("Auto / Training day / Rest day"), which is stored in `daily_logs`.
+
+**D-072 — Review checks are computed, not stored.** The energy-mismatch (4/4/9, 10 %) and outlier checks are derived whenever an entry is read, so changing the thresholds applies retroactively. Only the coach's manual flag/correction is stored, and corrections keep the client's original values in `original_values` via a database trigger, so the audit trail can't be skipped by any code path.
+
+**UI notes from rendering it:** shadcn's `SheetContent` (bottom) and `TabsList` set their heights through `data-[side=bottom]:h-auto` and `group-data-horizontal/tabs:h-8`; overriding them needs the *same variant* (`data-[side=bottom]:h-[92dvh]`, `group-data-horizontal/tabs:h-auto`), a plain `h-[92dvh]` loses.

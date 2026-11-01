@@ -5,6 +5,62 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      body_metrics: {
+        Row: {
+          id: string;
+          client_id: string;
+          measured_on: string;
+          weight_kg: number | null;
+          body_fat_pct: number | null;
+          waist_cm: number | null;
+          hips_cm: number | null;
+          chest_cm: number | null;
+          arm_cm: number | null;
+          thigh_cm: number | null;
+          notes: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          measured_on: string;
+          weight_kg?: number | null;
+          body_fat_pct?: number | null;
+          waist_cm?: number | null;
+          hips_cm?: number | null;
+          chest_cm?: number | null;
+          arm_cm?: number | null;
+          thigh_cm?: number | null;
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          measured_on?: string;
+          weight_kg?: number | null;
+          body_fat_pct?: number | null;
+          waist_cm?: number | null;
+          hips_cm?: number | null;
+          chest_cm?: number | null;
+          arm_cm?: number | null;
+          thigh_cm?: number | null;
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "body_metrics_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       client_private: {
         Row: {
           client_id: string;
@@ -138,6 +194,44 @@ export type Database = {
           },
         ];
       };
+      daily_logs: {
+        Row: {
+          id: string;
+          client_id: string;
+          log_date: string;
+          day_type_override: Database["public"]["Enums"]["day_type"] | null;
+          water_ml: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          log_date: string;
+          day_type_override?: Database["public"]["Enums"]["day_type"] | null;
+          water_ml?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          log_date?: string;
+          day_type_override?: Database["public"]["Enums"]["day_type"] | null;
+          water_ml?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_logs_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       exercises: {
         Row: {
           id: string;
@@ -181,6 +275,332 @@ export type Database = {
             columns: ["owner_coach_id"];
             isOneToOne: false;
             referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      favourite_foods: {
+        Row: {
+          id: string;
+          client_id: string;
+          food_id: string | null;
+          provider: string;
+          provider_food_id: string;
+          name: string;
+          brand: string | null;
+          quantity: number;
+          unit: Database["public"]["Enums"]["serving_unit"];
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          food_id?: string | null;
+          provider: string;
+          provider_food_id: string;
+          name: string;
+          brand?: string | null;
+          quantity: number;
+          unit?: Database["public"]["Enums"]["serving_unit"];
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          food_id?: string | null;
+          provider?: string;
+          provider_food_id?: string;
+          name?: string;
+          brand?: string | null;
+          quantity?: number;
+          unit?: Database["public"]["Enums"]["serving_unit"];
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "favourite_foods_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "favourite_foods_food_id_fkey";
+            columns: ["food_id"];
+            isOneToOne: false;
+            referencedRelation: "foods";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      food_log_entries: {
+        Row: {
+          id: string;
+          client_id: string;
+          log_date: string;
+          meal: Database["public"]["Enums"]["meal_type"];
+          food_id: string | null;
+          provider: string | null;
+          provider_food_id: string | null;
+          name: string;
+          brand: string | null;
+          quantity: number;
+          unit: Database["public"]["Enums"]["serving_unit"];
+          kcal: number;
+          protein_g: number;
+          carbs_g: number;
+          fat_g: number;
+          fibre_g: number | null;
+          sugar_g: number | null;
+          sodium_mg: number | null;
+          is_quick_add: boolean;
+          flagged: boolean;
+          flag_reason: string | null;
+          coach_edited: boolean;
+          edited_by: string | null;
+          original_values: Json | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          log_date: string;
+          meal: Database["public"]["Enums"]["meal_type"];
+          food_id?: string | null;
+          provider?: string | null;
+          provider_food_id?: string | null;
+          name: string;
+          brand?: string | null;
+          quantity: number;
+          unit?: Database["public"]["Enums"]["serving_unit"];
+          kcal: number;
+          protein_g?: number;
+          carbs_g?: number;
+          fat_g?: number;
+          fibre_g?: number | null;
+          sugar_g?: number | null;
+          sodium_mg?: number | null;
+          is_quick_add?: boolean;
+          flagged?: boolean;
+          flag_reason?: string | null;
+          coach_edited?: boolean;
+          edited_by?: string | null;
+          original_values?: Json | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          log_date?: string;
+          meal?: Database["public"]["Enums"]["meal_type"];
+          food_id?: string | null;
+          provider?: string | null;
+          provider_food_id?: string | null;
+          name?: string;
+          brand?: string | null;
+          quantity?: number;
+          unit?: Database["public"]["Enums"]["serving_unit"];
+          kcal?: number;
+          protein_g?: number;
+          carbs_g?: number;
+          fat_g?: number;
+          fibre_g?: number | null;
+          sugar_g?: number | null;
+          sodium_mg?: number | null;
+          is_quick_add?: boolean;
+          flagged?: boolean;
+          flag_reason?: string | null;
+          coach_edited?: boolean;
+          edited_by?: string | null;
+          original_values?: Json | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "food_log_entries_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "food_log_entries_edited_by_fkey";
+            columns: ["edited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "food_log_entries_food_id_fkey";
+            columns: ["food_id"];
+            isOneToOne: false;
+            referencedRelation: "foods";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      foods: {
+        Row: {
+          id: string;
+          owner_coach_id: string;
+          created_by: string | null;
+          name: string;
+          brand: string | null;
+          barcode: string | null;
+          serving_size: number;
+          serving_unit: Database["public"]["Enums"]["serving_unit"];
+          kcal: number;
+          protein_g: number;
+          carbs_g: number;
+          fat_g: number;
+          fibre_g: number | null;
+          sugar_g: number | null;
+          sodium_mg: number | null;
+          source: string;
+          verified: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_coach_id: string;
+          created_by?: string | null;
+          name: string;
+          brand?: string | null;
+          barcode?: string | null;
+          serving_size?: number;
+          serving_unit?: Database["public"]["Enums"]["serving_unit"];
+          kcal: number;
+          protein_g?: number;
+          carbs_g?: number;
+          fat_g?: number;
+          fibre_g?: number | null;
+          sugar_g?: number | null;
+          sodium_mg?: number | null;
+          source?: string;
+          verified?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_coach_id?: string;
+          created_by?: string | null;
+          name?: string;
+          brand?: string | null;
+          barcode?: string | null;
+          serving_size?: number;
+          serving_unit?: Database["public"]["Enums"]["serving_unit"];
+          kcal?: number;
+          protein_g?: number;
+          carbs_g?: number;
+          fat_g?: number;
+          fibre_g?: number | null;
+          sugar_g?: number | null;
+          sodium_mg?: number | null;
+          source?: string;
+          verified?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "foods_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "foods_owner_coach_id_fkey";
+            columns: ["owner_coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      habit_logs: {
+        Row: {
+          id: string;
+          habit_id: string;
+          client_id: string;
+          log_date: string;
+          value: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          habit_id: string;
+          client_id: string;
+          log_date: string;
+          value: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          habit_id?: string;
+          client_id?: string;
+          log_date?: string;
+          value?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "habit_logs_habit_id_client_id_fkey";
+            columns: ["habit_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "habits";
+            referencedColumns: ["id", "client_id"];
+          },
+        ];
+      };
+      habits: {
+        Row: {
+          id: string;
+          client_id: string;
+          name: string;
+          kind: Database["public"]["Enums"]["habit_kind"];
+          target: number | null;
+          unit: string | null;
+          active: boolean;
+          position: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          name: string;
+          kind: Database["public"]["Enums"]["habit_kind"];
+          target?: number | null;
+          unit?: string | null;
+          active?: boolean;
+          position?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          name?: string;
+          kind?: Database["public"]["Enums"]["habit_kind"];
+          target?: number | null;
+          unit?: string | null;
+          active?: boolean;
+          position?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "habits_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
             referencedColumns: ["id"];
           },
         ];
@@ -232,6 +652,152 @@ export type Database = {
             columns: ["coach_id"];
             isOneToOne: false;
             referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      meal_plan_days: {
+        Row: {
+          id: string;
+          plan_id: string;
+          position: number;
+          name: string;
+          day_type: Database["public"]["Enums"]["day_type"] | null;
+          meals: Json;
+        };
+        Insert: {
+          id?: string;
+          plan_id: string;
+          position: number;
+          name: string;
+          day_type?: Database["public"]["Enums"]["day_type"] | null;
+          meals?: Json;
+        };
+        Update: {
+          id?: string;
+          plan_id?: string;
+          position?: number;
+          name?: string;
+          day_type?: Database["public"]["Enums"]["day_type"] | null;
+          meals?: Json;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meal_plan_days_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "meal_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      meal_plans: {
+        Row: {
+          id: string;
+          coach_id: string;
+          client_id: string | null;
+          is_template: boolean;
+          name: string;
+          notes: string;
+          status: Database["public"]["Enums"]["program_status"];
+          source_plan_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          client_id?: string | null;
+          is_template?: boolean;
+          name: string;
+          notes?: string;
+          status?: Database["public"]["Enums"]["program_status"];
+          source_plan_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          client_id?: string | null;
+          is_template?: boolean;
+          name?: string;
+          notes?: string;
+          status?: Database["public"]["Enums"]["program_status"];
+          source_plan_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "meal_plans_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: true;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "meal_plans_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "meal_plans_source_plan_id_fkey";
+            columns: ["source_plan_id"];
+            isOneToOne: false;
+            referencedRelation: "meal_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      nutrition_targets: {
+        Row: {
+          id: string;
+          client_id: string;
+          day_type: Database["public"]["Enums"]["day_type"];
+          kcal: number;
+          protein_g: number;
+          carbs_g: number;
+          fat_g: number;
+          fibre_g: number | null;
+          water_ml: number | null;
+          effective_from: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          day_type: Database["public"]["Enums"]["day_type"];
+          kcal: number;
+          protein_g: number;
+          carbs_g: number;
+          fat_g: number;
+          fibre_g?: number | null;
+          water_ml?: number | null;
+          effective_from: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          day_type?: Database["public"]["Enums"]["day_type"];
+          kcal?: number;
+          protein_g?: number;
+          carbs_g?: number;
+          fat_g?: number;
+          fibre_g?: number | null;
+          water_ml?: number | null;
+          effective_from?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "nutrition_targets_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
             referencedColumns: ["id"];
           },
         ];
@@ -531,6 +1097,114 @@ export type Database = {
           },
         ];
       };
+      progress_photos: {
+        Row: {
+          id: string;
+          client_id: string;
+          taken_on: string;
+          pose: Database["public"]["Enums"]["photo_pose"];
+          storage_path: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          taken_on: string;
+          pose?: Database["public"]["Enums"]["photo_pose"];
+          storage_path: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          taken_on?: string;
+          pose?: Database["public"]["Enums"]["photo_pose"];
+          storage_path?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "progress_photos_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      recipes: {
+        Row: {
+          id: string;
+          coach_id: string;
+          name: string;
+          servings: number;
+          notes: string;
+          items: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          name: string;
+          servings?: number;
+          notes?: string;
+          items?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          name?: string;
+          servings?: number;
+          notes?: string;
+          items?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "recipes_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      saved_meals: {
+        Row: {
+          id: string;
+          client_id: string;
+          name: string;
+          items: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          name: string;
+          items: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          name?: string;
+          items?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "saved_meals_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       workout_sessions: {
         Row: {
           id: string;
@@ -668,6 +1342,14 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      clone_meal_plan: {
+        Args: {
+          p_source: string;
+          p_name: string;
+          p_target_client?: string;
+        };
+        Returns: string;
+      };
       clone_program: {
         Args: {
           p_source: string;
@@ -677,6 +1359,12 @@ export type Database = {
           p_weekdays?: number[];
         };
         Returns: string;
+      };
+      save_meal_plan: {
+        Args: {
+          p: Json;
+        };
+        Returns: undefined;
       };
       save_program_tree: {
         Args: {
@@ -696,11 +1384,16 @@ export type Database = {
     };
     Enums: {
       client_status: "active" | "paused" | "archived";
+      day_type: "training" | "rest";
       equipment_type: "barbell" | "dumbbell" | "machine" | "cable" | "bodyweight" | "kettlebell" | "band" | "other";
       goal_type: "lose" | "gain" | "maintain" | "performance";
+      habit_kind: "steps" | "sleep_hours" | "custom_check" | "custom_count";
+      meal_type: "breakfast" | "lunch" | "dinner" | "snacks";
       muscle_group: "chest" | "back" | "shoulders" | "biceps" | "triceps" | "forearms" | "quads" | "hamstrings" | "glutes" | "calves" | "core" | "full_body";
+      photo_pose: "front" | "side" | "back" | "other";
       pr_type: "max_weight" | "est_1rm" | "max_reps";
       program_status: "active" | "completed" | "cancelled";
+      serving_unit: "g" | "mL" | "piece";
       user_role: "coach" | "client";
     };
     CompositeTypes: { [_ in never]: never };
@@ -717,11 +1410,16 @@ export const Constants = {
   public: {
     Enums: {
       client_status: ["active", "paused", "archived"],
+      day_type: ["training", "rest"],
       equipment_type: ["barbell", "dumbbell", "machine", "cable", "bodyweight", "kettlebell", "band", "other"],
       goal_type: ["lose", "gain", "maintain", "performance"],
+      habit_kind: ["steps", "sleep_hours", "custom_check", "custom_count"],
+      meal_type: ["breakfast", "lunch", "dinner", "snacks"],
       muscle_group: ["chest", "back", "shoulders", "biceps", "triceps", "forearms", "quads", "hamstrings", "glutes", "calves", "core", "full_body"],
+      photo_pose: ["front", "side", "back", "other"],
       pr_type: ["max_weight", "est_1rm", "max_reps"],
       program_status: ["active", "completed", "cancelled"],
+      serving_unit: ["g", "mL", "piece"],
       user_role: ["coach", "client"],
     },
   },

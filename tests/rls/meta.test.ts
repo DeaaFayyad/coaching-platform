@@ -27,6 +27,8 @@ const REVIEWED_DEFINER_FUNCTIONS = new Set([
   "app.create_client_private",
   "app.coach_owns_program",
   "app.can_read_program",
+  "app.coach_owns_meal_plan",
+  "app.can_read_meal_plan",
 ]);
 
 /** Tables that intentionally have no end-user policies (service role only). */

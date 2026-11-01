@@ -75,3 +75,10 @@ export function safeNextPath(next: string | null | undefined, fallback: string, 
   if (role && area !== role) return fallback;
   return next;
 }
+
+/** Log dates: not in the future (a day of slack for timezones) and not more than a year back. */
+export function isPlausibleLogDate(date: string, today: string): boolean {
+  const ms = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+  const diffDays = Math.round((ms(date) - ms(today)) / 86_400_000);
+  return diffDays <= 1 && diffDays >= -365;
+}

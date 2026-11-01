@@ -53,6 +53,47 @@ export const F = {
   prA1: id(621),
   prA2: id(622),
   prB1: id(623),
+  // nutrition
+  foodA: id(701), // made by coach A
+  foodA1: id(702), // made by client A1, not yet verified
+  foodA1v: id(703), // made by client A1, verified by coach A (shared)
+  foodB: id(704),
+  recipeA: id(711),
+  recipeB: id(712),
+  planTemplateA: id(721),
+  planA1: id(722),
+  planB1: id(723),
+  planDayTemplateA: id(731),
+  planDayA1: id(732),
+  planDayB1: id(733),
+  targetA1: id(741),
+  targetA2: id(742),
+  targetB1: id(743),
+  logA1: id(751),
+  logA2: id(752),
+  logB1: id(753),
+  entryA1: id(761),
+  entryA2: id(762),
+  entryB1: id(763),
+  favA1: id(771),
+  favA2: id(772),
+  favB1: id(773),
+  mealA1: id(781),
+  mealA2: id(782),
+  mealB1: id(783),
+  // progress and habits
+  metricA1: id(791),
+  metricA2: id(792),
+  metricB1: id(793),
+  photoA1: id(801),
+  photoA2: id(802),
+  photoB1: id(803),
+  habitA1: id(811),
+  habitA2: id(812),
+  habitB1: id(813),
+  habitLogA1: id(821),
+  habitLogA2: id(822),
+  habitLogB1: id(823),
 } as const;
 
 export type ActorKey = "coachA" | "coachB" | "a1" | "a2" | "b1" | "stranger" | "anon";
@@ -92,6 +133,7 @@ export async function seedFixtures(db: PGlite): Promise<void> {
       ('${F.inviteB1}', '${F.clientB1}', '${F.coachB}', 'b1@test.local', 'hash-b1', now() + interval '14 days', now());
   `);
   await seedTraining(db);
+  await seedNutritionAndProgress(db);
 }
 
 
@@ -138,5 +180,79 @@ async function seedTraining(db: PGlite): Promise<void> {
       ('${F.prA1}', '${F.clientA1}', '${F.sessA1}', '${F.exGlobal}', 'max_weight', 60, true, current_date),
       ('${F.prA2}', '${F.clientA2}', '${F.sessA2}', '${F.exGlobal}', 'max_weight', 50, true, current_date),
       ('${F.prB1}', '${F.clientB1}', '${F.sessB1}', '${F.exGlobal}', 'max_weight', 70, true, current_date);
+  `);
+}
+
+
+/** Phase 3: foods, recipes, meal plans, targets, diary, favourites, progress, photos (+ storage objects), habits. */
+async function seedNutritionAndProgress(db: PGlite): Promise<void> {
+  const item = '[{"id":"i1","name":"Chicken","quantity":150,"unit":"g","kcal":248,"protein_g":46.5,"carbs_g":0,"fat_g":5.4}]';
+  await db.exec(`
+    insert into public.foods (id, owner_coach_id, created_by, name, kcal, protein_g, verified) values
+      ('${F.foodA}', '${F.coachA}', '${F.coachA}', 'Coach A Oats', 380, 13, false),
+      ('${F.foodA1}', '${F.coachA}', '${F.a1}', 'A1 Home Shake', 250, 30, false),
+      ('${F.foodA1v}', '${F.coachA}', '${F.a1}', 'A1 Verified Wrap', 420, 28, true),
+      ('${F.foodB}', '${F.coachB}', '${F.coachB}', 'Coach B Bar', 200, 20, false);
+
+    insert into public.recipes (id, coach_id, name, servings, items) values
+      ('${F.recipeA}', '${F.coachA}', 'Recipe A', 2, '${item}'),
+      ('${F.recipeB}', '${F.coachB}', 'Recipe B', 2, '${item}');
+
+    insert into public.meal_plans (id, coach_id, client_id, is_template, name) values
+      ('${F.planTemplateA}', '${F.coachA}', null, true, 'Plan template A'),
+      ('${F.planA1}', '${F.coachA}', '${F.clientA1}', false, 'Plan for A1'),
+      ('${F.planB1}', '${F.coachB}', '${F.clientB1}', false, 'Plan for B1');
+    insert into public.meal_plan_days (id, plan_id, position, name, day_type, meals) values
+      ('${F.planDayTemplateA}', '${F.planTemplateA}', 0, 'Training day', 'training', '[{"id":"m1","name":"Breakfast","items":${item}}]'),
+      ('${F.planDayA1}', '${F.planA1}', 0, 'Training day', 'training', '[{"id":"m1","name":"Breakfast","items":${item}}]'),
+      ('${F.planDayB1}', '${F.planB1}', 0, 'Training day', 'training', '[]');
+
+    insert into public.nutrition_targets (id, client_id, day_type, kcal, protein_g, carbs_g, fat_g, effective_from) values
+      ('${F.targetA1}', '${F.clientA1}', 'training', 2600, 180, 300, 70, '2026-10-01'),
+      ('${F.targetA2}', '${F.clientA2}', 'training', 2200, 150, 250, 65, '2026-10-01'),
+      ('${F.targetB1}', '${F.clientB1}', 'training', 2800, 200, 320, 80, '2026-10-01');
+
+    insert into public.daily_logs (id, client_id, log_date, water_ml) values
+      ('${F.logA1}', '${F.clientA1}', '2026-11-01', 1500),
+      ('${F.logA2}', '${F.clientA2}', '2026-11-01', 1000),
+      ('${F.logB1}', '${F.clientB1}', '2026-11-01', 2000);
+
+    insert into public.food_log_entries (id, client_id, log_date, meal, provider, provider_food_id, name, quantity, unit, kcal, protein_g, carbs_g, fat_g) values
+      ('${F.entryA1}', '${F.clientA1}', '2026-11-01', 'breakfast', 'placeholder', 'rolled-oats', 'Rolled oats', 80, 'g', 303, 10.4, 48, 5.6),
+      ('${F.entryA2}', '${F.clientA2}', '2026-11-01', 'lunch', 'placeholder', 'chicken-breast', 'Chicken breast', 150, 'g', 248, 46.5, 0, 5.4),
+      ('${F.entryB1}', '${F.clientB1}', '2026-11-01', 'dinner', 'placeholder', 'salmon', 'Salmon', 160, 'g', 330, 35, 0, 19);
+
+    insert into public.favourite_foods (id, client_id, provider, provider_food_id, name, quantity, unit) values
+      ('${F.favA1}', '${F.clientA1}', 'placeholder', 'banana', 'Banana', 1, 'piece'),
+      ('${F.favA2}', '${F.clientA2}', 'placeholder', 'banana', 'Banana', 1, 'piece'),
+      ('${F.favB1}', '${F.clientB1}', 'placeholder', 'banana', 'Banana', 1, 'piece');
+
+    insert into public.saved_meals (id, client_id, name, items) values
+      ('${F.mealA1}', '${F.clientA1}', 'Usual brekkie', '${item}'),
+      ('${F.mealA2}', '${F.clientA2}', 'Usual brekkie', '${item}'),
+      ('${F.mealB1}', '${F.clientB1}', 'Usual brekkie', '${item}');
+
+    insert into public.body_metrics (id, client_id, measured_on, weight_kg) values
+      ('${F.metricA1}', '${F.clientA1}', '2026-11-01', 82.4),
+      ('${F.metricA2}', '${F.clientA2}', '2026-11-01', 64.0),
+      ('${F.metricB1}', '${F.clientB1}', '2026-11-01', 91.2);
+
+    insert into public.progress_photos (id, client_id, taken_on, pose, storage_path) values
+      ('${F.photoA1}', '${F.clientA1}', '2026-11-01', 'front', '${F.clientA1}/p1.jpg'),
+      ('${F.photoA2}', '${F.clientA2}', '2026-11-01', 'front', '${F.clientA2}/p1.jpg'),
+      ('${F.photoB1}', '${F.clientB1}', '2026-11-01', 'front', '${F.clientB1}/p1.jpg');
+    insert into storage.objects (bucket_id, name) values
+      ('progress-photos', '${F.clientA1}/p1.jpg'),
+      ('progress-photos', '${F.clientA2}/p1.jpg'),
+      ('progress-photos', '${F.clientB1}/p1.jpg');
+
+    insert into public.habits (id, client_id, name, kind, target, unit) values
+      ('${F.habitA1}', '${F.clientA1}', 'Steps', 'steps', 10000, 'steps'),
+      ('${F.habitA2}', '${F.clientA2}', 'Steps', 'steps', 10000, 'steps'),
+      ('${F.habitB1}', '${F.clientB1}', 'Steps', 'steps', 10000, 'steps');
+    insert into public.habit_logs (id, habit_id, client_id, log_date, value) values
+      ('${F.habitLogA1}', '${F.habitA1}', '${F.clientA1}', '2026-11-01', 9000),
+      ('${F.habitLogA2}', '${F.habitA2}', '${F.clientA2}', '2026-11-01', 7000),
+      ('${F.habitLogB1}', '${F.habitB1}', '${F.clientB1}', '2026-11-01', 12000);
   `);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { acceptInviteSchema, loginSchema, resetPasswordSchema, signupSchema } from "./auth";
 import { createClientSchema, clientPrivateSchema } from "./clients";
-import { parseTags, safeNextPath } from "./common";
+import { isPlausibleLogDate, parseTags, safeNextPath } from "./common";
 
 describe("parseTags", () => {
   it("trims, drops blanks and de-duplicates case-insensitively while keeping order", () => {
@@ -87,5 +87,18 @@ describe("client schemas", () => {
     expect(clientPrivateSchema.safeParse({ client_id: id, notes: "", tags: "", renewal_date: "" }).success).toBe(true);
     expect(clientPrivateSchema.safeParse({ client_id: "nope", notes: "", tags: "" }).success).toBe(false);
     expect(clientPrivateSchema.safeParse({ client_id: id, notes: "x".repeat(20001), tags: "" }).success).toBe(false);
+  });
+});
+
+describe("isPlausibleLogDate", () => {
+  it("allows today, a day of timezone slack, and up to a year back", () => {
+    expect(isPlausibleLogDate("2026-11-02", "2026-11-02")).toBe(true);
+    expect(isPlausibleLogDate("2026-11-03", "2026-11-02")).toBe(true);
+    expect(isPlausibleLogDate("2025-11-02", "2026-11-02")).toBe(true);
+  });
+
+  it("rejects the future and the distant past", () => {
+    expect(isPlausibleLogDate("2026-11-04", "2026-11-02")).toBe(false);
+    expect(isPlausibleLogDate("2025-11-01", "2026-11-02")).toBe(false);
   });
 });

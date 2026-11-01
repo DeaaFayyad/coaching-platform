@@ -140,6 +140,9 @@ interface ClientPlan {
   gain: number;
 }
 
+/** Scheduled training weekdays (0 = Monday) for a demo client's program; nutrition targets key off these. */
+export const weekdaysFor = (slug: string): number[] => PLAN[slug]?.template.weekdays ?? [];
+
 const PLAN: Record<string, ClientPlan> = {
   mia: { template: UPPER_LOWER, factor: 0.55, gain: 0.02 },
   liam: { template: UPPER_LOWER, factor: 1.3, gain: 0.02 },

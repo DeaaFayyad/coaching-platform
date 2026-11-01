@@ -1,15 +1,38 @@
 import type { Metadata } from "next";
-import { CalendarCheckIcon } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
+import Link from "next/link";
+import { ChevronRightIcon, DumbbellIcon, UtensilsIcon } from "lucide-react";
+import { HabitList } from "@/components/habits/habit-list";
+import { StartSessionButton } from "@/components/client/start-session-button";
+import { CalorieRing, MacroBar } from "@/components/nutrition/macro-widgets";
+import { MetricsForm } from "@/components/progress/metrics-form";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireClient } from "@/lib/auth/session";
+import { getHabits } from "@/lib/data/habits";
+import { getDayView } from "@/lib/data/nutrition";
+import { getClientTraining } from "@/lib/data/training";
 import { formatDMY, todayIn } from "@/lib/format/au";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Today" };
 
 export default async function ClientTodayPage() {
   const ctx = await requireClient();
-  const firstName = ctx.client.full_name.split(/\s+/)[0];
+  const supabase = await createClient();
   const today = todayIn(ctx.profile.timezone);
+  const firstName = ctx.client.full_name.split(/\s+/)[0];
+
+  const [training, day, habits, weighedToday] = await Promise.all([
+    getClientTraining(supabase, ctx.client.id, today),
+    getDayView(supabase, ctx.client.id, today),
+    getHabits(supabase, ctx.client.id, today),
+    supabase.from("body_metrics").select("weight_kg").eq("client_id", ctx.client.id).eq("measured_on", today).maybeSingle(),
+  ]);
+
+  const week = training.week;
+  const nextDay = week?.days.find((d) => d.dayId === week.nextDayId);
+  const t = day.targets;
+  const total = day.totals.total;
 
   return (
     <div className="grid gap-5">
@@ -17,11 +40,82 @@ export default async function ClientTodayPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Hi {firstName}</h1>
         <p className="text-sm text-muted-foreground">{formatDMY(today)}</p>
       </div>
-      <EmptyState
-        icon={CalendarCheckIcon}
-        title="Nothing scheduled yet"
-        description={`${ctx.coachName} will add your training, meals and check-ins here. You'll get an email when something is ready.`}
-      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <DumbbellIcon className="size-5 text-primary" aria-hidden /> Today&apos;s workout
+          </CardTitle>
+          <CardDescription>
+            {training.program && week ? `${training.program.name}${week.phase === "active" ? ` · week ${week.weekIndex + 1} of ${week.totalWeeks}` : ""}` : "No program yet"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          {!training.program || !week ? (
+            <p className="text-sm text-muted-foreground">{ctx.coachName} hasn&apos;t assigned a program yet. You can still log your own workout.</p>
+          ) : week.phase === "not_started" ? (
+            <p className="text-sm text-muted-foreground">Your program starts on {formatDMY(training.program.startDate)}.</p>
+          ) : week.phase === "finished" ? (
+            <p className="text-sm text-muted-foreground">You&apos;ve finished this program. Ask {ctx.coachName} what&apos;s next.</p>
+          ) : nextDay ? (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-lg font-semibold">{nextDay.name}</p>
+                <Badge variant={nextDay.state === "missed" ? "destructive" : "secondary"}>{nextDay.state === "due_today" ? "Today" : nextDay.state === "in_progress" ? "In progress" : nextDay.state === "missed" ? "Missed" : "Up next"}</Badge>
+              </div>
+              <StartSessionButton dayId={nextDay.dayId}>{nextDay.state === "in_progress" ? "Resume workout" : "Start workout"}</StartSessionButton>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">All {week.days.length} workouts done this week. Nice work!</p>
+          )}
+          <Link href="/client/train" className="inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline">
+            See your week <ChevronRightIcon className="size-4" aria-hidden />
+          </Link>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <UtensilsIcon className="size-5 text-primary" aria-hidden /> Food
+          </CardTitle>
+          <CardDescription>{t ? `${day.dayType === "training" ? "Training" : "Rest"} day targets` : "Targets not set yet"}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <div className="flex items-center gap-4">
+            <CalorieRing eaten={total.kcal} target={t?.kcal ?? null} size={120} />
+            <div className="grid min-w-0 flex-1 gap-3">
+              <MacroBar label="Protein" eaten={total.proteinG} target={t?.proteinG ?? null} floor />
+              <MacroBar label="Carbs" eaten={total.carbsG} target={t?.carbsG ?? null} />
+              <MacroBar label="Fat" eaten={total.fatG} target={t?.fatG ?? null} />
+            </div>
+          </div>
+          <Link href="/client/food" className="inline-flex h-12 items-center justify-center rounded-lg bg-primary px-4 text-base font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            Log food
+          </Link>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Habits</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <HabitList habits={habits} date={today} />
+        </CardContent>
+      </Card>
+
+      {weighedToday.data?.weight_kg == null ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Log your weight</CardTitle>
+            <CardDescription>It only takes a moment, and it helps your coach spot trends.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <MetricsForm today={today} />
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   );
 }

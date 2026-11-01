@@ -3,36 +3,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEMO_CLIENTS, COACH, clientEmail } from "../../scripts/seed/identity";
 import { buildTrainingData, stableId, type TrainingData } from "../../scripts/seed/training";
 import { as, createTestDb } from "../rls/harness";
+import { insertRows as insertRowsInto } from "./helpers";
 
 const TODAY = "2026-11-04"; // a Wednesday
 const COACH_ID = stableId("coach");
 
 let db: PGlite;
 let data: TrainingData;
+const insertRows = (table: string, rows: object[]) => insertRowsInto(db, table, rows);
 let input: Parameters<typeof buildTrainingData>[0];
 const clientId = (slug: string) => stableId("client", slug);
-
-/** Multi-row insert, grouping rows by their column set so omitted columns keep their DB defaults. */
-async function insertRows(table: string, rows: object[]) {
-  const groups = new Map<string, Record<string, unknown>[]>();
-  for (const row of rows as Record<string, unknown>[]) {
-    const key = Object.keys(row).sort().join(",");
-    groups.set(key, [...(groups.get(key) ?? []), row]);
-  }
-  for (const [key, group] of groups) {
-    const cols = key.split(",");
-    for (let i = 0; i < group.length; i += 400) {
-      const chunk = group.slice(i, i + 400);
-      const params: unknown[] = [];
-      const tuples = chunk.map((row) => `(${cols.map((c) => {
-        const v = row[c];
-        params.push(Array.isArray(v) ? `{${v.join(",")}}` : (v ?? null));
-        return `$${params.length}`;
-      }).join(",")})`);
-      await db.query(`insert into public.${table} (${cols.join(",")}) values ${tuples.join(",")}`, params);
-    }
-  }
-}
 
 beforeAll(async () => {
   db = await createTestDb();

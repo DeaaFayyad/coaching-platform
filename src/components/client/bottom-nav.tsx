@@ -1,6 +1,6 @@
 "use client";
 
-import { DumbbellIcon, HomeIcon, UserIcon, type LucideIcon } from "lucide-react";
+import { DumbbellIcon, HomeIcon, TrendingUpIcon, UserIcon, UtensilsIcon, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -12,10 +12,12 @@ interface Tab {
   exact?: boolean;
 }
 
-/** Grows as phases land: Food, Progress, Chat. */
+/** Grows as phases land: Chat. */
 export const CLIENT_TABS: Tab[] = [
   { href: "/client", label: "Today", icon: HomeIcon, exact: true },
   { href: "/client/train", label: "Train", icon: DumbbellIcon },
+  { href: "/client/food", label: "Food", icon: UtensilsIcon },
+  { href: "/client/progress", label: "Progress", icon: TrendingUpIcon },
   { href: "/client/account", label: "Account", icon: UserIcon },
 ];
 
