@@ -4,7 +4,7 @@ A coaching platform for online fitness coaches and personal trainers. Coaches ma
 
 Built with Next.js 16 (App Router), TypeScript, Tailwind 4, shadcn/ui and Supabase (Postgres, Auth, Storage, Realtime) with Row Level Security on every table.
 
-> **Status:** Phase 1 of 6 (foundations: auth, roles, RLS with tests, client invites, app shells, seed). See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
+> **Status:** Phase 2 of 6 done (foundations, then training: exercise library, program builder, assigning, workout logging, PRs). See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
 
 ## Quick start (about 10 minutes)
 

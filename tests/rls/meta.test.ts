@@ -25,6 +25,8 @@ const REVIEWED_DEFINER_FUNCTIONS = new Set([
   "app.is_coach_of_profile",
   "app.is_client_of_coach",
   "app.create_client_private",
+  "app.coach_owns_program",
+  "app.can_read_program",
 ]);
 
 /** Tables that intentionally have no end-user policies (service role only). */
@@ -84,6 +86,20 @@ describe("RLS meta checks (these fail the build if a table ships without coverag
     const fns = await rows<{ proname: string }>(`
       select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.prosecdef`);
+    expect(fns).toEqual([]);
+  });
+
+  it("no function in `public` (an API-callable RPC) is executable by anon", async () => {
+    const fns = await rows<{ proname: string }>(`
+      select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prokind = 'f' and has_function_privilege('anon', p.oid, 'execute')`);
+    expect(fns.map((f) => f.proname)).toEqual([]);
+  });
+
+  it("every RPC in `public` is SECURITY INVOKER, so RLS governs what it can touch", async () => {
+    const fns = await rows<{ proname: string }>(`
+      select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prokind = 'f' and p.prosecdef`);
     expect(fns).toEqual([]);
   });
 

@@ -17,6 +17,11 @@ export type ActionState<T = undefined> =
       values?: Record<string, string>;
     };
 
+/** Result of a programmatic (non-form) action called from client code with a plain object. */
+export type ActionResult<T = undefined> =
+  | { ok: true; data: T }
+  | { ok: false; message: string; fieldErrors?: Record<string, string[] | undefined> };
+
 export const idle: ActionState<never> = { status: "idle" };
 
 const NEVER_ECHO = /password|confirm|token|secret/i;
@@ -93,6 +98,29 @@ export function formAction<S extends z.ZodType, T = undefined>(
       }
       log.error(`action.${name}.failed`, { code: errorCode(error) });
       return { status: "error", message: "Something went wrong. Please try again.", values: echoValues(raw) };
+    }
+  };
+}
+
+/**
+ * Like formAction, but for actions called directly from client code with a typed object
+ * (e.g. saving the program builder, finishing a workout).
+ */
+export function jsonAction<S extends z.ZodType, T = undefined>(name: string, schema: S, handler: (input: z.output<S>) => Promise<T>) {
+  return async function action(input: z.input<S>): Promise<ActionResult<T>> {
+    try {
+      const parsed = schema.safeParse(input);
+      if (!parsed.success) {
+        const flat = z.flattenError(parsed.error);
+        const first = flat.formErrors[0] ?? Object.values(flat.fieldErrors).flat()[0] ?? "Please check your entries.";
+        return { ok: false, message: String(first), fieldErrors: flat.fieldErrors as Record<string, string[]> };
+      }
+      return { ok: true, data: await handler(parsed.data) };
+    } catch (error) {
+      unstable_rethrow(error);
+      if (error instanceof UserError) return { ok: false, message: error.message, fieldErrors: error.fieldErrors };
+      log.error(`action.${name}.failed`, { code: errorCode(error) });
+      return { ok: false, message: "Something went wrong. Please try again." };
     }
   };
 }

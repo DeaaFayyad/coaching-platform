@@ -4,7 +4,7 @@ Log of every non-obvious choice made while planning and building. Format: **Deci
 All entries are **Proposed** until the plan is approved, then **Accepted**. New entries are appended as I build;
 reversals are recorded as new entries that supersede old ones (never silently edited).
 
-Phase 0 entries: D-001 … D-047. Phase 1 entries: D-048 … D-056 (listed at the end, plus two *revisions* of earlier entries noted inline).
+Phase 0 entries: D-001 … D-047. Phase 1 entries: D-048 … D-056 and Phase 2 entries: D-057 … D-064 (listed at the end, plus *revisions* of earlier entries noted inline).
 
 ---
 
@@ -142,3 +142,26 @@ Phase 0 entries: D-001 … D-047. Phase 1 entries: D-048 … D-056 (listed at th
 **D-055 — The shadcn registry's `cn` package is kept.** Current shadcn components import `cn` from the shadcn-maintained `cn` npm package (a drop-in for clsx + tailwind-merge). It is the upstream default, so future `shadcn add` calls need no rewrite.
 
 **D-056 — npm lockfile discipline.** `npm install <pkg>` after the first install silently dropped native optional dependencies (rolldown) from the lockfile, breaking Vitest. The lockfile was regenerated with a clean install and now contains all platform bindings; after adding any dependency, verify `npm test` still runs (and regenerate with `rm -rf node_modules package-lock.json && npm install` if not). CI uses `npm ci`.
+
+
+---
+
+## Phase 2 additions
+
+**D-057 — The built-in library is strength-focused (105 exercises); cardio and conditioning are out for v1.** Logging a run or ride needs time/distance fields that the set model (reps, kg, RPE) doesn't have, and half-supporting them would confuse clients. `muscle_group` therefore has no `cardio` value (adding one later is a one-line `ALTER TYPE`). Coaches can prescribe cardio in a day's notes or as a custom exercise. The library lives in a data migration (not the demo seed) so it exists in every environment.
+
+**D-058 — REFINES D-009: program-tree children carry `program_id` and composite foreign keys keep it honest.** `program_days (week_id, program_id)` and `program_exercises (day_id, program_id)` reference their parent's `(id, program_id)`, so a day can never point at a week of a different program. Policies are then a single-column check through two reviewed SECURITY DEFINER helpers (`coach_owns_program`, `can_read_program`). Position uniqueness is `DEFERRABLE INITIALLY DEFERRED` so a reorder can swap positions inside one transaction.
+
+**D-059 — Finishing a workout is one RPC; PRs are computed on the server from a PR ledger.** `save_workout` replaces the session's sets and PR rows and marks it complete atomically. The action reads prior bests from `personal_records` (which includes baselines, so no formula is duplicated in SQL), runs `detectPrs`, and passes the result to the RPC. The browser never supplies PRs. Accepted limitation: `personal_records` is client-writable under RLS (like their own sets), so a client could forge their own PRs through the API; the only person misled would be their coach, and the same is true of faking a set's weight.
+
+**D-060 — Program weeks are consecutive 7-day blocks from the start date, not calendar weeks.** A program that starts on a Wednesday has week 1 run Wednesday to Tuesday. If the number of ticked training weekdays equals the number of days in a week, day N is scheduled for the Nth weekday (so "missed" and "due today" are meaningful); otherwise the program is flexible and nothing is ever "missed". See `lib/training/schedule.ts`.
+
+**D-061 — One active program per client, enforced by a partial unique index.** Assigning a new program completes the previous one inside `clone_program`. Past programs stay readable to the client and coach for history.
+
+**D-062 — Seed data is validated against the real schema in a test.** The seed's pure `buildTrainingData` is loaded into the in-process Postgres (every constraint, FK and RLS rule applies) and checked for determinism, archetype shapes and PR-ledger consistency, because the seed can't be run against Supabase in this environment. Ids are deterministic (`stableId`), so reseeding is idempotent.
+
+**D-063 — Destructive confirmations use the browser's native `confirm()`.** Delete template, end program, remove a day/week. It's accessible, works on every device and needs no extra component; a styled dialog is a polish item.
+
+**D-064 — Workout-logger scope.** Exercises added on the fly don't show "last time" numbers (only planned ones do); completed workouts are read-only (editing past logs is out of scope); RPE tracking is a per-workout toggle, defaulting on when the program prescribes RPE. The in-progress draft lives in local storage (D-021) and is cleared on finish or discard.
+
+**Bug found by rendering it (Phase 1 carry-over):** shadcn's `<CommandDialog>` in this version doesn't provide the cmdk `<Command>` context, so `<CommandInput>` threw when the dialog opened: it broke the ⌘K palette from Phase 1 as well as both new exercise pickers. All three call sites now wrap their content in `<Command>`, and `src/test/command-dialog.test.ts` fails the build if a future usage forgets.

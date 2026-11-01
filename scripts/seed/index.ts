@@ -13,6 +13,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/db/types";
 import { seedIdentity, DEMO_DOMAIN } from "./identity";
+import { seedTraining } from "./training";
 import type { SeedContext } from "./types";
 
 async function main() {
@@ -38,6 +39,8 @@ async function main() {
 
   if (reset) await resetDemoUsers(ctx);
   const result = await seedIdentity(ctx);
+  console.log("Training:");
+  await seedTraining(ctx, result);
 
   console.log("\nDone.");
   console.log(`  Coach login:   ${result.coachEmail}`);

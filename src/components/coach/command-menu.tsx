@@ -4,7 +4,7 @@ import { SearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { COACH_NAV } from "./nav";
 
 export interface CommandClient {
@@ -41,26 +41,28 @@ export function CommandMenu({ clients }: { clients: CommandClient[] }) {
         <kbd className="hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline">⌘K</kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="Jump to a page or client…" />
-        <CommandList>
-          <CommandEmpty>No results.</CommandEmpty>
-          <CommandGroup heading="Pages">
-            {COACH_NAV.map((item) => (
-              <CommandItem key={item.href} value={`page ${item.label}`} onSelect={() => go(item.href)}>
-                <item.icon aria-hidden /> {item.label}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-          {clients.length > 0 ? (
-            <CommandGroup heading="Clients">
-              {clients.map((c) => (
-                <CommandItem key={c.id} value={`client ${c.full_name}`} onSelect={() => go(`/coach/clients/${c.id}`)}>
-                  {c.full_name}
+        <Command>
+          <CommandInput placeholder="Jump to a page or client…" />
+          <CommandList>
+            <CommandEmpty>No results.</CommandEmpty>
+            <CommandGroup heading="Pages">
+              {COACH_NAV.map((item) => (
+                <CommandItem key={item.href} value={`page ${item.label}`} onSelect={() => go(item.href)}>
+                  <item.icon aria-hidden /> {item.label}
                 </CommandItem>
               ))}
             </CommandGroup>
-          ) : null}
-        </CommandList>
+            {clients.length > 0 ? (
+              <CommandGroup heading="Clients">
+                {clients.map((c) => (
+                  <CommandItem key={c.id} value={`client ${c.full_name}`} onSelect={() => go(`/coach/clients/${c.id}`)}>
+                    {c.full_name}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
+          </CommandList>
+        </Command>
       </CommandDialog>
     </>
   );

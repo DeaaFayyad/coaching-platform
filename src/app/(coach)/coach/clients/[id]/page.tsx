@@ -1,21 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftIcon, DumbbellIcon } from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
 import { InviteBadge, StatusBadge } from "@/components/coach/client-badges";
 import { ClientPrivateForm, ClientProfileForm, InvitePanel } from "@/components/coach/client-forms";
-import { EmptyState } from "@/components/shared/empty-state";
+import { ClientTrainingCard } from "@/components/coach/client-training";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { inviteState } from "@/lib/auth/invite-token";
 import { requireCoach } from "@/lib/auth/session";
-import { formatDMY } from "@/lib/format/au";
+import { getClientTraining } from "@/lib/data/training";
+import { formatDMY, todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 import { uuidField } from "@/lib/validation/common";
 
 export const metadata: Metadata = { title: "Client" };
 
 export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireCoach();
+  const ctx = await requireCoach();
   const { id } = await params;
   if (!uuidField.safeParse(id).success) notFound();
 
@@ -37,6 +38,13 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     invite = latest ? inviteState(latest) : null;
   }
   const priv = client.client_private;
+
+  const today = todayIn(ctx.profile.timezone);
+  const [training, templatesRes] = await Promise.all([
+    getClientTraining(supabase, id, today),
+    supabase.from("programs").select("id, name").eq("is_template", true).order("name").limit(500),
+  ]);
+  if (templatesRes.error) throw templatesRes.error;
 
   return (
     <div className="grid gap-6">
@@ -96,11 +104,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         </Card>
       ) : null}
 
-      <EmptyState
-        icon={DumbbellIcon}
-        title="No activity yet"
-        description="Workouts, food logs, check-ins and messages from this client will appear here."
-      />
+      <ClientTrainingCard clientId={client.id} clientName={client.full_name} training={training} templates={templatesRes.data} today={today} />
     </div>
   );
 }

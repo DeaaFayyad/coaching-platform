@@ -1,0 +1,137 @@
+import { z } from "zod";
+import { Constants } from "@/lib/db/types";
+import { emptyToUndefined, optionalText, requiredText, uuidField, ymdField } from "./common";
+
+const muscleGroup = z.enum(Constants.public.Enums.muscle_group);
+const equipment = z.enum(Constants.public.Enums.equipment_type);
+
+// --- exercises --------------------------------------------------------------------------------------
+const httpsUrl = z
+  .string()
+  .trim()
+  .max(300, "That link is too long")
+  .refine((v) => /^https:\/\/\S+$/i.test(v), "Use a full https:// link");
+
+export const createExerciseSchema = z.object({
+  name: requiredText(80, "Name"),
+  muscle_group: muscleGroup,
+  equipment: equipment.default("other"),
+  instructions: optionalText(2000),
+  video_url: z.preprocess(emptyToUndefined, httpsUrl.optional()),
+});
+
+export const updateExerciseSchema = createExerciseSchema.extend({ id: uuidField });
+
+export const archiveExerciseSchema = z.object({
+  id: uuidField,
+  archived: z.preprocess((v) => v === "true" || v === true || v === "on", z.boolean()),
+});
+
+// --- programs ---------------------------------------------------------------------------------------
+export const createProgramSchema = z.object({
+  name: requiredText(80, "Program name"),
+  description: optionalText(1000),
+});
+
+export const programExerciseSchema = z.object({
+  id: uuidField,
+  exercise_id: uuidField,
+  sets: z.number().int("Whole sets only").min(1, "At least 1 set").max(20, "20 sets at most"),
+  reps: z.string().trim().min(1, "Enter reps, e.g. 8-10").max(20, "Keep reps short"),
+  target_load_kg: z.number().min(0).max(1000).nullable(),
+  target_rpe: z.number().min(1).max(10).nullable(),
+  rest_seconds: z.number().int().min(0).max(1800).nullable(),
+  notes: z.string().trim().max(500),
+  superset_group: z.string().trim().max(10).nullable(),
+});
+
+export const programDaySchema = z.object({
+  id: uuidField,
+  name: requiredText(60, "Day name"),
+  notes: z.string().trim().max(1000),
+  exercises: z.array(programExerciseSchema).max(40, "40 exercises per day at most"),
+});
+
+export const programWeekSchema = z.object({
+  id: uuidField,
+  name: z.string().trim().max(60).nullable(),
+  days: z.array(programDaySchema).max(14, "14 days per week at most"),
+});
+
+const weekdayList = z
+  .array(z.number().int().min(0).max(6))
+  .max(7)
+  .refine((v) => new Set(v).size === v.length, "Each weekday once");
+
+export const programTreeSchema = z
+  .object({
+    id: uuidField,
+    name: requiredText(80, "Program name"),
+    description: z.string().trim().max(1000),
+    schedule_weekdays: weekdayList,
+    weeks: z.array(programWeekSchema).min(1, "A program needs at least one week").max(52, "52 weeks at most"),
+  })
+  .superRefine((tree, ctx) => {
+    const seen = new Set<string>();
+    const note = (id: string) => {
+      if (seen.has(id)) ctx.addIssue({ code: "custom", message: "Duplicate id in program", path: [] });
+      seen.add(id);
+    };
+    for (const w of tree.weeks) {
+      note(w.id);
+      for (const d of w.days) {
+        note(d.id);
+        for (const e of d.exercises) note(e.id);
+      }
+    }
+  });
+
+export const duplicateProgramSchema = z.object({ program_id: uuidField, name: optionalText(80) });
+
+const weekdayField = z.preprocess(
+  (v) => (v === undefined || v === "" ? [] : Array.isArray(v) ? v : [v]),
+  z.array(z.coerce.number().int().min(0).max(6)).max(7),
+);
+
+export const assignProgramSchema = z.object({
+  program_id: uuidField,
+  client_id: uuidField,
+  start_date: ymdField,
+  weekdays: weekdayField,
+});
+
+export const endProgramSchema = z.object({
+  program_id: uuidField,
+  outcome: z.enum(["completed", "cancelled"]),
+});
+
+export const deleteProgramSchema = z.object({ program_id: uuidField });
+
+// --- workouts ---------------------------------------------------------------------------------------
+export const startSessionSchema = z.object({
+  program_day_id: z.preprocess(emptyToUndefined, uuidField.optional()),
+});
+
+const nullableNumber = (min: number, max: number) => z.number().min(min).max(max).nullable();
+
+export const workoutSetSchema = z.object({
+  exercise_id: uuidField,
+  program_exercise_id: uuidField.nullable(),
+  position: z.number().int().min(0).max(99),
+  set_number: z.number().int().min(1).max(100),
+  reps: z.number().int().min(0).max(500).nullable(),
+  weight_kg: nullableNumber(0, 1000),
+  rpe: nullableNumber(1, 10),
+  is_warmup: z.boolean(),
+  note: z.string().trim().max(300),
+});
+
+export const finishWorkoutSchema = z.object({
+  session_id: uuidField,
+  notes: z.string().trim().max(2000),
+  sets: z.array(workoutSetSchema).min(1, "Log at least one set before finishing").max(500),
+});
+
+export const discardSessionSchema = z.object({ session_id: uuidField });
+
+export type FinishWorkoutInput = z.infer<typeof finishWorkoutSchema>;

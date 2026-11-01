@@ -39,6 +39,8 @@ export interface Session {
   /** Run a statement inside a savepoint so a failure doesn't abort the surrounding transaction. */
   attempt: (sql: string, params?: unknown[]) => Promise<TryResult>;
   count: (table: string, where?: string, params?: unknown[]) => Promise<number>;
+  /** Switch the current transaction to another actor (e.g. superuser setup, then act as a coach). */
+  become: (actor: Actor) => Promise<void>;
 }
 
 /**
@@ -60,6 +62,17 @@ export async function as<T>(db: PGlite, actor: Actor, fn: (s: Session) => Promis
     }
 
     const session: Session = {
+      become: async (next) => {
+        await db.exec("reset role");
+        if (next.kind === "anon") await db.exec("set local role anon");
+        else if (next.kind === "authenticated") {
+          await db.exec("set local role authenticated");
+          await db.query("select set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', $2, true)", [
+            JSON.stringify({ sub: next.userId, role: "authenticated" }),
+            next.userId,
+          ]);
+        }
+      },
       query: async (sql, params) => {
         const r = await db.query(sql, params as unknown[] | undefined);
         return { rows: r.rows as never, affected: r.affectedRows ?? r.rows.length };

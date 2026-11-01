@@ -1,4 +1,4 @@
-import { LayoutDashboardIcon, SettingsIcon, UsersIcon, type LucideIcon } from "lucide-react";
+import { ClipboardListIcon, DumbbellIcon, LayoutDashboardIcon, SettingsIcon, UsersIcon, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -8,10 +8,12 @@ export interface NavItem {
   exact?: boolean;
 }
 
-/** Grows as phases land: Programs, Nutrition, Inbox, Messages, Ask. */
+/** Grows as phases land: Nutrition, Inbox, Messages, Ask. */
 export const COACH_NAV: NavItem[] = [
   { href: "/coach", label: "Today", icon: LayoutDashboardIcon, exact: true },
   { href: "/coach/clients", label: "Clients", icon: UsersIcon },
+  { href: "/coach/programs", label: "Programs", icon: ClipboardListIcon },
+  { href: "/coach/exercises", label: "Exercises", icon: DumbbellIcon },
   { href: "/coach/settings", label: "Settings", icon: SettingsIcon },
 ];
 
