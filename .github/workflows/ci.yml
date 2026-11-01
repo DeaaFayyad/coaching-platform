@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Generated DB types are in sync with migrations
+        run: |
+          npm run db:types
+          git diff --exit-code src/lib/db/types.ts
+      - run: npm run lint
+      - run: npm run typecheck
+      # Unit tests plus the RLS suite (in-process Postgres; needs no secrets or services).
+      - run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_APP_URL: http://localhost:3000

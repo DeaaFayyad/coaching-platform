@@ -1,0 +1,144 @@
+# DECISIONS
+
+Log of every non-obvious choice made while planning and building. Format: **Decision** → *Why* → *Alternatives*.
+All entries are **Proposed** until the plan is approved, then **Accepted**. New entries are appended as I build;
+reversals are recorded as new entries that supersede old ones (never silently edited).
+
+Phase 0 entries: D-001 … D-047. Phase 1 entries: D-048 … D-056 (listed at the end, plus two *revisions* of earlier entries noted inline).
+
+---
+
+## Tooling and environment
+
+**D-001 — npm as package manager.** pnpm isn't installed here and npm 11 is fine. *Alt:* install pnpm (extra setup step for you, no real gain at this size).
+
+**D-002 — One Next.js app, no monorepo, `src/` directory.** Single deployable, shared types between server and UI, simplest README. *Alt:* Turborepo workspaces (overhead with no second consumer).
+
+**D-003 — Route layout: `/coach/*` and `/client/*` in separate route groups, `/` redirects by role.** Two clear shells with their own layouts (sidebar vs bottom tabs); easy to guard in `proxy.ts`. *Alt:* single shell with role switches (muddles two very different UX targets).
+
+**D-004 — Hosted Supabase (Sydney, `ap-southeast-2`) for running the app; own SQL migration runner.** No Docker here, so `supabase start` is unavailable; hosted free tier is a 2-minute setup and keeps data in Australia. `scripts/db-migrate.ts` applies `supabase/migrations/*.sql` via `pg` (tracking table compatible in spirit with the CLI's). Migrations remain plain SQL so CLI users can `supabase db push`. *Alt:* require Docker (extra install; blocks me from running anything).
+
+**D-005 — RLS tests run on PGlite with a Supabase auth shim, applying the real migrations.** Zero infrastructure, runs in CI and on `npm test`, and lets me verify RLS in this environment. Shim provides `auth.uid()/jwt()`, roles, `storage.objects`/`foldername()`, `supabase_realtime` publication. `RLS_TEST_DATABASE_URL` runs the identical suite on real Postgres/Supabase. Known gap: PGlite isn't Supabase's exact build, so I re-run on the hosted project once creds exist. *Alt:* only test against hosted Supabase (needs creds, slow, shared state); local Homebrew Postgres only (not reproducible for you).
+
+**D-006 — Native Postgres enums; TS types generated from the migrated schema.** `scripts/gen-db-types.ts` introspects PGlite after migrations and emits `Database`-shaped types plus an enum `Constants` object, so Zod enums derive from the DB (one source of truth). If `supabase gen types` works without Docker I'll prefer it. *Alt:* text + CHECK constraints with hand-mirrored Zod enums (drift risk).
+
+**D-045 — `git init` at scaffold, one commit per phase, GitHub Actions CI (lint, typecheck, unit, RLS).** You asked for a commit after each phase. CI needs no secrets. No remote is configured or pushed to.
+
+**D-046 — Logging and analytics.** `lib/logger.ts` logs event names and IDs only; `no-console` lint in `src`; no analytics/tracking/third-party scripts; no error-reporting SaaS; `noindex` on app routes. *Why:* health data, Privacy Act mindset.
+
+**D-042 — Working name "FitnessApp".** Matches the folder; `NEXT_PUBLIC_APP_NAME` makes renaming a one-line change. No branding work until you pick a name.
+
+## Auth and data model
+
+**D-007 — Profiles and roles are created only by server code (admin client); nothing trusts `user_metadata`.** A user signing up directly against the Supabase API gets an `auth.users` row but no profile, hence no access (all policies require a profile role). Coach signup and invite acceptance are server actions. README recommends disabling open signups. *Alt:* `handle_new_user` trigger reading metadata (privilege-escalation risk).
+
+**D-008 — `clients` (shared) is split from `client_private` (coach-only: notes, tags, renewal date, `ai_excluded`).** RLS is row-level, so mixing coach-private fields into a row the client can read would leak them. *Alt:* column-level privileges (can't differ per user), or views (extra surface).
+
+**D-009 — Denormalised `client_id` on every client-written table; trees use "parent is visible" EXISTS policies.** Single-column policies are simple, fast and easy to test; trees (programs, meal plans) avoid duplication by relying on the parent's RLS. Indexed everywhere.
+
+**D-010 — Column-level limits are enforced by triggers.** Ownership columns (`coach_id`, `client_id`, `profile_id`, `role`) are immutable for non-service roles; `check_ins`, `food_log_entries`, `messages`, `profiles` get role-specific limits. RLS alone can't restrict columns by actor.
+
+**D-011 — Assigning a program or meal plan clones it into the client's own copy (`client_id` set, `is_template = false`).** Later template edits never silently change a client's plan or history. Editing a client's copy is allowed and live. *Alt:* reference the template plus overrides (complex diffing, surprising behaviour).
+
+**D-012 — The program builder saves via a `save_program_tree(jsonb)` RPC that upserts/diffs by client-generated UUIDs.** Gives atomicity (supabase-js has no multi-statement transactions) and keeps IDs stable so past `workout_sets.program_exercise_id` links survive edits (`ON DELETE SET NULL` for removed items). Runs `SECURITY INVOKER`, so RLS still applies.
+
+**D-044 — Builder reordering via up/down buttons and keyboard, not drag-and-drop, for v1.** Accessible and quick to build; dnd-kit can be added later without data-model change.
+
+**D-047 — Dates and time.** Log dates are `date` values in the **client's** timezone (default `Australia/Sydney`); instants are `timestamptz`; weeks start Monday; all conversions go through `lib/format/au.ts` with tests across AEST/AEDT changeovers.
+
+## Training
+
+**D-018 — PR rules.** Per exercise, excluding warm-ups: `max_weight` (heaviest `weight_kg` at ≥ 1 rep), `est_1rm` (Epley `w × (1 + reps/30)`, only for 1–12 reps), `max_reps` for bodyweight exercises (weight 0). A PR must beat the prior best from earlier sessions; ties don't count; the first-ever log for an exercise sets a baseline and is not celebrated (avoids noise). Detected server-side on save, stored in `personal_records`.
+
+**D-021 — In-progress workouts are drafted in local storage and restored after refresh/offline.** Gyms have poor signal; losing sets is the worst client-side failure. Synced on finish. (Local storage holds only the draft and is cleared on submit.)
+
+## Nutrition
+
+**D-013 — Placeholder foods live in code, not in the `foods` table.** The DB `foods` table holds custom foods (and any future cached external foods). Log entries and recipe/meal-plan items reference a food by `(provider, provider_food_id)` or `food_id`, so a future real database plugs in without migrating data. Every placeholder item: `source = "placeholder"`, `verified = false`.
+
+**D-014 — Nutrient values are per serving; log entries snapshot the computed nutrients.** Editing or replacing a food (or swapping the TBC provider) never rewrites diaries. Coach corrections keep `original_values` for audit.
+
+**D-015 — Day-type resolution.** Training-day targets apply if (a) the client set a `day_type_override` for that date, else (b) the date's weekday is in the active program's `schedule_weekdays`, else (c) a workout session was logged that day; otherwise rest-day targets. If only one target type exists it applies to all days.
+
+**D-016 — Adherence formula (configurable in `lib/nutrition/config.ts`).** Per metric, kcal/carbs/fat: `max(0, 1 − |actual − target| / target)`; protein is a floor: `min(actual / target, 1)`. Day score weights: kcal 40 %, protein 30 %, carbs 15 %, fat 15 %. Weekly adherence = mean over *logged* days; a day counts as logged if it has ≥ 1 entry and ≥ 500 kcal. Also reported: days logged, average vs target, macro split. Simple enough for a coach to explain to a client.
+
+**D-017 — Energy check uses the 4/4/9 factors as specified.** Flags when logged kcal differs from `4P + 4C + 9F` by more than 10 %. Skipped for quick-add entries without macros and for entries under 50 kcal. Known limitation: alcohol (7 kcal/g) and fibre (≈ 2 kcal/g in FSANZ practice) will legitimately trip it; flags are advisory and coach-dismissable. Outlier limits (e.g. single entry > 2,000 kcal) are config.
+
+**D-038 — Barcode scanning behind `NEXT_PUBLIC_FEATURE_BARCODE`: native `BarcodeDetector` where supported, manual code entry elsewhere.** Camera permission flow with clear denied/unsupported states; wired to `registry.getByBarcode()`; shows "Barcode lookup: TBC" until a provider is configured. No decoding library dependency yet (iOS Safari lacks `BarcodeDetector`; manual entry covers it). *Alt:* bundle zxing (size, and pointless while the database is TBC).
+
+**D-039 — "Food database: TBC (placeholder data only)" banner shows when `role = coach` or `NODE_ENV = development`; never to clients in production.** Matches the brief. The TBC comment is at the registry, plus a README section.
+
+## Progress, habits, storage
+
+**D-019 — Weight moving average.** For each day with a weigh-in: mean of the per-day values in the trailing 7 calendar days (same-day duplicates averaged first); `null` until there are ≥ 2 distinct days in the window. Raw points are drawn faintly under the line.
+
+**D-022 — Photos and storage.** Photos are re-encoded and resized (max 1600 px) in the browser before upload, which strips EXIF/GPS. `progress-photos` and `message-attachments` are private with `{client_id}/…` paths and signed URLs from the user-scoped client; `branding` is public-read (logo needed on the pre-login invite page), write limited to the coach's own folder. No avatars table in v1 (initials).
+
+## Check-ins, messaging, notifications, jobs
+
+**D-023 — Check-ins are rows generated per due date by the daily job.** Two separate fields: `state` (pending/submitted/missed) and `review_status` (new/reviewed/needs_follow_up). Each check-in stores a `form_snapshot` so editing a form later never changes past answers. Linked metrics (e.g. weight) are written to `body_metrics` on submit. Missed = still pending after the due date has passed.
+
+**D-024 — Messaging.** One thread per coach/client pair. Read state changes only through a narrow `mark_thread_read` RPC (messages are otherwise immutable). `messages.draft_source` records AI provenance. The coach style sample = the last ~20 messages with `draft_source IS NULL` (fully human-written), each trimmed — never AI drafts, which would cause voice drift.
+
+**D-025 — Notifications.** In-app row plus optional email via an `EmailProvider` interface (`ResendEmailProvider`, `ConsoleEmailProvider` when no key). Emails contain **no health data** (just "new message / check-in due" and a link). Message emails are batched by the daily job rather than sent per message. Push is v2.
+
+**D-026 — One daily job endpoint, Vercel-cron compatible (`CRON_SECRET`), also runnable as `npm run jobs:daily`.** Scheduled 20:00 UTC (≈ 06:00–07:00 Sydney); that instant falls on the same calendar date across all Australian timezones. Steps are independent and idempotent. Hourly granularity is v2. Job logs hold counts only.
+
+**D-027 — The rule-based risk engine ships in Phase 4 (with the Today dashboard); Phase 5 adds only the LLM "why" sentence.** The dashboard's "who needs attention" needs scores, and the rules are deterministic. Initial tunable weights (sum 100): missed check-ins 30, missed logs 20, adherence drop 20, weight trend vs goal 15, message silence 10, negative sentiment 5; levels at 25 / 50 / 75. Sentiment starts from a keyword lexicon so the signal exists without AI.
+
+## AI
+
+**D-028 — Structured output via forced tool-use + Zod validation, one retry with the validation error, then deterministic fallback.** Zod 4's JSON-schema export feeds the tool `input_schema`. I'll check current SDK docs before implementing.
+
+**D-029 — Models and cost.** `AI_MODEL` required to enable AI; optional `AI_MODEL_FAST` for themes and risk reasons (falls back to `AI_MODEL`). Prices live in `lib/ai/pricing.ts` as an explicit *estimate* table; `ai_usage` stores raw token counts so cost can be recomputed later.
+
+**D-030 — Data minimisation for AI.** Prompts contain first names, IDs and the needed metrics/text only (no email, DOB, surname, phone). **Raw prompts are not stored**; `ai_insights` keeps outputs, `input_hash` and `source_refs` (table + row IDs). Insights cascade-delete with the client.
+
+**D-031 — AI cannot send or write client-facing data.** `lib/ai/**` may not import `lib/messaging/send` or any client-facing writer (lint `no-restricted-imports` plus a test). Drafts are returned to the editor; a human action sends them.
+
+**D-032 — Ask-your-data tools run on the coach's user-scoped Supabase client and citations are validated.** Even a fully jailbroken model can't cross tenants; invented citations (not in tool results) are rejected; max 6 tool calls per question; no SQL from the model, ever.
+
+**D-033 — Limits.** Defaults per coach: 30 AI requests/hour, 200/day, 2,000,000 tokens/month (input + output); overridable via env defaults and per-coach columns. Counted from `ai_usage` (works on serverless, no Redis). Hitting a limit triggers the same graceful fallback as an API failure.
+
+**D-034 — Caching by `input_hash`.** Key = hash of (kind, prompt_version, model, normalised input). Hits return the stored `ai_insights` row; TTL 24 h (check-in briefs: until the underlying data changes, which changes the hash). Cache hits are logged in `ai_usage` with zero tokens.
+
+**D-035 — AI consent controls.** Coach-level `ai_enabled`, per-client `ai_excluded` (in `client_private`), and an AI-use disclosure in the invite-acceptance privacy notice. Excluded clients are skipped by every AI feature, including Ask.
+
+**D-036 — `AI_PROVIDER=mock` runs the whole AI surface with canned, schema-valid outputs.** Needed for tests and for demoing without a key; dev-only. Unit tests use an injected fake LLM and never touch the network. An opt-in `npm run ai:eval` can hit the real API.
+
+**D-037 — A deterministic safety screen runs on every check-in/message regardless of AI.** It raises `attention_flags` for injury, disordered-eating and self-harm language, and when a flag is open no AI advice or draft is produced for that subject. Safety must not depend on an API key or model availability. It is intentionally recall-biased (false positives are cheap; the coach just looks).
+
+## Account, privacy, branding, data
+
+**D-040 — Client deletion is a hard delete; export is JSON plus a CSV zip.** Deletion removes rows, storage objects and the auth user and requires typing their email; the coach sees the client disappear. Export is self-serve and built from RLS-scoped reads. Coach-account deletion is out of scope for the MVP.
+
+**D-041 — Branding.** Brand colour is applied to the client shell through CSS variables; text colour is chosen by a tested WCAG-contrast helper so a poor colour choice can't make the UI unreadable. Logo goes to the public `branding` bucket.
+
+**D-043 — Seed data is deterministic.** Seeded PRNG so every run produces identical data; coach plus 8 archetype clients (two slipping); demo password printed by the script, not committed; includes an injury mention (raises a flag) and a benign prompt-injection string. Built incrementally each phase and finalised in Phase 6.
+
+## PWA and design
+
+**D-020 — Hand-written service worker, no Serwist/next-pwa.** Fewer moving parts with Next 16/Turbopack; the requirement is "installable with a sensible offline shell", which is ~60 lines: cache-first static assets, network-first navigations, `/offline` fallback, versioned cache names.
+
+
+---
+
+## Phase 1 additions and revisions
+
+**D-048 — Cache Components and partial prefetching are OFF; every route renders per request.** The Next 16 scaffold enables both by default. This app is entirely per-user and authenticated, so there is no shared static shell to cache, and Cache Components would force a Suspense boundary around every session read. `export const dynamic = "force-dynamic"` in the root layout also guarantees a build made *before* Supabase env vars exist can't bake in stale redirects (found when the first build prerendered `/coach` as a redirect to `/login`).
+
+**D-049 — REVISES D-005: the RLS suite targets PGlite only for now.** I had planned `RLS_TEST_DATABASE_URL` to run the same suite on real Postgres. Pointing a suite that creates tables at a live database is a foot-gun (it could be your hosted project), so it is deferred. Instead, once Supabase credentials exist, a separate read-only script will log in as real users through the real API and assert the same isolation end to end. Fidelity gap vs. real Supabase stays on the risk list.
+
+**D-050 — REVISES the mechanism in D-007 (the invariant is unchanged): coach sign-up uses standard Supabase `signUp` plus a server-side onboarding step.** Using `admin.createUser` for coaches would bypass email confirmation. Now: `signUp` (with confirmation if enabled) -> `/onboarding` -> server action creates the `profiles`/`coaches` rows with the service role. Roles are still granted only by server code, never from metadata; a login with no profile can access nothing (tested). `user_metadata` is used only to prefill the onboarding form.
+
+**D-051 — Coach AI settings move out of `coaches`.** `coaches` is readable by that coach's clients (for branding), so it only holds brand fields (`business_name`, `brand_colour`, `logo_path`). AI toggle/limits/budget will live in a coach-only `coach_settings` table in Phase 5.
+
+**D-052 — Migration files use 14-digit timestamp names** (`20261101000100_foundation.sql`) instead of `0001_...`, so the same files work with `supabase db push`. `scripts/db-migrate.ts` records them in `supabase_migrations.schema_migrations`.
+
+**D-053 — One account = one role, and an invited email must not already have an account.** If an invited address already has a login (e.g. the person is also a coach), acceptance fails with "contact your coach". Supporting multi-role accounts is out of scope.
+
+**D-054 — Invite acceptance claims the invite first.** The single-use token is claimed with an atomic `UPDATE ... WHERE accepted_at IS NULL ... RETURNING`; any later failure releases it and removes the half-created user. Two simultaneous clicks cannot both succeed.
+
+**D-055 — The shadcn registry's `cn` package is kept.** Current shadcn components import `cn` from the shadcn-maintained `cn` npm package (a drop-in for clsx + tailwind-merge). It is the upstream default, so future `shadcn add` calls need no rewrite.
+
+**D-056 — npm lockfile discipline.** `npm install <pkg>` after the first install silently dropped native optional dependencies (rolldown) from the lockfile, breaking Vitest. The lockfile was regenerated with a clean install and now contains all platform bindings; after adding any dependency, verify `npm test` still runs (and regenerate with `rm -rf node_modules package-lock.json && npm install` if not). CI uses `npm ci`.
