@@ -122,6 +122,20 @@ describe("training seed data", () => {
     expect(real("liam")).toBeGreaterThan(real("ben"));
   });
 
+  it("makes personal records occasional, not one per lift per session", () => {
+    // A lifter holds a weight for a few weeks and then steps up, lift by lift. Records every session would look fake.
+    for (const c of data.clients) {
+      const real = c.records.filter((r) => !r.is_baseline);
+      const liftsWithPrBySession = new Map<string, Set<string>>();
+      for (const r of real) liftsWithPrBySession.set(r.session_id as string, (liftsWithPrBySession.get(r.session_id as string) ?? new Set()).add(r.exercise_id as string));
+      const mostInOneSession = Math.max(0, ...[...liftsWithPrBySession.values()].map((v) => v.size));
+      expect(mostInOneSession, `${c.slug}: lifts with a record in one session`).toBeLessThanOrEqual(3);
+      if (c.sessions.length >= 8) {
+        expect(liftsWithPrBySession.size / c.sessions.length, `${c.slug}: share of sessions with a record`).toBeLessThanOrEqual(0.55);
+      }
+    }
+  });
+
   it("links logged sets to their program exercise", async () => {
     const r = (await db.query<{ unlinked: number; total: number }>(`
       select count(*) filter (where program_exercise_id is null)::int as unlinked, count(*)::int as total from public.workout_sets`)).rows[0];

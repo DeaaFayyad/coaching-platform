@@ -15,6 +15,19 @@ import { formatDMY, formatDateTime, relativeDayLabel } from "@/lib/format/au";
 
 const link = "font-medium underline-offset-4 hover:underline";
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Says who the list leaves out, so "9 active" and "7 listed" never look like a mistake. */
+export function RiskCoverageNote({ coverage }: { coverage: TodayDashboard["riskCoverage"] }) {
+  const parts = [
+    coverage.onTrack > 0 ? `${plural(coverage.onTrack, "client is", "clients are")} on track (scoring under 25)` : null,
+    coverage.notShown > 0 ? `${plural(coverage.notShown, "more needs", "more need")} a look but ${coverage.notShown === 1 ? "isn't" : "aren't"} shown here` : null,
+    coverage.notJoined > 0 ? `${plural(coverage.notJoined, "client has", "clients have")} been invited but not joined yet, so there is nothing to score` : null,
+  ].filter((p): p is string => p !== null);
+  if (parts.length === 0) return null;
+  return <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">Not listed: {parts.join("; ")}. A new client is scored once they have a few days of history.</p>;
+}
+
 /** The coach's Today screen. Pure: everything it shows comes in as props, so it can be previewed and tested without a database. */
 export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayDashboard; today: string; fullName: string; timeZone: string }) {
   const unreadTotal = d.unread.reduce((n, u) => n + u.count, 0);
@@ -134,6 +147,7 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
                     ))}
                   </ul>
                 )}
+                <RiskCoverageNote coverage={d.riskCoverage} />
               </CardContent>
             </Card>
 

@@ -18,6 +18,7 @@ import { notify } from "../../src/lib/notifications/content";
 import { mergeHits, screenText, toDbCategory } from "../../src/lib/safety/screen";
 import type { Archetype, IdentityResult } from "./identity";
 import { buildNutritionData } from "./nutrition";
+import { bulkInsert } from "./db";
 import { rng, type SeedContext } from "./types";
 
 export const stableId = (...parts: (string | number)[]): string => {
@@ -197,7 +198,9 @@ export function buildCheckInData(input: CheckInInput): CheckInSeedData {
       const ageDays = daysBetween(dueOn, today);
       const open = ageDays <= GRACE_DAYS; // still inside the grace period
       let state: CheckInPlan["state"] = "submitted";
-      if (c.archetype === "slipping" && fromEnd <= (slug === "noah" ? 1 : 0)) state = "missed";
+      // The slipping clients have stopped checking in. Three in a row, because the newest is still inside its grace
+      // period on some days of the week and the story must not depend on which day the seed is run.
+      if (c.archetype === "slipping" && fromEnd <= 2) state = "missed";
       else if (c.archetype === "new" && open) state = "pending";
       if (state === "missed" && open) state = "pending"; // the daily job hasn't marked it yet
       if (slug === "priya" && fromEnd === dates.length - 3) state = "missed";
@@ -326,13 +329,6 @@ export function buildCheckInData(input: CheckInInput): CheckInSeedData {
   return out;
 }
 
-async function chunked<T extends object>(insert: (rows: T[]) => PromiseLike<{ error: { message: string } | null }>, rows: T[], size = 400) {
-  for (let i = 0; i < rows.length; i += size) {
-    const { error } = await insert(rows.slice(i, i + size));
-    if (error) throw new Error(error.message);
-  }
-}
-
 export async function seedCheckIns(ctx: SeedContext, identity: IdentityResult, today: YMD): Promise<void> {
   const { admin } = ctx;
   const data = buildCheckInData({ coachId: identity.coachId, today, clients: identity.clients });
@@ -352,14 +348,14 @@ export async function seedCheckIns(ctx: SeedContext, identity: IdentityResult, t
   await wipe(admin.from("check_in_schedules").delete().in("client_id", clientIds));
   await wipe(admin.from("check_in_forms").delete().eq("coach_id", identity.coachId));
 
-  await chunked((r) => admin.from("check_in_forms").insert(r), data.forms);
-  await chunked((r) => admin.from("check_in_schedules").insert(r), data.schedules);
-  await chunked((r) => admin.from("check_ins").insert(r), data.checkIns);
-  await chunked((r) => admin.from("check_in_notes").insert(r), data.notes);
-  await chunked((r) => admin.from("check_in_answers").insert(r), data.answers);
-  await chunked((r) => admin.from("attention_flags").insert(r), data.flags);
-  await chunked((r) => admin.from("threads").insert(r), data.threads);
-  await chunked((r) => admin.from("messages").insert(r), data.messages);
-  await chunked((r) => admin.from("notifications").insert(r), data.notifications);
+  await bulkInsert(admin, "check_in_forms", data.forms);
+  await bulkInsert(admin, "check_in_schedules", data.schedules);
+  await bulkInsert(admin, "check_ins", data.checkIns);
+  await bulkInsert(admin, "check_in_notes", data.notes);
+  await bulkInsert(admin, "check_in_answers", data.answers);
+  await bulkInsert(admin, "attention_flags", data.flags);
+  await bulkInsert(admin, "threads", data.threads);
+  await bulkInsert(admin, "messages", data.messages);
+  await bulkInsert(admin, "notifications", data.notifications);
   console.log(`    ${data.checkIns.length} check-ins, ${data.answers.length} answers, ${data.messages.length} messages, ${data.flags.length} safety flags, ${data.notifications.length} notifications`);
 }

@@ -1,15 +1,13 @@
 /**
- * Seeds demo data into the Supabase project in .env.local. Idempotent: safe to run repeatedly.
+ * Seeds demo data into the Supabase project in .env.local. Idempotent: safe to run repeatedly. Every date is relative
+ * to today (Sydney time), so the demo always looks "this week".
  *
- *   npm run seed                 create/refresh the demo coach and clients
- *   npm run seed -- --reset      delete the demo users (and everything under them) first
+ *   npm run seed          create/refresh the demo coach and clients
+ *   npm run seed:reset    delete the demo users (and everything under them), then seed from scratch
  *
  * Requires SEED_PASSWORD (10+ characters) so you choose the demo password explicitly.
  * Demo users all have @example.com addresses (never deliverable), so no real inbox is ever emailed.
- *
- * Later phases add their data here (training, nutrition, check-ins...) as separate modules.
  */
- 
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/db/types";
 import { localDate } from "../../src/lib/format/au";
@@ -17,8 +15,10 @@ import { seedAi } from "./ai";
 import { seedCheckIns } from "./checkins";
 import { seedIdentity, DEMO_DOMAIN } from "./identity";
 import { seedNutrition } from "./nutrition";
+import { seedPhotos } from "./photos";
 import { seedTraining } from "./training";
 import type { SeedContext } from "./types";
+import { verifySeed } from "./verify";
 
 async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -42,16 +42,34 @@ async function main() {
   const ctx: SeedContext = { admin, password };
 
   if (reset) await resetDemoUsers(ctx);
-  const result = await seedIdentity(ctx);
-  console.log("Training:");
-  await seedTraining(ctx, result);
-  console.log("Nutrition, progress and habits:");
   const today = localDate(new Date(), "Australia/Sydney");
-  await seedNutrition(ctx, result, today);
-  console.log("Check-ins, messages and safety flags:");
-  await seedCheckIns(ctx, result, today);
-  console.log("AI settings:");
-  await seedAi(ctx, result);
+  console.log(`Dates are relative to today (${today}).`);
+
+  // Each step says which one failed. Every step clears and rewrites its own data, so after fixing the cause you can
+  // simply run the seed again.
+  const step = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
+    console.log(`${name}:`);
+    try {
+      return await run();
+    } catch (err) {
+      console.error(`\nSeed stopped during "${name}":\n  ${err instanceof Error ? err.message : String(err)}\nNothing needs undoing: fix the cause and run the seed again.`);
+      process.exit(1);
+    }
+  };
+
+  const result = await step("People", () => seedIdentity(ctx));
+  await step("Training", () => seedTraining(ctx, result));
+  await step("Nutrition, progress and habits", () => seedNutrition(ctx, result, today));
+  await step("Progress photos", () => seedPhotos(ctx, result, today));
+  await step("Check-ins, messages and safety flags", () => seedCheckIns(ctx, result, today));
+  await step("AI settings", () => seedAi(ctx, result));
+
+  const { counts, empty } = await step("Checking what was written", () => verifySeed(ctx, result));
+  for (const [what, n] of Object.entries(counts)) console.log(`    ${what.padEnd(18)} ${n}`);
+  if (empty.length > 0) {
+    console.error(`\nThe seed finished but these came out empty: ${empty.join(", ")}. Something is wrong; please report it.`);
+    process.exit(1);
+  }
 
   console.log("\nDone.");
   console.log(`  Coach login:   ${result.coachEmail}`);

@@ -13,6 +13,7 @@ import { placeholderToItem } from "../../src/lib/nutrition/providers/placeholder
 import { entryInsertFromStored, storedItemFromFood, type StoredItem } from "../../src/lib/nutrition/stored-item";
 import type { Archetype, IdentityResult } from "./identity";
 import { weekdaysFor } from "./training";
+import { bulkInsert, wipeWhere } from "./db";
 import { rng, type SeedContext } from "./types";
 
 export const stableId = (...parts: (string | number)[]): string => {
@@ -278,13 +279,6 @@ export function buildNutritionData(input: NutritionInput): NutritionData {
   return { foods, recipes, plans, planDays, clients };
 }
 
-async function chunked<T extends object>(insert: (rows: T[]) => PromiseLike<{ error: unknown }>, rows: T[], size = 500) {
-  for (let i = 0; i < rows.length; i += size) {
-    const { error } = await insert(rows.slice(i, i + size));
-    if (error) throw error;
-  }
-}
-
 export async function seedNutrition(ctx: SeedContext, identity: IdentityResult, today: YMD): Promise<void> {
   const { admin } = ctx;
   const data = buildNutritionData({ coachId: identity.coachId, today, clients: identity.clients });
@@ -292,28 +286,26 @@ export async function seedNutrition(ctx: SeedContext, identity: IdentityResult, 
   // Reseeding regenerates this module's data from scratch.
   const clientIds = data.clients.map((c) => c.clientId);
   for (const table of ["food_log_entries", "daily_logs", "favourite_foods", "saved_meals", "body_metrics", "nutrition_targets", "habits", "meal_plans"] as const) {
-    const { error } = await admin.from(table).delete().in("client_id", clientIds);
-    if (error) throw error;
+    await wipeWhere(admin, table, "client_id", clientIds);
   }
-  for (const [table, ids] of [["foods", data.foods.map((f) => f.id as string)], ["recipes", data.recipes.map((r) => r.id as string)], ["meal_plans", data.plans.map((p) => p.id as string)]] as const) {
-    const { error } = await admin.from(table).delete().in("id", ids);
-    if (error) throw error;
-  }
+  await wipeWhere(admin, "foods", "id", data.foods.map((f) => f.id as string));
+  await wipeWhere(admin, "recipes", "id", data.recipes.map((r) => r.id as string));
+  await wipeWhere(admin, "meal_plans", "id", data.plans.map((p) => p.id as string));
 
-  await chunked((r) => admin.from("foods").insert(r), data.foods);
-  await chunked((r) => admin.from("recipes").insert(r), data.recipes);
-  await chunked((r) => admin.from("meal_plans").insert(r), data.plans);
-  await chunked((r) => admin.from("meal_plan_days").insert(r), data.planDays);
+  await bulkInsert(admin, "foods", data.foods);
+  await bulkInsert(admin, "recipes", data.recipes);
+  await bulkInsert(admin, "meal_plans", data.plans);
+  await bulkInsert(admin, "meal_plan_days", data.planDays);
 
   for (const c of data.clients) {
-    await chunked((r) => admin.from("nutrition_targets").insert(r), c.targets);
-    await chunked((r) => admin.from("food_log_entries").insert(r), c.entries);
-    await chunked((r) => admin.from("daily_logs").insert(r), c.dailyLogs);
-    await chunked((r) => admin.from("favourite_foods").insert(r), c.favourites);
-    await chunked((r) => admin.from("saved_meals").insert(r), c.savedMeals);
-    await chunked((r) => admin.from("body_metrics").insert(r), c.metrics);
-    await chunked((r) => admin.from("habits").insert(r), c.habits);
-    await chunked((r) => admin.from("habit_logs").insert(r), c.habitLogs);
+    await bulkInsert(admin, "nutrition_targets", c.targets);
+    await bulkInsert(admin, "food_log_entries", c.entries);
+    await bulkInsert(admin, "daily_logs", c.dailyLogs);
+    await bulkInsert(admin, "favourite_foods", c.favourites);
+    await bulkInsert(admin, "saved_meals", c.savedMeals);
+    await bulkInsert(admin, "body_metrics", c.metrics);
+    await bulkInsert(admin, "habits", c.habits);
+    await bulkInsert(admin, "habit_logs", c.habitLogs);
     console.log(`    ${c.slug}: ${c.entries.length} food entries, ${c.metrics.length} weigh-ins, ${c.habitLogs.length} habit logs`);
   }
 }

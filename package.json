@@ -15,6 +15,7 @@
     "db:migrate": "tsx --env-file=.env.local scripts/db-migrate.ts",
     "db:types": "tsx scripts/gen-db-types.ts",
     "seed": "tsx --env-file=.env.local scripts/seed/index.ts",
+    "seed:reset": "tsx --env-file=.env.local scripts/seed/index.ts --reset",
     "check": "npm run lint && npm run typecheck && npm test",
     "jobs:daily": "tsx --env-file=.env.local scripts/run-daily-job.ts",
     "check:bundle": "tsx scripts/check-bundle-secrets.ts"

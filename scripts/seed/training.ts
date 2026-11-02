@@ -9,6 +9,7 @@ import type { TablesInsert } from "../../src/lib/db/types";
 import { addDays, daysBetween, localDate, weekStart, weekdayMon0 } from "../../src/lib/format/au";
 import { detectPrs, type LoggedSet, type PriorBests } from "../../src/lib/training/pr";
 import type { Archetype, IdentityResult } from "./identity";
+import { bulkInsert } from "./db";
 import { rng, type SeedContext } from "./types";
 
 const TZ = "Australia/Sydney";
@@ -182,18 +183,25 @@ const NOTES: Record<string, string[]> = {
   default: ["Felt strong today.", "Good session.", "Smashed it.", "Slow start but finished well.", ""],
 };
 
+/**
+ * Load for a lift in a given program week. Real lifters hold a weight for weeks and then step up, lift by lift, and some
+ * lifts don't move at all for a while. Here each lift gets its own week to step up (a third never do within the six
+ * weeks), so personal records are occasional instead of landing on every lift in every session.
+ */
+function progressedLoad(ref: number, factor: number, gain: number, week: number, liftKey: string): number {
+  const base = ref * factor;
+  if (gain <= 0) return base;
+  const h = parseInt(createHash("sha1").update(liftKey).digest("hex").slice(0, 6), 16);
+  if (h % 3 === 0) return base; // a lift that stays put
+  const stepWeek = 1 + ((h >> 4) % 6);
+  return week >= stepWeek ? base * (1 + gain * 5) : base;
+}
+
 const roundLoad = (kg: number) => (kg >= 20 ? Math.round(kg / 2.5) * 2.5 : Math.max(1, Math.round(kg)));
 const topOfRange = (reps: string) => {
   const nums = reps.match(/\d+/g)?.map(Number) ?? [8];
   return nums[nums.length - 1];
 };
-
-async function insertChunks<T extends object>(insert: (rows: T[]) => PromiseLike<{ error: unknown }>, rows: T[], size = 400) {
-  for (let i = 0; i < rows.length; i += size) {
-    const { error } = await insert(rows.slice(i, i + size));
-    if (error) throw error;
-  }
-}
 
 export interface TrainingInput {
   coachId: string;
@@ -304,8 +312,9 @@ export function buildTrainingData(input: TrainingInput): TrainingData {
         const exercise = lookup(ex.name);
         const peId = tree.ids.exerciseIds[p.week]?.[p.dayIndex]?.[ei] ?? null;
         const isBw = ex.ref === 0;
-        const base = ex.ref * plan.factor * (1 + plan.gain * p.week);
-        const load = isBw ? 0 : roundLoad(base) + (rand() < 0.25 ? (rand() < 0.5 ? -1 : 1) * (base >= 20 ? 2.5 : 1) : 0);
+        const base = progressedLoad(ex.ref, plan.factor, plan.gain, p.week, `${slug}|${ex.name}`);
+        // Now and then a lighter day (never a heavier one, which would be a surprise record).
+        const load = isBw ? 0 : Math.max(1, roundLoad(base) - (rand() < 0.12 ? (base >= 20 ? 2.5 : 1) : 0));
         const rpeBase = RPE_BY_WEEK[p.week % RPE_BY_WEEK.length];
         const top = topOfRange(ex.reps);
         let setNumber = 1;
@@ -316,7 +325,9 @@ export function buildTrainingData(input: TrainingInput): TrainingData {
           sessionSets.push({ exerciseId: exercise.id, weightKg: roundLoad(load * 0.5), reps: 8, isWarmup: true });
         }
         for (let s = 0; s < ex.sets; s++) {
-          const reps = Math.max(1, top - Math.floor(rand() * 3) - (s === ex.sets - 1 ? 1 : 0) - (isBw ? Math.floor(rand() * 2) : 0));
+          // Mostly the top of the rep range, with the odd set a rep short and the last set a rep short. Wider noise would
+          // make the second visit to every lift beat the first.
+          const reps = Math.max(1, top - (rand() < 0.25 ? 1 : 0) - (s === ex.sets - 1 ? 1 : 0) - (isBw ? Math.floor(rand() * 2) : 0));
           const rpe = Math.min(10, Math.round((rpeBase + (s / Math.max(1, ex.sets - 1)) * 1 + (rand() - 0.5)) * 2) / 2);
           sets.push({
             session_id: sessionId,
@@ -387,6 +398,10 @@ export async function seedTraining(ctx: SeedContext, identity: IdentityResult): 
 
   const data = buildTrainingData({ coachId: identity.coachId, today, clients: identity.clients, library });
 
+  // Copies made while trying the app out ("... (copy)") are clutter in a demo, so a reseed clears them.
+  const strays = await admin.from("programs").delete().eq("coach_id", identity.coachId).eq("is_template", true).like("name", "% (copy)");
+  if (strays.error) throw strays.error;
+
   // Rerunning the seed regenerates training from scratch (cascades clear the old trees, sessions and PRs).
   for (const c of data.clients) {
     const a = await admin.from("workout_sessions").delete().eq("client_id", c.clientId);
@@ -400,21 +415,18 @@ export async function seedTraining(ctx: SeedContext, identity: IdentityResult): 
   }
 
   const writeTree = async (programRow: TablesInsert<"programs">, tree: TreeRows) => {
-    const prog = await admin.from("programs").insert(programRow);
-    if (prog.error) throw prog.error;
-    const w = await admin.from("program_weeks").insert(tree.weeks);
-    if (w.error) throw w.error;
-    const d = await admin.from("program_days").insert(tree.days);
-    if (d.error) throw d.error;
-    await insertChunks((rows) => admin.from("program_exercises").insert(rows), tree.exercises);
+    await bulkInsert(admin, "programs", [programRow]);
+    await bulkInsert(admin, "program_weeks", tree.weeks);
+    await bulkInsert(admin, "program_days", tree.days);
+    await bulkInsert(admin, "program_exercises", tree.exercises);
   };
 
   for (const t of data.templates) await writeTree(t.program, t.tree);
   for (const c of data.clients) {
     await writeTree(c.program, c.tree);
-    await insertChunks((rows) => admin.from("workout_sessions").insert(rows), c.sessions);
-    await insertChunks((rows) => admin.from("workout_sets").insert(rows), c.sets);
-    await insertChunks((rows) => admin.from("personal_records").insert(rows), c.records);
+    await bulkInsert(admin, "workout_sessions", c.sessions);
+    await bulkInsert(admin, "workout_sets", c.sets);
+    await bulkInsert(admin, "personal_records", c.records);
     console.log(`    ${c.slug}: ${c.sessions.length} sessions, ${c.records.filter((r) => !r.is_baseline).length} PRs`);
   }
 }

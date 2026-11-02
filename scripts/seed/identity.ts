@@ -1,4 +1,5 @@
 import { localDate, addDays } from "../../src/lib/format/au";
+import { PRIVACY_NOTICE_VERSION } from "../../src/lib/config";
 import type { Enums } from "../../src/lib/db/types";
 import type { SeedContext } from "./types";
 
@@ -108,7 +109,7 @@ export async function seedIdentity(ctx: SeedContext): Promise<IdentityResult> {
     const startDate = addDays(today, -c.startDaysAgo);
 
     const { error: profileError } = await admin.from("profiles").upsert(
-      { id: profileId, role: "client", full_name: c.fullName, email, timezone: TZ, consented_at: consentedAt, privacy_notice_version: "2026-11" },
+      { id: profileId, role: "client", full_name: c.fullName, email, timezone: TZ, consented_at: consentedAt, privacy_notice_version: PRIVACY_NOTICE_VERSION },
       { onConflict: "id" },
     );
     if (profileError) throw profileError;

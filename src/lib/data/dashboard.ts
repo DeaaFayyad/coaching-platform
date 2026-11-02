@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
 import { aiAvailability } from "@/lib/ai/runtime";
 import { addDays, daysBetween, type YMD } from "@/lib/format/au";
+import { RISK_CONFIG } from "@/lib/risk/config";
 import { SAFETY_CATEGORIES, type SafetyCategory } from "@/lib/safety/screen";
 import { inboxCounts, listInbox, type InboxCounts, type InboxItem } from "./checkins";
 import { ensureRiskScores, type StoredRisk } from "./risk";
@@ -44,6 +45,8 @@ export interface TodayDashboard {
   counts: InboxCounts;
   attention: FlagRow[];
   atRisk: AtRiskClient[];
+  /** Who "Clients to look at" leaves out, so the list can say so instead of silently showing fewer than "active". */
+  riskCoverage: { onTrack: number; notJoined: number; notShown: number };
   toReview: InboxItem[];
   missedCheckIns: InboxItem[];
   quiet: QuietClient[];
@@ -88,7 +91,8 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
   const unreadBy = new Map<string, number>();
   for (const m of unreadRows.data) unreadBy.set(m.client_id, (unreadBy.get(m.client_id) ?? 0) + 1);
 
-  const top = [...risk.values()].filter((r) => r.score >= 25 && nameOf.has(r.clientId)).sort((a, b) => b.score - a.score).slice(0, 8);
+  const needingALook = [...risk.values()].filter((r) => r.score >= RISK_CONFIG.levels.medium && nameOf.has(r.clientId)).sort((a, b) => b.score - a.score);
+  const top = needingALook.slice(0, 8);
   // AI sentences already written for these scores (never generated on page load, so viewing Today costs nothing).
   const aiReasons = new Map<string, string>();
   if (top.length > 0) {
@@ -131,6 +135,11 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
       .map((f) => ({ id: f.id, clientId: f.client_id, clientName: nameOf.get(f.client_id) ?? "Client", category: f.category as SafetyCategory, sourceType: f.source_type as "check_in" | "message", sourceId: f.source_id, createdAt: f.created_at }))
       .sort((a, b) => rank(a.category) - rank(b.category)),
     atRisk,
+    riskCoverage: {
+      onTrack: Math.max(0, joined.length - needingALook.length),
+      notJoined: clientRows.filter((c) => c.profile_id === null && c.status === "active").length,
+      notShown: needingALook.length - top.length,
+    },
     toReview: toReview.slice(0, 6),
     missedCheckIns: missed.slice(0, 5),
     quiet,
