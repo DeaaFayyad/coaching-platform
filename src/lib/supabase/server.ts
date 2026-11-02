@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@/lib/db/types";
 import { getPublicEnv } from "@/lib/env";
+import { instrumentedFetch, perfLogEnabled } from "./perf";
 
 /**
  * Supabase client acting as the signed-in user (anon key + their JWT from cookies), so Row Level
@@ -12,6 +13,8 @@ export async function createClient() {
   const cookieStore = await cookies();
   const env = getPublicEnv();
   return createServerClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    // PERF_LOG=1 logs each request's endpoint, status and duration (no data), to find slow or repeated calls.
+    ...(perfLogEnabled() ? { global: { fetch: instrumentedFetch() } } : {}),
     cookies: {
       getAll() {
         return cookieStore.getAll();

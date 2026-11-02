@@ -66,13 +66,12 @@ export const requireClient = cache(async (): Promise<ClientContext> => {
   const supabase = await createClient();
   const { data: client } = await supabase.from("clients").select("*").eq("profile_id", user.id).maybeSingle();
   if (!client) redirect("/login");
-  const { data: coach } = await supabase
-    .from("coaches")
-    .select("id, business_name, short_name, brand_colour, logo_path")
-    .eq("id", client.coach_id)
-    .maybeSingle();
+  // Both only need the client's coach id, so they are fetched together (this runs on every client page).
+  const [{ data: coach }, { data: coachProfile }] = await Promise.all([
+    supabase.from("coaches").select("id, business_name, short_name, brand_colour, logo_path").eq("id", client.coach_id).maybeSingle(),
+    supabase.from("profiles").select("full_name").eq("id", client.coach_id).maybeSingle(),
+  ]);
   if (!coach) redirect("/login");
-  const { data: coachProfile } = await supabase.from("profiles").select("full_name").eq("id", coach.id).maybeSingle();
   return {
     user,
     profile: user.profile,

@@ -4,7 +4,7 @@ import { DEFAULT_FORM_NAME, DEFAULT_QUESTIONS } from "@/lib/checkins/defaults";
 import { dueDatesToCreate, isOverdue, needsReminder } from "@/lib/checkins/schedule";
 import { explainRisk } from "@/lib/ai/features/risk";
 import { aiAvailability, createRuntime, getAiSettings } from "@/lib/ai/runtime";
-import { parseSignals, scoreAndStore } from "@/lib/data/risk";
+import { parseSignals, scoreMany } from "@/lib/data/risk";
 import { createDigestDrafts } from "@/lib/digests/draft";
 import { digestWeekFor } from "@/lib/digests/types";
 import { toJson } from "@/lib/db/json";
@@ -36,7 +36,6 @@ export interface DailyJobStats {
   failedSteps: string[];
 }
 
-const RISK_CONCURRENCY = 4;
 const SWEEP_HOURS = 48;
 const DIGEST_WINDOW_HOURS = 36;
 const DEFAULT_TZ = "Australia/Sydney";
@@ -176,23 +175,15 @@ async function remindAndMiss(admin: Db, coaches: Map<string, CoachInfo>, now: Da
 async function refreshRisk(admin: Db, coaches: Map<string, CoachInfo>, now: Date): Promise<number> {
   const { data: clients, error } = await admin.from("clients").select("id, coach_id, start_date, goal_type").eq("status", "active").not("profile_id", "is", null).limit(10000);
   if (error) throw error;
-  let scored = 0;
-  for (let i = 0; i < clients.length; i += RISK_CONCURRENCY) {
-    const batch = clients.slice(i, i + RISK_CONCURRENCY);
-    const results = await Promise.all(
-      batch.map((c) => {
-        const tz = coaches.get(c.coach_id)?.timeZone ?? DEFAULT_TZ;
-        return scoreAndStore(admin, c.coach_id, c, todayIn(tz, now), tz).then(
-          () => true,
-          (e) => {
-            log.error("job.daily.risk_failed", { code: (e as { code?: string })?.code ?? "unknown" });
-            return false;
-          },
-        );
-      }),
-    );
-    scored += results.filter(Boolean).length;
+  // "Today" depends on the coach's timezone, so clients are scored in groups that share one. Within a group the work is
+  // batched (a handful of requests per ten clients), not done client by client.
+  const byZone = new Map<string, { coachId: string; client: (typeof clients)[number] }[]>();
+  for (const c of clients) {
+    const tz = coaches.get(c.coach_id)?.timeZone ?? DEFAULT_TZ;
+    byZone.set(tz, [...(byZone.get(tz) ?? []), { coachId: c.coach_id, client: c }]);
   }
+  let scored = 0;
+  for (const [tz, items] of byZone) scored += (await scoreMany(admin, items, todayIn(tz, now), tz)).length;
   return scored;
 }
 

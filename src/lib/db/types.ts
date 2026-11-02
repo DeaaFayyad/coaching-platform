@@ -2206,6 +2206,14 @@ export type Database = {
         };
         Returns: number;
       };
+      nutrition_day_totals: {
+        Args: {
+          p_client_ids: string[];
+          p_from: string;
+          p_to: string;
+        };
+        Returns: Json;
+      };
       save_meal_plan: {
         Args: {
           p: Json;

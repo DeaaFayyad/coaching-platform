@@ -228,3 +228,48 @@ describe("named portions", () => {
     });
   });
 });
+
+describe("nutrition_day_totals", () => {
+  type Day = { client_id: string; log_date: string; entry_count: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
+  const totals = (ids: string[], from = "2026-11-01", to = "2026-11-01") => [`select public.nutrition_day_totals($1::uuid[], $2::date, $3::date) as t`, [ids, from, to]] as [string, unknown[]];
+  const call = async (s: { query: <T>(sql: string, p?: unknown[]) => Promise<{ rows: T[] }> }, ids: string[], from?: string, to?: string) => (await s.query<{ t: Day[] }>(...totals(ids, from, to))).rows[0].t;
+
+  it("adds each client's entries into one row per day", async () => {
+    await as(db, actorFor("coachA"), async (s) => {
+      await s.become({ kind: "superuser" });
+      await s.query(`insert into public.food_log_entries (client_id, log_date, meal, name, quantity, unit, kcal, protein_g, carbs_g, fat_g) values ($1, '2026-11-01', 'lunch', 'Extra', 100, 'g', 100, 10, 5, 2)`, [F.clientA1]);
+      await s.become(actorFor("coachA"));
+      const rows = await call(s, [F.clientA1]);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ client_id: F.clientA1, log_date: "2026-11-01", entry_count: 2 });
+      expect(Number(rows[0].kcal)).toBe(403); // 303 + 100
+      expect(Number(rows[0].protein_g)).toBeCloseTo(20.4, 5);
+    });
+  });
+
+  it("a coach gets totals for their own clients only, even if they ask for someone else's", async () => {
+    await as(db, actorFor("coachA"), async (s) => {
+      const rows = await call(s, [F.clientA1, F.clientA2, F.clientB1]);
+      expect(rows.map((r) => r.client_id).sort()).toEqual([F.clientA1, F.clientA2].sort());
+    });
+    await as(db, actorFor("coachB"), async (s) => expect((await call(s, [F.clientA1, F.clientB1])).map((r) => r.client_id)).toEqual([F.clientB1]));
+  });
+
+  it("a client gets their own totals and nothing for anyone else", async () => {
+    await as(db, actorFor("a1"), async (s) => {
+      expect((await call(s, [F.clientA1, F.clientA2])).map((r) => r.client_id)).toEqual([F.clientA1]);
+    });
+    await as(db, actorFor("stranger"), async (s) => expect(await call(s, [F.clientA1])).toEqual([]));
+  });
+
+  it("only counts the days asked for, returns an empty list rather than null, and is closed to anonymous visitors", async () => {
+    await as(db, actorFor("coachA"), async (s) => {
+      expect(await call(s, [F.clientA1], "2026-10-01", "2026-10-31")).toEqual([]);
+      expect(await call(s, [], "2026-11-01", "2026-11-01")).toEqual([]);
+    });
+    await as(db, { kind: "anon" }, async (s) => {
+      const r = await s.attempt(...totals([F.clientA1]));
+      expect(r.ok).toBe(false);
+    });
+  });
+});

@@ -1,13 +1,15 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, Enums } from "@/lib/db/types";
+import type { Database, Enums, Tables } from "@/lib/db/types";
 import { toJson } from "@/lib/db/json";
 import { addDays, localDate, type YMD } from "@/lib/format/au";
 import { dayAdherence, isLoggedDay } from "@/lib/nutrition/adherence";
+import { resolveDayType, targetsFor } from "@/lib/nutrition/day-type";
+import { log } from "@/lib/logger";
 import { RISK_CONFIG, RISK_CONFIG_VERSION, type RiskLevel } from "@/lib/risk/config";
 import { scoreClient, type RiskResult } from "@/lib/risk/score";
 import type { RiskInput } from "@/lib/risk/signals";
-import { getDayViews } from "./nutrition";
+import { rowToTarget } from "./nutrition";
 
 type Db = SupabaseClient<Database>;
 
@@ -18,35 +20,129 @@ export interface RiskClient {
 }
 
 const FOOD_LOOKBACK_DAYS = RISK_CONFIG.adherence.recentDays + RISK_CONFIG.adherence.baselineDays;
+/** Clients per batch. Each batch is ten requests whatever its size, and stays well under the API's 1,000 rows per response. */
+export const RISK_BATCH_SIZE = 10;
+/** How far back "the last message" looks. A client silent for longer than this is as at-risk as it gets anyway. */
+const LAST_MESSAGE_LOOKBACK_DAYS = 120;
 
-/** Reads everything the risk engine needs for one client. Works with the coach's session or the job's service client. */
-export async function loadRiskInput(db: Db, client: RiskClient, today: YMD, timeZone: string): Promise<RiskInput> {
-  const textsFrom = addDays(today, -RISK_CONFIG.sentiment.windowDays);
-  const [checkIns, days, metrics, lastMessage, messageTexts, answerTexts] = await Promise.all([
-    db.from("check_ins").select("due_on, state").eq("client_id", client.id).gte("due_on", addDays(today, -RISK_CONFIG.checkIns.lookbackDays)).limit(60),
-    getDayViews(db, client.id, addDays(today, -FOOD_LOOKBACK_DAYS), addDays(today, -1)),
-    db.from("body_metrics").select("measured_on, weight_kg").eq("client_id", client.id).not("weight_kg", "is", null).gte("measured_on", addDays(today, -56)).order("measured_on").limit(80),
-    db.from("messages").select("created_at").eq("client_id", client.id).eq("sender_role", "client").order("created_at", { ascending: false }).limit(1),
-    db.from("messages").select("body").eq("client_id", client.id).eq("sender_role", "client").gte("created_at", `${textsFrom}T00:00:00Z`).limit(100),
-    db.from("check_in_answers").select("value_text").eq("client_id", client.id).eq("question_type", "text").gte("created_at", `${textsFrom}T00:00:00Z`).limit(100),
-  ]);
-  for (const r of [checkIns, metrics, lastMessage, messageTexts, answerTexts]) if (r.error) throw r.error;
+type TotalsRow = { client_id: string; log_date: string; entry_count: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
 
-  const last = lastMessage.data?.[0]?.created_at;
-  return {
-    today,
-    clientSince: client.start_date,
-    goalType: client.goal_type,
-    checkIns: (checkIns.data ?? []).map((c) => ({ dueOn: c.due_on, state: c.state })),
-    foodDays: days.map((d) => ({
-      date: d.date,
-      logged: isLoggedDay({ entryCount: d.entries.length, total: d.totals.total }),
-      adherence: d.targets && isLoggedDay({ entryCount: d.entries.length, total: d.totals.total }) ? dayAdherence(d.totals.total, d.targets).score : null,
-    })),
-    weights: (metrics.data ?? []).map((m) => ({ date: m.measured_on, weightKg: Number(m.weight_kg) })),
-    lastClientMessageOn: last ? localDate(last, timeZone) : null,
-    recentClientTexts: [...(messageTexts.data ?? []).map((m) => m.body), ...(answerTexts.data ?? []).map((a) => a.value_text ?? "")].filter((t) => t.trim() !== ""),
+/** Everything read for one batch of clients, as returned by the database. */
+export interface RiskRows {
+  checkIns: { client_id: string; due_on: string; state: "pending" | "submitted" | "missed" }[];
+  totals: TotalsRow[];
+  logs: { client_id: string; log_date: string; day_type_override: Enums<"day_type"> | null }[];
+  targets: Tables<"nutrition_targets">[];
+  programs: { client_id: string; schedule_weekdays: number[] }[];
+  sessions: { client_id: string; performed_on: string }[];
+  weights: { client_id: string; measured_on: string; weight_kg: number | string }[];
+  clientMessages: { client_id: string; created_at: string }[];
+  messageTexts: { client_id: string; body: string }[];
+  answerTexts: { client_id: string; value_text: string | null }[];
+}
+
+const groupBy = <T extends { client_id: string }>(rows: T[]): Map<string, T[]> => {
+  const m = new Map<string, T[]>();
+  for (const r of rows) m.set(r.client_id, [...(m.get(r.client_id) ?? []), r]);
+  return m;
+};
+
+/** Pure: the rows read for a batch in, one RiskInput per client out. The same code serves one client or ten. */
+export function buildRiskInputs(clients: RiskClient[], rows: RiskRows, today: YMD, timeZone: string): Map<string, RiskInput> {
+  const by = {
+    checkIns: groupBy(rows.checkIns),
+    totals: groupBy(rows.totals),
+    logs: groupBy(rows.logs),
+    targets: groupBy(rows.targets),
+    programs: groupBy(rows.programs),
+    sessions: groupBy(rows.sessions),
+    weights: groupBy(rows.weights),
+    messages: groupBy(rows.clientMessages),
+    texts: groupBy(rows.messageTexts),
+    answers: groupBy(rows.answerTexts),
   };
+  const from = addDays(today, -FOOD_LOOKBACK_DAYS);
+  const out = new Map<string, RiskInput>();
+
+  for (const client of clients) {
+    const targetRows = (by.targets.get(client.id) ?? []).map(rowToTarget);
+    const weekdays = by.programs.get(client.id)?.[0]?.schedule_weekdays ?? [];
+    const availableTypes = [...new Set(targetRows.map((r) => r.dayType))];
+    const trained = new Set((by.sessions.get(client.id) ?? []).map((x) => x.performed_on));
+    const logByDate = new Map((by.logs.get(client.id) ?? []).map((l) => [l.log_date, l]));
+    const totalsByDate = new Map((by.totals.get(client.id) ?? []).map((t) => [t.log_date, t]));
+
+    const foodDays: RiskInput["foodDays"] = [];
+    for (let date = from; date <= addDays(today, -1); date = addDays(date, 1)) {
+      const t = totalsByDate.get(date);
+      const total = { kcal: Number(t?.kcal ?? 0), proteinG: Number(t?.protein_g ?? 0), carbsG: Number(t?.carbs_g ?? 0), fatG: Number(t?.fat_g ?? 0), fibreG: null, sugarG: null, sodiumMg: null };
+      const logged = isLoggedDay({ entryCount: t?.entry_count ?? 0, total });
+      const dayType = resolveDayType({ override: logByDate.get(date)?.day_type_override ?? null, scheduledWeekdays: weekdays, date, hasSession: trained.has(date), availableTypes: availableTypes.length ? availableTypes : ["training", "rest"] });
+      const targets = targetsFor(targetRows, dayType, date);
+      foodDays.push({ date, logged, adherence: targets && logged ? dayAdherence(total, targets).score : null });
+    }
+
+    const latest = (by.messages.get(client.id) ?? []).reduce<string | null>((max, m) => (max === null || m.created_at > max ? m.created_at : max), null);
+    out.set(client.id, {
+      today,
+      clientSince: client.start_date,
+      goalType: client.goal_type,
+      checkIns: (by.checkIns.get(client.id) ?? []).map((c) => ({ dueOn: c.due_on, state: c.state })),
+      foodDays,
+      weights: (by.weights.get(client.id) ?? []).map((m) => ({ date: m.measured_on, weightKg: Number(m.weight_kg) })),
+      lastClientMessageOn: latest ? localDate(latest, timeZone) : null,
+      recentClientTexts: [...(by.texts.get(client.id) ?? []).map((m) => m.body), ...(by.answers.get(client.id) ?? []).map((a) => a.value_text ?? "")].filter((t) => t.trim() !== ""),
+    });
+  }
+  return out;
+}
+
+const must = <T,>(r: { data: T | null; error: { message: string } | null }): T => {
+  if (r.error) throw r.error;
+  return (r.data ?? []) as T;
+};
+
+/** Ten requests for up to RISK_BATCH_SIZE clients, instead of about a dozen requests for EACH client. */
+async function loadRiskRows(db: Db, ids: string[], today: YMD): Promise<RiskRows> {
+  const foodFrom = addDays(today, -FOOD_LOOKBACK_DAYS);
+  const foodTo = addDays(today, -1);
+  const textsFrom = `${addDays(today, -RISK_CONFIG.sentiment.windowDays)}T00:00:00Z`;
+  const [checkIns, totals, logs, targets, programs, sessions, weights, clientMessages, messageTexts, answerTexts] = await Promise.all([
+    db.from("check_ins").select("client_id, due_on, state").in("client_id", ids).gte("due_on", addDays(today, -RISK_CONFIG.checkIns.lookbackDays)).limit(1000),
+    db.rpc("nutrition_day_totals", { p_client_ids: ids, p_from: foodFrom, p_to: foodTo }),
+    db.from("daily_logs").select("client_id, log_date, day_type_override").in("client_id", ids).gte("log_date", foodFrom).lte("log_date", foodTo).limit(1000),
+    db.from("nutrition_targets").select("*").in("client_id", ids).order("effective_from", { ascending: false }).limit(1000),
+    db.from("programs").select("client_id, schedule_weekdays").in("client_id", ids).eq("status", "active").limit(1000),
+    db.from("workout_sessions").select("client_id, performed_on").in("client_id", ids).not("completed_at", "is", null).gte("performed_on", foodFrom).lte("performed_on", foodTo).limit(1000),
+    db.from("body_metrics").select("client_id, measured_on, weight_kg").in("client_id", ids).not("weight_kg", "is", null).gte("measured_on", addDays(today, -56)).order("measured_on").limit(1000),
+    db.from("messages").select("client_id, created_at").in("client_id", ids).eq("sender_role", "client").gte("created_at", `${addDays(today, -LAST_MESSAGE_LOOKBACK_DAYS)}T00:00:00Z`).order("created_at", { ascending: false }).limit(1000),
+    db.from("messages").select("client_id, body").in("client_id", ids).eq("sender_role", "client").gte("created_at", textsFrom).order("created_at", { ascending: false }).limit(1000),
+    db.from("check_in_answers").select("client_id, value_text").in("client_id", ids).eq("question_type", "text").gte("created_at", textsFrom).order("created_at", { ascending: false }).limit(1000),
+  ]);
+  if (totals.error) throw totals.error;
+  return {
+    checkIns: must(checkIns) as RiskRows["checkIns"],
+    totals: (totals.data ?? []) as unknown as TotalsRow[],
+    logs: must(logs) as RiskRows["logs"],
+    targets: must(targets) as RiskRows["targets"],
+    programs: must(programs) as RiskRows["programs"],
+    sessions: must(sessions) as RiskRows["sessions"],
+    weights: must(weights) as RiskRows["weights"],
+    clientMessages: must(clientMessages) as RiskRows["clientMessages"],
+    messageTexts: must(messageTexts) as RiskRows["messageTexts"],
+    answerTexts: must(answerTexts) as RiskRows["answerTexts"],
+  };
+}
+
+/** Reads what the risk engine needs for a batch of clients. Works with the coach's session or the job's service client. */
+export async function loadRiskInputs(db: Db, clients: RiskClient[], today: YMD, timeZone: string): Promise<Map<string, RiskInput>> {
+  if (clients.length === 0) return new Map();
+  return buildRiskInputs(clients, await loadRiskRows(db, clients.map((c) => c.id), today), today, timeZone);
+}
+
+/** One client. Goes through the batch code, so it cannot drift from what a roster is scored with. */
+export async function loadRiskInput(db: Db, client: RiskClient, today: YMD, timeZone: string): Promise<RiskInput> {
+  return (await loadRiskInputs(db, [client], today, timeZone)).get(client.id) as RiskInput;
 }
 
 export interface StoredRisk {
@@ -59,13 +155,36 @@ export interface StoredRisk {
 }
 
 export async function scoreAndStore(db: Db, coachId: string, client: RiskClient, today: YMD, timeZone: string): Promise<StoredRisk> {
-  const result = scoreClient(await loadRiskInput(db, client, today, timeZone));
-  const { error } = await db.from("risk_scores").upsert(
-    { client_id: client.id, coach_id: coachId, scored_on: today, score: result.score, level: result.level, signals: toJson(result.signals), reason: result.reason, config_version: result.configVersion },
-    { onConflict: "client_id,scored_on" },
-  );
-  if (error) throw error;
-  return { clientId: client.id, scoredOn: today, score: result.score, level: result.level, reason: result.reason, signals: result.signals };
+  return (await scoreMany(db, [{ coachId, client }], today, timeZone))[0];
+}
+
+/**
+ * Scores and stores a roster: batches of RISK_BATCH_SIZE clients (a few requests each), up to RISK_BATCH_CONCURRENCY at once.
+ * A batch that fails is skipped rather than losing the others; the caller sees only the scores that were saved.
+ */
+export const RISK_BATCH_CONCURRENCY = 3;
+export async function scoreMany(db: Db, items: { coachId: string; client: RiskClient }[], today: YMD, timeZone: string): Promise<StoredRisk[]> {
+  const batches: (typeof items)[] = [];
+  for (let i = 0; i < items.length; i += RISK_BATCH_SIZE) batches.push(items.slice(i, i + RISK_BATCH_SIZE));
+  const saved: StoredRisk[] = [];
+  const runBatch = async (batch: typeof items) => {
+    const inputs = await loadRiskInputs(db, batch.map((b) => b.client), today, timeZone);
+    const scored = batch.map(({ coachId, client }) => ({ coachId, client, result: scoreClient(inputs.get(client.id) as RiskInput) }));
+    const { error } = await db.from("risk_scores").upsert(
+      scored.map(({ coachId, client, result }) => ({ client_id: client.id, coach_id: coachId, scored_on: today, score: result.score, level: result.level, signals: toJson(result.signals), reason: result.reason, config_version: result.configVersion })),
+      { onConflict: "client_id,scored_on" },
+    );
+    if (error) throw error;
+    return scored.map(({ client, result }) => ({ clientId: client.id, scoredOn: today, score: result.score, level: result.level, reason: result.reason, signals: result.signals }));
+  };
+  for (let i = 0; i < batches.length; i += RISK_BATCH_CONCURRENCY) {
+    const results = await Promise.allSettled(batches.slice(i, i + RISK_BATCH_CONCURRENCY).map(runBatch));
+    for (const r of results) {
+      if (r.status === "fulfilled") saved.push(...r.value);
+      else log.error("risk.batch_failed", { code: (r.reason as { code?: string })?.code ?? "unknown" });
+    }
+  }
+  return saved;
 }
 
 /** Most scores a page view will compute itself before leaving the rest to the daily job. */
@@ -86,8 +205,7 @@ export async function ensureRiskScores(db: Db, coachId: string, clients: RiskCli
     out.set(r.client_id, { clientId: r.client_id, scoredOn: r.scored_on, score: r.score, level: r.level, reason: r.reason, signals: parseSignals(r.signals) });
   }
   const missing = clients.filter((c) => !out.has(c.id)).slice(0, MAX_LAZY_SCORES);
-  const computed = await Promise.all(missing.map((c) => scoreAndStore(db, coachId, c, today, timeZone).catch(() => null)));
-  for (const s of computed) if (s) out.set(s.clientId, s);
+  for (const s of await scoreMany(db, missing.map((client) => ({ coachId, client })), today, timeZone)) out.set(s.clientId, s);
   return out;
 }
 

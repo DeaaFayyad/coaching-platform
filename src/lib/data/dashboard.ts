@@ -72,14 +72,15 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
   const joined = clientRows.filter((c) => c.profile_id !== null && c.status === "active");
   const nameOf = new Map(clientRows.map((c) => [c.id, c.full_name]));
 
-  const [risk, counts, toReview, missed, flags, unreadRows, recentFood, aiState, drafts] = await Promise.all([
+  const [risk, counts, inbox, flags, unreadRows, recentFood, aiState, drafts] = await Promise.all([
     ensureRiskScores(db, coachId, joined, today, timeZone),
     inboxCounts(db, today),
-    listInbox(db, "new", today),
-    listInbox(db, "missed", today),
+    // One read; the "to review" and "missed" lists are filtered from it.
+    listInbox(db, "all", today),
     db.from("attention_flags").select("id, client_id, category, source_type, source_id, created_at").eq("status", "open").order("created_at", { ascending: false }).limit(50),
     db.from("messages").select("client_id").eq("sender_role", "client").is("read_at", null).limit(5000),
-    db.from("food_log_entries").select("client_id, log_date").gte("log_date", addDays(today, -14)).limit(20000),
+    // One row per client per day, not one per entry: a whole roster's food entries run past the API's 1,000-row limit.
+    joined.length > 0 ? db.rpc("nutrition_day_totals", { p_client_ids: joined.map((c) => c.id), p_from: addDays(today, -14), p_to: today }) : Promise.resolve({ data: [], error: null }),
     aiAvailability(db, coachId),
     db.from("weekly_digests").select("id", { count: "exact", head: true }).eq("status", "draft"),
   ]);
@@ -87,6 +88,8 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
   if (flags.error) throw flags.error;
   if (unreadRows.error) throw unreadRows.error;
   if (recentFood.error) throw recentFood.error;
+  const toReview = inbox.filter((i) => i.state === "submitted" && i.reviewStatus === "new");
+  const missed = inbox.filter((i) => i.state === "missed");
 
   const unreadBy = new Map<string, number>();
   for (const m of unreadRows.data) unreadBy.set(m.client_id, (unreadBy.get(m.client_id) ?? 0) + 1);
@@ -107,7 +110,7 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
 
   // Not logging: joined, active, started at least QUIET_DAYS ago, and no entry in the last QUIET_DAYS full days.
   const lastLog = new Map<string, YMD>();
-  for (const e of recentFood.data) if ((lastLog.get(e.client_id) ?? "") < e.log_date) lastLog.set(e.client_id, e.log_date);
+  for (const e of (recentFood.data ?? []) as unknown as { client_id: string; log_date: string }[]) if ((lastLog.get(e.client_id) ?? "") < e.log_date) lastLog.set(e.client_id, e.log_date);
   const quiet: QuietClient[] = joined
     .filter((c) => daysBetween(c.start_date, today) >= QUIET_DAYS)
     .flatMap((c) => {
