@@ -1,7 +1,7 @@
 # PLAN — Coaching platform MVP
 
 > Working name: **FitnessApp** (configurable via `NEXT_PUBLIC_APP_NAME`).
-> Status: **Phases 0-6 complete.** The MVP is built; what remains is running it against a real Supabase project (see README, "Before you launch"). Phase 6 cut: logo upload (D-108).
+> Status: **Phases 0-6 complete, plus the Part 1 fixes from the first hands-on review (D-110 to D-120).** The logo upload cut in Phase 6 was built after all (D-112). What remains is running it against a real Supabase project (see README, "Before you launch"). Part 2 (Progress Hub, honest check-ins) is not started.
 > Every non-obvious choice is logged in [DECISIONS.md](DECISIONS.md) (IDs like `D-012` are referenced below).
 
 ---

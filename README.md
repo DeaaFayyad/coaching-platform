@@ -6,6 +6,24 @@ Built with Next.js 16 (App Router), TypeScript, Tailwind 4, shadcn/ui and Supaba
 
 > **Status:** all six phases are built (foundations, training, nutrition/progress/habits, check-ins, inbox, messaging, notifications, the Today dashboard, the optional AI assistant, then the installable app, security hardening, data export/delete and smoke tests). It has been tested thoroughly in isolation but **not yet run against a real Supabase project**: your first run is the real acceptance test, so read ["Before you launch"](#before-you-launch). See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
 
+## First-run checklist
+
+Do these in order. Each step says what you should see, so you know it worked. The longer sections below explain the details.
+
+1. **Environment.** `cp .env.example .env.local`, then fill in `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `NEXT_PUBLIC_APP_URL` (`http://localhost:3000` locally) and a `SEED_PASSWORD` of 10+ characters. *You should see:* no "Finish setup" screen when you open the app.
+2. **Database.** `npm run db:migrate`. *You should see:* a line per migration applied, ending without errors. (Run it again after pulling new code; it only applies what is new.)
+3. **Demo data.** `npm run seed` (or `npm run seed:reset` to wipe the demo people and start clean). *You should see:* a step-by-step log, then a table of counts (programs, workouts, food logs, weigh-ins, photos, check-ins, messages and so on) and **no zeros**, then the logins and a one-time invite link for Sam Rivera. If a step fails, it says which one and why; fix that and run it again (it is safe to repeat). Every date is relative to today, so the demo always looks like this week.
+4. **Daily job secret.** `openssl rand -hex 32` and put the result in `.env.local` as `CRON_SECRET`, then restart `npm run dev`. *You should see:* `npm run job:daily` (step 6) succeed instead of saying the job is switched off.
+5. **Email (optional now, needed before real clients).** Without it, invite links are shown on screen for you to copy and no email is sent. To send email, see ["Email"](#email-invites-and-summaries) below.
+6. **Run the daily job once.** With the app running, `npm run job:daily`. *You should see:* counts for check-ins created, reminders, risk scores, and weekly drafts (those are only made on Mondays and Tuesdays, so 0 is normal on other days). It is safe to run again.
+7. **Log in as each demo user** (password is your `SEED_PASSWORD`):
+   * **Coach:** `coach.demo@example.com`. *Today* lists Noah and Olivia first (the two slipping clients), and a note says who isn't listed and why. *Inbox* has check-ins to read; Olivia's latest appears under "Needs your personal attention".
+   * **Client:** `mia.demo@example.com` (steady progress). *Today* has the workout, food and weight. Try *Food → Add food* (search "whey", pick *scoop*, log 2), *Progress*, and *Account* (download your data; the delete form needs your email typed back).
+   * **New client:** `chloe.demo@example.com` (week 1) has a check-in waiting on her *Today* page.
+   * **Slipping:** `olivia.demo@example.com` and `noah.demo@example.com`.
+   * **Not joined yet:** open the invite link the seed printed in a private window to try the invite flow as Sam Rivera.
+8. **Optional:** `AI_PROVIDER=mock` for the offline AI demo (section 6), `PERF_LOG=1` to see each database request in the server log, `npx playwright install chromium && npm run test:e2e` for the smoke tests (section 8).
+
 ## Quick start (about 10 minutes)
 
 You need Node 20+ (developed on Node 24) and npm.
@@ -36,7 +54,7 @@ Fill in `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_S
 
 ```bash
 npm run db:migrate    # applies supabase/migrations/*.sql
-npm run seed          # demo coach + 8 clients (add `-- --reset` to start over)
+npm run seed          # demo coach + 8 clients + an invited client (`npm run seed:reset` starts over)
 npm run dev           # http://localhost:3000
 ```
 
@@ -46,15 +64,27 @@ Without email configured, **invite links are shown in the UI** for you to copy. 
 
 ### 5. Turn on the daily job (check-ins, reminders, risk scores)
 
-A once-a-day job creates the check-ins that are due, sends reminders, marks overdue ones missed, refreshes every client's risk score, re-checks recent client text for anything needing a personal follow-up, and sends one summary email per person. It is **off until you set a secret**:
+A once-a-day job creates the check-ins that are due, sends reminders, marks overdue ones missed, refreshes every client's risk score, drafts the Monday weekly summaries (for you to approve), re-checks recent client text for anything needing a personal follow-up, and sends one summary email per person. It is **off until you set a secret**; without one, `/api/cron/daily` answers `cron_not_configured`.
 
 ```bash
-openssl rand -hex 32   # put the result in .env.local as CRON_SECRET
-npm run dev            # in one terminal
-npm run jobs:daily     # in another: calls POST /api/cron/daily with your secret
+openssl rand -hex 32   # put the result in .env.local as CRON_SECRET, then restart the app
+npm run job:daily      # runs it now and prints what it did
 ```
 
-In production, `vercel.json` already schedules it at 19:00 UTC (5 or 6 am in Sydney); Vercel Cron sends `Authorization: Bearer $CRON_SECRET` automatically once `CRON_SECRET` is set in the project. On another host, have any scheduler call `GET` or `POST /api/cron/daily` with the same header. It only ever returns counts. The Today dashboard calculates any missing risk scores itself, so the demo works before the first run.
+**Safe to run twice.** Check-ins, scores and weekly drafts are created once per day or week (a second run finds them already there; the database enforces that), reminders and emails go out once, and a missed check-in is marked once. You can run it by hand as often as you like.
+
+**By hand without the script:**
+
+```bash
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily
+```
+
+**Scheduling in production:**
+
+* **Vercel:** `vercel.json` already schedules it at 19:00 UTC (5 or 6 am in Sydney). Set `CRON_SECRET` in the Vercel project; Vercel sends the header itself.
+* **Anywhere else:** `.github/workflows/daily-job.yml` calls it on the same schedule from GitHub. Add two repository secrets, `APP_URL` (your deployed address) and `CRON_SECRET`. Or have any scheduler `POST` to `/api/cron/daily` with the same header.
+
+The Today dashboard calculates any missing risk scores itself (in a few requests, not one set per client), so the demo works before the first run.
 
 ### 6. AI assistant (optional)
 
@@ -82,6 +112,15 @@ Three files, six tests: the coach's screens, the client's phone screens (includi
 ### What the demo contains
 
 After `npm run seed`, sign in as the coach and look at **Today**: Olivia and Noah are slipping, and Olivia's latest answers appear under "Needs your personal attention". Open **Inbox** for check-ins with answers, trends and a reply box (`j`/`k` to move, `r` reviewed, `f` follow-up, `m` reply). **Messages** has a conversation per client. With AI on, open an Inbox item for the brief, press *Draft with AI*, try **Ask** ("Who is most likely to slip away this week?") and **Summaries → Prepare week**. Sign in as `chloe.demo@example.com` (same password) on a phone-sized window to fill in the check-in that is waiting for her.
+
+### Email (invites and summaries)
+
+Two different things send email, and they are set up separately:
+
+* **This app's emails** (client invites, the daily summary): through [Resend](https://resend.com). Create an account, verify the domain you will send from (so email from `no-reply@yourdomain.com.au` is accepted), create an API key, then set `RESEND_API_KEY` and `EMAIL_FROM="Your Business <no-reply@yourdomain.com.au>"` in `.env.local` and restart. Without these, **no email is sent**: the invite screen says so and shows the link to copy, and the client page remembers how the last invite was delivered. A failed send says why (an unverified sender, a refused key, a rate limit) and what to check.
+* **Sign-in emails** (confirm your email, reset your password): sent by Supabase. Its built-in sender is for testing only and allows just a handful of emails per hour for the whole project, so sign-ups and password resets stop working when you hit it. For real use, add your own SMTP provider in **Supabase → Authentication → SMTP settings** (Resend offers SMTP too), or for local testing turn *Confirm email* off in **Authentication → Sign In / Providers → Email**.
+
+Each person can turn the daily summary email off under **Account** (coaches: **Settings**). Emails only ever contain counts, never what a message or check-in says.
 
 ### Clients' data: download and delete
 
@@ -116,8 +155,9 @@ What exists today:
 
 Where you'll see it:
 
-* A banner, "Food database: TBC (placeholder data only)", is shown to coaches, and to everyone in development mode (never to clients in production).
-* Barcode scanning is behind `NEXT_PUBLIC_FEATURE_BARCODE=1`. It looks up barcodes saved on your own custom foods and otherwise says "Barcode lookup: TBC" until a real provider is configured.
+* A banner, "Food database: TBC (placeholder data only)", is shown to coaches. Clients never see it unless you set `NEXT_PUBLIC_SHOW_FOOD_DB_BANNER_TO_CLIENTS=1` (for a demo).
+* **Scan barcode** is in Add food (on by default; `NEXT_PUBLIC_FEATURE_BARCODE=0` hides it). It asks for the camera only when tapped, lets you type the number instead, looks up barcodes saved on your own custom foods, and otherwise says "Barcode lookup: TBC" until a real provider is configured.
+* Foods have a gram or mL basis plus optional **named portions** ("scoop" = 30 g, "medium banana" = 118 g), so a client logs "2 scoops" and the diary stores 60 g. Coaches edit portions on any custom food, and **Nutrition → Foods** can copy a built-in food into your own.
 * The TBC marker comment lives at the top of `src/lib/nutrition/providers/registry.ts`.
 
 ## Scripts
@@ -132,8 +172,9 @@ Where you'll see it:
 | `npm run check:bundle` | production build with planted fake secrets; fails if any reaches the browser bundle |
 | `npm run db:migrate` | apply new migrations to `DATABASE_URL` |
 | `npm run db:types` | regenerate `src/lib/db/types.ts` from the migrations (CI checks it is in sync) |
-| `npm run seed` | demo data (idempotent) |
-| `npm run jobs:daily` | trigger the daily job on a running app (needs `CRON_SECRET`) |
+| `npm run seed` | demo data (idempotent; checks that every area has data) |
+| `npm run seed:reset` | remove the demo people and everything under them, then seed from scratch |
+| `npm run job:daily` | run the daily job on a running app and print what it did (needs `CRON_SECRET`; `jobs:daily` also works) |
 
 ## How security works
 
@@ -171,4 +212,7 @@ scripts            migrate, type generation, seed, bundle secret check
 * **Download my data returns an error:** the client's session may have expired (log in again), or the export hit a database error; the server log has an `account.export_failed` line with a code, never the data.
 * **"Your data has been deleted, but we couldn't close your login":** the client's data is gone but removing the Supabase sign-in failed. Delete that user in Supabase → Authentication → Users. The server log has `account.delete_login_not_closed`.
 * **`npx playwright test` says no browsers:** run `npx playwright install chromium`.
+* **The demo looks empty (no food logs, check-ins or messages):** run `npm run seed` and read its output. It stops at the failing step and names it, and it ends with a table of counts that must have no zeros. An older version of the seed stopped silently half way; if your data predates this fix, run `npm run seed:reset`.
+* **The Scan barcode button is missing:** it is on by default; check `NEXT_PUBLIC_FEATURE_BARCODE` isn't `0` in `.env.local`, and restart (it is read at build and start).
+* **A page seems slow:** `npm run dev` compiles each page the first time you open it (several seconds); `npm run build && npm start` doesn't. To see what the database is doing, set `PERF_LOG=1`, reload the page, and look at the server log: one line per request (endpoint, status, milliseconds, never data). The same table repeated many times is a problem worth reporting.
 * **Redirect/confirmation links fail:** make sure `<APP_URL>/auth/callback` is in Supabase's allowed Redirect URLs and `NEXT_PUBLIC_APP_URL` matches.
