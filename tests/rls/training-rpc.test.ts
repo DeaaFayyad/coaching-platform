@@ -264,3 +264,56 @@ describe("save_workout (finish a session)", () => {
     });
   });
 });
+
+describe("hub_training", () => {
+  type Out = { sessions: { date: string; kg: number; sets: number }[]; lifts: { exercise_id: string; date: string; e1rm: number; top: number }[] };
+  const call = async (s: { query: <T>(sql: string, p?: unknown[]) => Promise<{ rows: T[] }> }, clientId: string, since = "2000-01-01") => (await s.query<{ h: Out }>(`select public.hub_training($1::uuid, $2::date) as h`, [clientId, since])).rows[0].h;
+
+  async function seedSession(s: { query: (sql: string, p?: unknown[]) => Promise<unknown> }, clientId: string) {
+    const ex = (await (s as unknown as { query: <T>(sql: string) => Promise<{ rows: T[] }> }).query<{ id: string }>(`select id from public.exercises where owner_coach_id is null limit 1`)).rows[0].id;
+    await s.query(`insert into public.workout_sessions (id, client_id, title, performed_on, started_at, completed_at) values ('00000000-0000-4000-8000-0000000000b1', $1, 'T', '2025-03-03', now(), now())`, [clientId]);
+    await s.query(
+      `insert into public.workout_sets (session_id, client_id, exercise_id, position, set_number, reps, weight_kg, is_warmup) values
+         ('00000000-0000-4000-8000-0000000000b1', $1, $2, 0, 1, 10, 20, true),
+         ('00000000-0000-4000-8000-0000000000b1', $1, $2, 0, 2, 5, 60, false),
+         ('00000000-0000-4000-8000-0000000000b1', $1, $2, 0, 3, 3, 70, false),
+         ('00000000-0000-4000-8000-0000000000b1', $1, $2, 0, 4, 20, 10, false)`,
+      [clientId, ex],
+    );
+    return ex;
+  }
+
+  it("adds up volume for working sets only, and takes the best estimated 1RM per exercise per day", async () => {
+    await as(db, { kind: "superuser" }, async (s) => {
+      const ex = await seedSession(s, F.clientA1);
+      await s.become(actorFor("coachA"));
+      const h = await call(s, F.clientA1);
+      expect(h.sessions.filter((x) => x.date === "2025-03-03")).toEqual([{ date: "2025-03-03", kg: 60 * 5 + 70 * 3 + 10 * 20, sets: 3 }]); // the warm-up is excluded
+      const mine = h.lifts.filter((l) => l.date === "2025-03-03");
+      expect(mine).toHaveLength(1);
+      expect(mine[0]).toMatchObject({ exercise_id: ex, top: 70 });
+      expect(Number(mine[0].e1rm)).toBe(77); // 70 x (1 + 3/30); the 20-rep set is outside 1-12 reps and is skipped
+    });
+  });
+
+  it("a coach gets their own client's numbers, a client their own, and nobody else gets anything", async () => {
+    await as(db, { kind: "superuser" }, async (s) => {
+      await seedSession(s, F.clientA1);
+      for (const [who, expected] of [["coachA", 1], ["a1", 1], ["a2", 0], ["coachB", 0], ["b1", 0], ["stranger", 0]] as const) {
+        await s.become(actorFor(who));
+        expect((await call(s, F.clientA1)).sessions.filter((x) => x.date === "2025-03-03"), who).toHaveLength(expected);
+      }
+    });
+  });
+
+  it("ignores sessions that were never finished and honours the start date; closed to anonymous visitors", async () => {
+    await as(db, { kind: "superuser" }, async (s) => {
+      await seedSession(s, F.clientA1);
+      await s.query(`insert into public.workout_sessions (client_id, title, performed_on, started_at) values ($1, 'Unfinished', '2025-03-04', now())`, [F.clientA1]);
+      await s.become(actorFor("a1"));
+      expect((await call(s, F.clientA1)).sessions.filter((x) => x.date >= "2025-03-03" && x.date <= "2025-03-04")).toHaveLength(1); // the unfinished one is left out
+      expect((await call(s, F.clientA1, "2025-03-04")).sessions.filter((x) => x.date < "2026-01-01")).toEqual([]);
+    });
+    await as(db, { kind: "anon" }, async (s) => expect((await s.attempt(`select public.hub_training($1::uuid, '2000-01-01'::date)`, [F.clientA1])).ok).toBe(false));
+  });
+});

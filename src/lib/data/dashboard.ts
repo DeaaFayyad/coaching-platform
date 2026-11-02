@@ -5,6 +5,7 @@ import { aiAvailability } from "@/lib/ai/runtime";
 import { addDays, daysBetween, type YMD } from "@/lib/format/au";
 import { RISK_CONFIG } from "@/lib/risk/config";
 import { SAFETY_CATEGORIES, type SafetyCategory } from "@/lib/safety/screen";
+import type { MilestoneKind } from "@/lib/stats/milestones";
 import { inboxCounts, listInbox, type InboxCounts, type InboxItem } from "./checkins";
 import { ensureRiskScores, type StoredRisk } from "./risk";
 
@@ -41,6 +42,25 @@ export interface DateItem {
   kind: "renewal" | "start";
 }
 
+export interface CelebrateItem {
+  clientId: string;
+  name: string;
+  key: string;
+  kind: MilestoneKind;
+  title: string;
+  detail: string;
+  achievedOn: YMD;
+}
+
+export interface EarlyJourneyItem {
+  clientId: string;
+  name: string;
+  /** Days since they started. */
+  daysIn: number;
+  /** What would normally have happened by now and hasn't: plain phrases. */
+  missing: string[];
+}
+
 export interface TodayDashboard {
   counts: InboxCounts;
   attention: FlagRow[];
@@ -57,6 +77,10 @@ export interface TodayDashboard {
   ai: { available: boolean };
   /** Weekly summaries waiting for the coach to review. */
   digestDrafts: number;
+  /** Recent milestones the coach hasn't acknowledged yet. */
+  celebrate: CelebrateItem[];
+  /** Clients in their first 90 days who haven't done something that usually happens by now. */
+  earlyJourney: EarlyJourneyItem[];
 }
 
 /** How long without food logged before a client appears under "not logging". */
@@ -72,7 +96,8 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
   const joined = clientRows.filter((c) => c.profile_id !== null && c.status === "active");
   const nameOf = new Map(clientRows.map((c) => [c.id, c.full_name]));
 
-  const [risk, counts, inbox, flags, unreadRows, recentFood, aiState, drafts] = await Promise.all([
+  const firstNinety = joined.filter((c) => daysBetween(c.start_date, today) >= 3 && daysBetween(c.start_date, today) <= 90);
+  const [risk, counts, inbox, flags, unreadRows, recentFood, aiState, drafts, mileRows, earlyRows] = await Promise.all([
     ensureRiskScores(db, coachId, joined, today, timeZone),
     inboxCounts(db, today),
     // One read; the "to review" and "missed" lists are filtered from it.
@@ -83,7 +108,11 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
     joined.length > 0 ? db.rpc("nutrition_day_totals", { p_client_ids: joined.map((c) => c.id), p_from: addDays(today, -14), p_to: today }) : Promise.resolve({ data: [], error: null }),
     aiAvailability(db, coachId),
     db.from("weekly_digests").select("id", { count: "exact", head: true }).eq("status", "draft"),
+    db.from("milestones").select("client_id, key, kind, title, detail, achieved_on").is("celebrated_at", null).gte("achieved_on", addDays(today, -7)).order("achieved_on", { ascending: false }).limit(100),
+    firstNinety.length > 0 ? db.from("milestones").select("client_id, key").like("key", "early:%").in("client_id", firstNinety.map((c) => c.id)).limit(1000) : Promise.resolve({ data: [], error: null }),
   ]);
+  if (mileRows.error) throw mileRows.error;
+  if (earlyRows.error) throw earlyRows.error;
   if (drafts.error) throw drafts.error;
   if (flags.error) throw flags.error;
   if (unreadRows.error) throw unreadRows.error;
@@ -131,6 +160,30 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
     })
     .sort((a, b) => a.date.localeCompare(b.date));
 
+  const KIND_ORDER: MilestoneKind[] = ["pr", "comeback", "streak", "checkpoint", "sessions", "kg", "checkins", "early"];
+  const celebrate: CelebrateItem[] = (mileRows.data ?? [])
+    .filter((m) => nameOf.has(m.client_id))
+    .map((m) => ({ clientId: m.client_id, name: nameOf.get(m.client_id) ?? "Client", key: m.key, kind: m.kind as MilestoneKind, title: m.title, detail: m.detail, achievedOn: m.achieved_on }))
+    .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || (a.achievedOn < b.achievedOn ? 1 : -1))
+    .slice(0, 8);
+
+  const haveEarly = new Map<string, Set<string>>();
+  for (const r of earlyRows.data ?? []) haveEarly.set(r.client_id, (haveEarly.get(r.client_id) ?? new Set()).add(r.key));
+  const earlyJourney: EarlyJourneyItem[] = firstNinety
+    .map((c) => {
+      const day = daysBetween(c.start_date, today);
+      const have = haveEarly.get(c.id) ?? new Set<string>();
+      const missing = [
+        !have.has("early:first_workout") ? "hasn't logged a workout" : null,
+        !have.has("early:first_meal") ? "hasn't logged a meal" : null,
+        day >= 8 && !have.has("early:first_checkin") ? "hasn't sent a check-in" : null,
+      ].filter((x): x is string => x !== null);
+      return { clientId: c.id, name: c.full_name, daysIn: day, missing };
+    })
+    .filter((c) => c.missing.length > 0)
+    .sort((a, b) => b.missing.length - a.missing.length || a.daysIn - b.daysIn)
+    .slice(0, 6);
+
   const rank = (c: string) => SAFETY_CATEGORIES.indexOf(c as SafetyCategory);
   return {
     counts,
@@ -151,6 +204,8 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
     activeClients: clientRows.filter((c) => c.status === "active").length,
     ai: { available: aiState.ok },
     digestDrafts: drafts.count ?? 0,
+    celebrate,
+    earlyJourney,
   };
 }
 

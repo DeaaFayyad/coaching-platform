@@ -3,6 +3,7 @@ import { AlertTriangleIcon, CalendarClockIcon, InboxIcon, MessageSquareIcon, Use
 import { AiLabel } from "@/components/ai/ai-bits";
 import { ExplainRiskButton } from "@/components/ai/explain-risk-button";
 import { AddClientDialog } from "@/components/coach/add-client-dialog";
+import { CelebrateCard } from "@/components/coach/celebrate-card";
 import { FlagBadge, ReviewBadge } from "@/components/coach/review-badge";
 import { RiskBadge } from "@/components/coach/risk-badge";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -90,6 +91,36 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
               </span>
               <span className="font-medium underline underline-offset-4">Review</span>
             </Link>
+          ) : null}
+
+          <CelebrateCard items={d.celebrate} />
+
+          {d.earlyJourney.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">New clients to nudge</CardTitle>
+                <CardDescription>In their first 90 days, and something that usually happens by now hasn&apos;t. A friendly message early makes a big difference.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul className="divide-y">
+                  {d.earlyJourney.map((c) => (
+                    <li key={c.clientId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                      <span>
+                        <Link href={`/coach/clients/${c.clientId}`} className={link}>
+                          {c.name}
+                        </Link>{" "}
+                        <span className="text-muted-foreground">
+                          · day {c.daysIn}: {c.missing.join(", ")}
+                        </span>
+                      </span>
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/coach/messages?client=${c.clientId}`}>Message</Link>
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           ) : null}
 
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -1,4 +1,5 @@
-import { addDays, type YMD } from "@/lib/format/au";
+import { addDays, weekStart, type YMD } from "@/lib/format/au";
+import { evaluateWeeks, type WeekInput, type WeekResult } from "@/lib/stats/consistency";
 
 export type HabitKind = "steps" | "sleep_hours" | "custom_check" | "custom_count" | "water_ml";
 
@@ -19,38 +20,30 @@ export function meetsTarget(def: HabitDef, value: number): boolean {
   return value >= def.target;
 }
 
-function metDays(logs: HabitLogPoint[], def: HabitDef): Set<YMD> {
+/**
+ * Habit consistency is WEEKLY, with the same forgiving rules as training (lib/stats/consistency.ts): a week is good when the
+ * habit was met on at least 5 of 7 days, one short week in any four is forgiven, and a habit is never shown as "broken".
+ * (This replaced a daily streak that reset to zero on any missed day, which punished exactly the people it was meant to
+ * encourage, D-121.)
+ */
+export const HABIT_DAYS_PER_WEEK = 7;
+
+export function habitWeeks(logs: HabitLogPoint[], def: HabitDef, today: YMD, weeks = 12): WeekResult[] {
   const met = new Set<YMD>();
   for (const l of logs) if (meetsTarget(def, l.value)) met.add(l.date);
-  return met;
+  const thisWeek = weekStart(today);
+  const inputs: WeekInput[] = Array.from({ length: weeks }, (_, k) => {
+    const start = addDays(thisWeek, -7 * (weeks - 1 - k));
+    let done = 0;
+    for (let d = 0; d < 7; d++) if (met.has(addDays(start, d))) done++;
+    return { weekStart: start, planned: HABIT_DAYS_PER_WEEK, done };
+  });
+  return evaluateWeeks(inputs, today);
 }
 
-/**
- * Consecutive days the habit has been met, counting back from today. Today is "still to do", so if it isn't
- * met yet the streak counts back from yesterday instead of dropping to zero. A day with no log breaks it.
- */
-export function currentStreak(logs: HabitLogPoint[], def: HabitDef, today: YMD): number {
-  const met = metDays(logs, def);
-  let cursor = met.has(today) ? today : addDays(today, -1);
-  let count = 0;
-  while (met.has(cursor)) {
-    count++;
-    cursor = addDays(cursor, -1);
-  }
-  return count;
-}
-
-export function longestStreak(logs: HabitLogPoint[], def: HabitDef): number {
-  const days = [...metDays(logs, def)].sort();
-  let best = 0;
-  let run = 0;
-  let prev: YMD | null = null;
-  for (const d of days) {
-    run = prev !== null && addDays(prev, 1) === d ? run + 1 : 1;
-    best = Math.max(best, run);
-    prev = d;
-  }
-  return best;
+/** Days the habit was met in the last seven, ending today. */
+export function daysMetLastSeven(logs: HabitLogPoint[], def: HabitDef, today: YMD): number {
+  return completionGrid(logs, def, today, 7).filter((g) => g.met).length;
 }
 
 export interface GridDay {

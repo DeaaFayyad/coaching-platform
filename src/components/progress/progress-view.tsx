@@ -16,12 +16,13 @@ const signed = (v: number) => `${v > 0 ? "+" : ""}${new Intl.NumberFormat("en-AU
 export type ProgressViewer = { role: "client" } | { role: "coach"; clientId: string; clientName: string };
 
 /** Weight chart, measurement changes and photos. Used by the client's Progress tab and the coach's client page. */
-export function ProgressView({ data, canDeletePhotos, viewer = { role: "client" } }: { data: ProgressData; canDeletePhotos: boolean; viewer?: ProgressViewer }) {
+export function ProgressView({ data, canDeletePhotos, viewer = { role: "client" }, hideWeight = false }: { data: ProgressData; canDeletePhotos: boolean; viewer?: ProgressViewer; /** The weight chart is already shown elsewhere on the page (the hub). */ hideWeight?: boolean }) {
   const { series, trend, summaries, photos } = data;
   const logged = summaries.filter((s) => s.latest !== null && s.key !== "weight_kg");
 
   return (
     <div className="grid gap-5">
+      {hideWeight ? null : (
       <Card>
         <CardHeader>
           <CardTitle>Weight</CardTitle>
@@ -51,6 +52,7 @@ export function ProgressView({ data, canDeletePhotos, viewer = { role: "client" 
           )}
         </CardContent>
       </Card>
+      )}
 
       {logged.length > 0 ? (
         <Card>

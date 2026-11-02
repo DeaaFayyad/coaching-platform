@@ -2552,6 +2552,13 @@ export type Database = {
         };
         Returns: string;
       };
+      hub_training: {
+        Args: {
+          p_client_id: string;
+          p_since: string;
+        };
+        Returns: Json;
+      };
       mark_thread_read: {
         Args: {
           p_thread_id: string;

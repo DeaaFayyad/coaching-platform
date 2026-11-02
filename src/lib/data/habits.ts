@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Enums } from "@/lib/db/types";
 import { addDays, type YMD } from "@/lib/format/au";
-import { completionGrid, currentStreak, longestStreak, type GridDay, type HabitDef, type HabitLogPoint } from "@/lib/habits/streak";
+import { completionGrid, daysMetLastSeven, habitWeeks, type GridDay, type HabitDef, type HabitLogPoint } from "@/lib/habits/streak";
+import { streakFrom } from "@/lib/stats/consistency";
 import { DEFAULT_WATER_TARGET_ML, loadTargetRows } from "./nutrition";
 import { targetsFor } from "@/lib/nutrition/day-type";
 
@@ -18,8 +19,10 @@ export interface HabitView {
   active: boolean;
   builtIn: boolean;
   today: number | null;
-  streak: number;
-  longest: number;
+  /** Days the habit was met in the last seven. */
+  daysMet: number;
+  /** Good weeks in a row (one short week in four is forgiven). Only ever shown as an achievement. */
+  weeks: number;
   grid: GridDay[];
 }
 
@@ -38,8 +41,8 @@ export async function getHabits(supabase: Db, clientId: string, today: YMD): Pro
 
   const build = (def: HabitDef, points: HabitLogPoint[]) => ({
     today: points.find((p) => p.date === today)?.value ?? null,
-    streak: currentStreak(points, def, today),
-    longest: longestStreak(points, def),
+    daysMet: daysMetLastSeven(points, def, today),
+    weeks: streakFrom(habitWeeks(points, def, today)).weeks,
     grid: completionGrid(points, def, today, 7),
   });
 

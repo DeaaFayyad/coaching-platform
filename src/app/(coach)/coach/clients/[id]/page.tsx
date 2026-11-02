@@ -8,6 +8,9 @@ import { ClientPrivateForm, ClientProfileForm, InvitePanel, type LastInvite } fr
 import { deliveryMessage } from "@/lib/invites/delivery";
 import { ClientSummary } from "@/components/coach/client-summary";
 import { getClientOverview } from "@/lib/data/overview";
+import { getHub } from "@/lib/data/hub";
+import { Hub } from "@/components/hub/hub";
+import { parseRange } from "@/lib/stats/range";
 import { ReviewBadge } from "@/components/coach/review-badge";
 import { ClientNutrition } from "@/components/coach/client-nutrition";
 import { ClientTrainingCard } from "@/components/coach/client-training";
@@ -44,7 +47,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
-export default async function ClientDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; week?: string }> }) {
+export default async function ClientDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; week?: string; range?: string }> }) {
   const ctx = await requireCoach();
   const { id } = await params;
   const query = await searchParams;
@@ -68,6 +71,10 @@ export default async function ClientDetailPage({ params, searchParams }: { param
   }
   const priv = client.client_private;
   const overview = tab === "overview" && joined ? await getClientOverview(supabase, id, today, ctx.profile.timezone) : null;
+  const hub =
+    tab === "overview" && joined
+      ? await getHub(supabase, { clientId: id, viewer: "coach", firstName: client.full_name.split(/\s+/)[0], coachName: ctx.coach.business_name || ctx.profile.full_name, startDate: client.start_date, today, range: parseRange(query.range) })
+      : null;
 
   return (
     <div className="grid gap-6">
@@ -109,6 +116,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       {tab === "overview" ? (
         <>
           {overview ? <ClientSummary o={overview} today={today} firstName={client.full_name.split(/\s+/)[0]} /> : null}
+          {hub ? <Hub d={hub} basePath={`/coach/clients/${id}`} /> : null}
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader>

@@ -18,7 +18,7 @@ export function WeightChart({ series, height = 260 }: { series: SmoothedPoint[];
     <figure aria-label="Weight over time with a 7-day moving average" className="grid gap-2">
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+          <ComposedChart data={series} margin={{ top: 8, right: 22, bottom: 0, left: -12 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
             <XAxis dataKey="date" tickFormatter={ddmm} stroke="var(--muted-foreground)" fontSize={12} minTickGap={24} />
             <YAxis domain={[min, max]} stroke="var(--muted-foreground)" fontSize={12} unit=" kg" width={56} />

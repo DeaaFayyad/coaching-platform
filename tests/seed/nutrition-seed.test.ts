@@ -6,7 +6,8 @@ import { rowToEntry } from "../../src/lib/nutrition/entries";
 import { energyCheck } from "../../src/lib/nutrition/energy-check";
 import { targetsFor, type TargetRow } from "../../src/lib/nutrition/day-type";
 import { dailyTotals } from "../../src/lib/nutrition/totals";
-import { currentStreak, longestStreak } from "../../src/lib/habits/streak";
+import { habitWeeks } from "../../src/lib/habits/streak";
+import { streakFrom } from "../../src/lib/stats/consistency";
 import { isStalled, weightTrend } from "../../src/lib/progress/moving-average";
 import { addDays, weekdayMon0 } from "../../src/lib/format/au";
 import { weekdaysFor } from "../../scripts/seed/training";
@@ -135,11 +136,12 @@ describe("nutrition seed data", () => {
     expect(energyCheck({ kcal: Number(brunch?.kcal), proteinG: 18, carbsG: 60, fatG: 20, isQuickAdd: true }).status).toBe("mismatch");
   });
 
-  it("habits have believable streaks", () => {
+  it("habits show a believable run of good weeks, and the slipping client has a lower one", () => {
     const steps = (slug: string) => rows(slug).habitLogs.filter((l) => l.habit_id === rows(slug).habits[0].id).map((l) => ({ date: l.log_date as string, value: Number(l.value) }));
     const def = { kind: "steps" as const, target: 10000 };
-    expect(longestStreak(steps("mia"), def)).toBeGreaterThanOrEqual(3);
-    expect(currentStreak(steps("olivia"), def, TODAY)).toBeLessThanOrEqual(longestStreak(steps("olivia"), def));
+    const weeksFor = (slug: string) => streakFrom(habitWeeks(steps(slug), def, TODAY)).weeks;
+    expect(weeksFor("mia")).toBeGreaterThanOrEqual(2);
+    expect(weeksFor("olivia")).toBeLessThanOrEqual(weeksFor("mia"));
   });
 
   it("seeds a verified food, an unverified client food, a recipe and a plan assigned to two clients", () => {

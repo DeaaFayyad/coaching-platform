@@ -4,6 +4,7 @@ import { DEFAULT_FORM_NAME, DEFAULT_QUESTIONS } from "@/lib/checkins/defaults";
 import { dueDatesToCreate, isOverdue, needsReminder } from "@/lib/checkins/schedule";
 import { explainRisk } from "@/lib/ai/features/risk";
 import { aiAvailability, createRuntime, getAiSettings } from "@/lib/ai/runtime";
+import { refreshMilestones } from "@/lib/data/hub";
 import { parseSignals, scoreMany } from "@/lib/data/risk";
 import { createDigestDrafts } from "@/lib/digests/draft";
 import { digestWeekFor } from "@/lib/digests/types";
@@ -30,6 +31,7 @@ export interface DailyJobStats {
   risksScored: number;
   riskReasons: number;
   digestsDrafted: number;
+  milestonesAwarded: number;
   sweepSources: number;
   digestsSent: number;
   digestsSkipped: number;
@@ -54,7 +56,7 @@ interface CoachInfo {
  */
 export async function runDailyJob(now: Date = new Date()): Promise<DailyJobStats> {
   const admin = createAdminClient();
-  const stats: DailyJobStats = { checkInsCreated: 0, remindersSent: 0, markedMissed: 0, risksScored: 0, riskReasons: 0, digestsDrafted: 0, sweepSources: 0, digestsSent: 0, digestsSkipped: 0, failedSteps: [] };
+  const stats: DailyJobStats = { checkInsCreated: 0, remindersSent: 0, markedMissed: 0, risksScored: 0, riskReasons: 0, digestsDrafted: 0, milestonesAwarded: 0, sweepSources: 0, digestsSent: 0, digestsSkipped: 0, failedSteps: [] };
   const run = await admin.from("job_runs").insert({ job: "daily" }).select("id").single();
 
   const coaches = await loadCoaches(admin);
@@ -64,6 +66,7 @@ export async function runDailyJob(now: Date = new Date()): Promise<DailyJobStats
     ["risk", async () => { stats.risksScored = await refreshRisk(admin, coaches, now); }],
     ["ai_risk", async () => { stats.riskReasons = await explainRisks(admin, coaches, now); }],
     ["weekly_digests", async () => { stats.digestsDrafted = await draftWeeklyDigests(admin, coaches, now); }],
+    ["milestones", async () => { stats.milestonesAwarded = await awardAllMilestones(admin, coaches, now); }],
     ["sweep", async () => { stats.sweepSources = await safetySweep(admin, now); }],
     ["emails", async () => { Object.assign(stats, await sendDigests(admin, now)); }],
   ];
@@ -185,6 +188,23 @@ async function refreshRisk(admin: Db, coaches: Map<string, CoachInfo>, now: Date
   let scored = 0;
   for (const [tz, items] of byZone) scored += (await scoreMany(admin, items, todayIn(tz, now), tz)).length;
   return scored;
+}
+
+// --- 3a. milestones for everyone, so the coach's "to celebrate" list is right even for clients who never open their page ----
+async function awardAllMilestones(admin: Db, coaches: Map<string, CoachInfo>, now: Date): Promise<number> {
+  const { data: clients, error } = await admin.from("clients").select("id, coach_id, start_date").eq("status", "active").not("profile_id", "is", null).limit(10000);
+  if (error) throw error;
+  let awarded = 0;
+  for (let i = 0; i < clients.length; i += 3) {
+    const results = await Promise.allSettled(
+      clients.slice(i, i + 3).map((c) => refreshMilestones(admin, { clientId: c.id, startDate: c.start_date, today: todayIn(coaches.get(c.coach_id)?.timeZone ?? DEFAULT_TZ, now) })),
+    );
+    for (const r of results) {
+      if (r.status === "fulfilled") awarded += r.value;
+      else log.error("job.daily.milestones_failed", { code: (r.reason as { code?: string })?.code ?? "unknown" });
+    }
+  }
+  return awarded;
 }
 
 // --- 3b. AI: one-sentence reasons for at-risk clients ------------------------------------------------------------

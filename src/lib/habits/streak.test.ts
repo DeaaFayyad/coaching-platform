@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { completionGrid, completionRate, currentStreak, longestStreak, meetsTarget, type HabitDef } from "./streak";
+import { addDays } from "@/lib/format/au";
+import { streakFrom } from "@/lib/stats/consistency";
+import { completionGrid, completionRate, daysMetLastSeven, habitWeeks, meetsTarget, type HabitDef } from "./streak";
 
 const steps: HabitDef = { kind: "steps", target: 10000 };
 const check: HabitDef = { kind: "custom_check", target: null };
@@ -15,39 +17,37 @@ describe("meetsTarget", () => {
   });
 });
 
-describe("currentStreak", () => {
-  it("counts consecutive days ending today", () => {
-    const logs = [log("2026-11-01", 11000), log("2026-11-02", 12000), log("2026-11-03", 10500)];
-    expect(currentStreak(logs, steps, "2026-11-03")).toBe(3);
+describe("weekly habit consistency (replaces the daily streak)", () => {
+  // 2026-11-04 is a Wednesday; weeks start Monday.
+  const days = (from: string, n: number) => Array.from({ length: n }, (_, i) => log(addDays(from, i), 11000));
+
+  it("counts a week as good at 5 of 7 days, and a missed day never zeroes anything", () => {
+    const logs = [...days("2026-10-12", 5), ...days("2026-10-19", 5), ...days("2026-10-26", 6)];
+    const results = habitWeeks(logs, steps, "2026-11-04", 4);
+    expect(results.map((r) => r.state)).toEqual(["hit", "hit", "hit", "current"]);
+    expect(streakFrom(results).weeks).toBe(3);
   });
 
-  it("keeps the streak alive while today is still to do", () => {
-    const logs = [log("2026-11-01", 11000), log("2026-11-02", 12000)];
-    expect(currentStreak(logs, steps, "2026-11-03")).toBe(2);
-    // ... and today's partial progress doesn't break or add to it.
-    expect(currentStreak([...logs, log("2026-11-03", 4000)], steps, "2026-11-03")).toBe(2);
+  it("forgives one short week in four instead of resetting", () => {
+    const logs = [...days("2026-10-12", 6), ...days("2026-10-19", 2), ...days("2026-10-26", 6)];
+    const results = habitWeeks(logs, steps, "2026-11-04", 4);
+    expect(results.map((r) => r.state)).toEqual(["hit", "forgiven", "hit", "current"]);
+    expect(streakFrom(results).weeks).toBe(2);
   });
 
-  it("is broken by a missed or under-target day", () => {
-    expect(currentStreak([log("2026-11-01", 11000), log("2026-11-02", 3000), log("2026-11-03", 12000)], steps, "2026-11-03")).toBe(1);
-    expect(currentStreak([log("2026-11-01", 11000)], steps, "2026-11-04")).toBe(0);
+  it("a habit with no logs at all is simply zero good weeks, with nothing marked as lost", () => {
+    const results = habitWeeks([], steps, "2026-11-04", 6);
+    expect(streakFrom(results).weeks).toBe(0);
+    expect(JSON.stringify(results)).not.toMatch(/broke|lost|reset|fail/i);
   });
 
-  it("is zero with no logs and handles tick habits", () => {
-    expect(currentStreak([], steps, "2026-11-03")).toBe(0);
-    expect(currentStreak([log("2026-11-02", 1), log("2026-11-03", 1)], check, "2026-11-03")).toBe(2);
+  it("counts the days met in the last seven", () => {
+    expect(daysMetLastSeven([log("2026-11-04", 11000), log("2026-11-02", 3000), log("2026-10-29", 12000), log("2026-10-27", 12000)], steps, "2026-11-04")).toBe(2);
   });
 
-  it("crosses month boundaries", () => {
-    expect(currentStreak([log("2026-10-30", 1), log("2026-10-31", 1), log("2026-11-01", 1)], check, "2026-11-01")).toBe(3);
-  });
-});
-
-describe("longestStreak", () => {
-  it("finds the best run, not just the current one", () => {
-    const logs = [log("2026-10-01", 1), log("2026-10-02", 1), log("2026-10-03", 1), log("2026-10-05", 1), log("2026-10-06", 1)];
-    expect(longestStreak(logs, check)).toBe(3);
-    expect(longestStreak([], check)).toBe(0);
+  it("treats a tick-box habit and a count habit by the same weekly rule", () => {
+    const ticks = Array.from({ length: 5 }, (_, i) => log(addDays("2026-10-26", i), 1));
+    expect(habitWeeks(ticks, check, "2026-11-04", 2)[0].state).toBe("hit");
   });
 });
 

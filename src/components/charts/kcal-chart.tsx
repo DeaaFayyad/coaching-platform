@@ -14,7 +14,7 @@ export function KcalChart({ data, height = 240 }: { data: KcalPoint[]; height?: 
     <figure aria-label="Daily calories against target" className="grid gap-2">
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+          <ComposedChart data={data} margin={{ top: 8, right: 22, bottom: 0, left: -8 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
             <XAxis dataKey="label" stroke="var(--muted-foreground)" fontSize={12} />
             <YAxis stroke="var(--muted-foreground)" fontSize={12} width={48} />

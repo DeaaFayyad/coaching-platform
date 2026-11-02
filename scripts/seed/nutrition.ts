@@ -205,7 +205,7 @@ export function buildNutritionData(input: NutritionInput): NutritionData {
     const habitIds = { steps: stableId("habit", slug, "steps"), sleep: stableId("habit", slug, "sleep"), stretch: stableId("habit", slug, "stretch") };
     rows.habits.push(
       { id: habitIds.steps, client_id: info.clientId, name: "Daily steps", kind: "steps", target: 10000, unit: "steps", position: 0 },
-      { id: habitIds.sleep, client_id: info.clientId, name: "Sleep", kind: "sleep_hours", target: 8, unit: "h", position: 1 },
+      { id: habitIds.sleep, client_id: info.clientId, name: "Sleep", kind: "sleep_hours", target: 7, unit: "h", position: 1 },
       { id: habitIds.stretch, client_id: info.clientId, name: "Mobility", kind: "custom_check", target: null, unit: null, position: 2 },
     );
 
@@ -247,7 +247,7 @@ export function buildNutritionData(input: NutritionInput): NutritionData {
 
       // Habits.
       const habitProb = slipping ? clamp(0.9 - Math.max(0, 3 - weeksAgo) * 0.25, 0.1, 0.9) : info.archetype === "steady" ? 0.75 : 0.93;
-      if (rand() < habitProb) rows.habitLogs.push({ habit_id: habitIds.steps, client_id: info.clientId, log_date: date, value: Math.round(clamp(10800 + gaussian(rand) * 2200 - (slipping ? 2500 : 0), 2500, 20000)) });
+      if (rand() < habitProb) rows.habitLogs.push({ habit_id: habitIds.steps, client_id: info.clientId, log_date: date, value: Math.round(clamp(12200 + gaussian(rand) * 2000 - (slipping ? 3500 : 0), 2500, 20000)) });
       if (rand() < habitProb) rows.habitLogs.push({ habit_id: habitIds.sleep, client_id: info.clientId, log_date: date, value: Math.round(clamp(7.7 + gaussian(rand) * 0.7 - (slipping ? 1 : 0), 4, 10) * 2) / 2 });
       if (rand() < habitProb - 0.1) rows.habitLogs.push({ habit_id: habitIds.stretch, client_id: info.clientId, log_date: date, value: 1 });
     }

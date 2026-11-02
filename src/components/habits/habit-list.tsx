@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, DropletIcon, FlameIcon } from "lucide-react";
+import { CheckIcon, DropletIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -35,11 +35,13 @@ export function WeekStrip({ grid, name }: { grid: HabitView["grid"]; name: strin
   );
 }
 
-function Streak({ habit }: { habit: HabitView }) {
-  if (habit.streak === 0) return <span className="text-xs text-muted-foreground">No streak yet</span>;
+/** How the week is going, in positive terms. There is no "streak" to lose and nothing here changes after a missed day. */
+function Consistency({ habit }: { habit: HabitView }) {
   return (
-    <span className="inline-flex items-center gap-1 text-sm font-medium text-orange-600 dark:text-orange-400">
-      <FlameIcon className="size-4" aria-hidden /> {habit.streak} day{habit.streak === 1 ? "" : "s"}
+    <span className="text-sm">
+      <span className="font-medium">{habit.daysMet} of 7 days</span>
+      <span className="text-muted-foreground"> this week</span>
+      {habit.weeks >= 2 ? <span className="ml-1.5 text-xs text-muted-foreground">· {habit.weeks} good weeks in a row</span> : null}
     </span>
   );
 }
@@ -106,11 +108,11 @@ export function HabitList({ habits, date, readOnly = false }: { habits: HabitVie
                   {met && h.kind !== "custom_check" ? " · target reached" : ""}
                 </p>
               </div>
-              <Streak habit={h} />
+              <Consistency habit={h} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <WeekStrip grid={h.grid} name={h.name} />
-              {readOnly ? <span className="text-xs text-muted-foreground">Best streak {h.longest}</span> : h.builtIn ? (
+              {readOnly ? null : h.builtIn ? (
                 <Link href="/client/food" className="text-sm font-medium underline-offset-4 hover:underline">
                   Log water
                 </Link>
