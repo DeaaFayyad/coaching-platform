@@ -189,7 +189,7 @@ async function refreshRisk(admin: Db, coaches: Map<string, CoachInfo>, now: Date
     byZone.set(tz, [...(byZone.get(tz) ?? []), { coachId: c.coach_id, client: c }]);
   }
   let scored = 0;
-  for (const [tz, items] of byZone) scored += (await scoreMany(admin, items, todayIn(tz, now), tz)).length;
+  for (const [tz, items] of byZone) scored += (await scoreMany(admin, items, todayIn(tz, now), tz, { serviceRole: true })).length;
   return scored;
 }
 

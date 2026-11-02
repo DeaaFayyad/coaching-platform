@@ -39,6 +39,10 @@ export interface RiskRows {
   clientMessages: { client_id: string; created_at: string }[];
   messageTexts: { client_id: string; body: string }[];
   answerTexts: { client_id: string; value_text: string | null }[];
+  /** Shared quick logs as dates only: per client, how many days and the latest. Never how a day went. */
+  quickLogs: { client_id: string; days_logged: number; last_logged_on: string | null }[];
+  /** Days the client used the app: per client, how many and the latest. */
+  activity: { client_id: string; active_days: number; last_active_on: string | null }[];
 }
 
 const groupBy = <T extends { client_id: string }>(rows: T[]): Map<string, T[]> => {
@@ -60,6 +64,8 @@ export function buildRiskInputs(clients: RiskClient[], rows: RiskRows, today: YM
     messages: groupBy(rows.clientMessages),
     texts: groupBy(rows.messageTexts),
     answers: groupBy(rows.answerTexts),
+    quickLogs: new Map(rows.quickLogs.map((r) => [r.client_id, r])),
+    activity: new Map(rows.activity.map((r) => [r.client_id, r])),
   };
   const from = addDays(today, -FOOD_LOOKBACK_DAYS);
   const out = new Map<string, RiskInput>();
@@ -92,6 +98,8 @@ export function buildRiskInputs(clients: RiskClient[], rows: RiskRows, today: YM
       weights: (by.weights.get(client.id) ?? []).map((m) => ({ date: m.measured_on, weightKg: Number(m.weight_kg) })),
       lastClientMessageOn: latest ? localDate(latest, timeZone) : null,
       recentClientTexts: [...(by.texts.get(client.id) ?? []).map((m) => m.body), ...(by.answers.get(client.id) ?? []).map((a) => a.value_text ?? "")].filter((t) => t.trim() !== ""),
+      quickLogs: { lastOn: by.quickLogs.get(client.id)?.last_logged_on ?? null, days: by.quickLogs.get(client.id)?.days_logged ?? 0 },
+      appUse: { lastActiveOn: by.activity.get(client.id)?.last_active_on ?? null, activeDays: by.activity.get(client.id)?.active_days ?? 0 },
     });
   }
   return out;
@@ -102,12 +110,23 @@ const must = <T,>(r: { data: T | null; error: { message: string } | null }): T =
   return (r.data ?? []) as T;
 };
 
-/** Ten requests for up to RISK_BATCH_SIZE clients, instead of about a dozen requests for EACH client. */
-async function loadRiskRows(db: Db, ids: string[], today: YMD): Promise<RiskRows> {
+/**
+ * Who is asking. A coach's own session reads shared quick logs through `quick_log_activity` (a reviewed function that returns
+ * counts and dates only, and only for the caller's own clients). The daily job runs as the service role, which that function
+ * does not recognise (a definer function can't tell), so it reads the same two columns, shared logs only, directly.
+ */
+export interface RiskLoadOptions {
+  /** True only for the job's service client. */
+  serviceRole?: boolean;
+}
+
+/** Twelve requests for up to RISK_BATCH_SIZE clients, instead of about a dozen requests for EACH client. */
+async function loadRiskRows(db: Db, ids: string[], today: YMD, timeZone: string, opts: RiskLoadOptions): Promise<RiskRows> {
   const foodFrom = addDays(today, -FOOD_LOOKBACK_DAYS);
   const foodTo = addDays(today, -1);
   const textsFrom = `${addDays(today, -RISK_CONFIG.sentiment.windowDays)}T00:00:00Z`;
-  const [checkIns, totals, logs, targets, programs, sessions, weights, clientMessages, messageTexts, answerTexts] = await Promise.all([
+  const quickFrom = addDays(today, -RISK_CONFIG.quickLogs.lookbackDays);
+  const [checkIns, totals, logs, targets, programs, sessions, weights, clientMessages, messageTexts, answerTexts, quickLogs, activity] = await Promise.all([
     db.from("check_ins").select("client_id, due_on, state").in("client_id", ids).gte("due_on", addDays(today, -RISK_CONFIG.checkIns.lookbackDays)).limit(1000),
     db.rpc("nutrition_day_totals", { p_client_ids: ids, p_from: foodFrom, p_to: foodTo }),
     db.from("daily_logs").select("client_id, log_date, day_type_override").in("client_id", ids).gte("log_date", foodFrom).lte("log_date", foodTo).limit(1000),
@@ -118,8 +137,15 @@ async function loadRiskRows(db: Db, ids: string[], today: YMD): Promise<RiskRows
     db.from("messages").select("client_id, created_at").in("client_id", ids).eq("sender_role", "client").gte("created_at", `${addDays(today, -LAST_MESSAGE_LOOKBACK_DAYS)}T00:00:00Z`).order("created_at", { ascending: false }).limit(1000),
     db.from("messages").select("client_id, body").in("client_id", ids).eq("sender_role", "client").gte("created_at", textsFrom).order("created_at", { ascending: false }).limit(1000),
     db.from("check_in_answers").select("client_id, value_text").in("client_id", ids).eq("question_type", "text").gte("created_at", textsFrom).order("created_at", { ascending: false }).limit(1000),
+    opts.serviceRole
+      ? // Dates of SHARED logs only: no state, reason or note column is read, and a private log is filtered out.
+        db.from("quick_logs").select("client_id, log_date").in("client_id", ids).eq("visibility", "coach").gte("log_date", quickFrom).limit(1000)
+      : db.rpc("quick_log_activity", { p_client_ids: ids, p_from: quickFrom }),
+    db.rpc("client_activity", { p_client_ids: ids, p_from: addDays(today, -RISK_CONFIG.appUse.lookbackDays), p_tz: timeZone }),
   ]);
   if (totals.error) throw totals.error;
+  if (quickLogs.error) throw quickLogs.error;
+  if (activity.error) throw activity.error;
   return {
     checkIns: must(checkIns) as RiskRows["checkIns"],
     totals: (totals.data ?? []) as unknown as TotalsRow[],
@@ -131,13 +157,22 @@ async function loadRiskRows(db: Db, ids: string[], today: YMD): Promise<RiskRows
     clientMessages: must(clientMessages) as RiskRows["clientMessages"],
     messageTexts: must(messageTexts) as RiskRows["messageTexts"],
     answerTexts: must(answerTexts) as RiskRows["answerTexts"],
+    quickLogs: opts.serviceRole ? sharedLogDays(must(quickLogs) as { client_id: string; log_date: string }[]) : ((quickLogs.data ?? []) as unknown as RiskRows["quickLogs"]),
+    activity: (activity.data ?? []) as unknown as RiskRows["activity"],
   };
 }
 
+/** The service-role path's version of what `quick_log_activity` returns: days logged and the latest, per client. */
+export function sharedLogDays(rows: { client_id: string; log_date: string }[]): RiskRows["quickLogs"] {
+  const by = new Map<string, Set<string>>();
+  for (const r of rows) by.set(r.client_id, (by.get(r.client_id) ?? new Set()).add(r.log_date));
+  return [...by].map(([client_id, days]) => ({ client_id, days_logged: days.size, last_logged_on: [...days].sort().pop() ?? null }));
+}
+
 /** Reads what the risk engine needs for a batch of clients. Works with the coach's session or the job's service client. */
-export async function loadRiskInputs(db: Db, clients: RiskClient[], today: YMD, timeZone: string): Promise<Map<string, RiskInput>> {
+export async function loadRiskInputs(db: Db, clients: RiskClient[], today: YMD, timeZone: string, opts: RiskLoadOptions = {}): Promise<Map<string, RiskInput>> {
   if (clients.length === 0) return new Map();
-  return buildRiskInputs(clients, await loadRiskRows(db, clients.map((c) => c.id), today), today, timeZone);
+  return buildRiskInputs(clients, await loadRiskRows(db, clients.map((c) => c.id), today, timeZone, opts), today, timeZone);
 }
 
 /** One client. Goes through the batch code, so it cannot drift from what a roster is scored with. */
@@ -163,12 +198,12 @@ export async function scoreAndStore(db: Db, coachId: string, client: RiskClient,
  * A batch that fails is skipped rather than losing the others; the caller sees only the scores that were saved.
  */
 export const RISK_BATCH_CONCURRENCY = 3;
-export async function scoreMany(db: Db, items: { coachId: string; client: RiskClient }[], today: YMD, timeZone: string): Promise<StoredRisk[]> {
+export async function scoreMany(db: Db, items: { coachId: string; client: RiskClient }[], today: YMD, timeZone: string, opts: RiskLoadOptions = {}): Promise<StoredRisk[]> {
   const batches: (typeof items)[] = [];
   for (let i = 0; i < items.length; i += RISK_BATCH_SIZE) batches.push(items.slice(i, i + RISK_BATCH_SIZE));
   const saved: StoredRisk[] = [];
   const runBatch = async (batch: typeof items) => {
-    const inputs = await loadRiskInputs(db, batch.map((b) => b.client), today, timeZone);
+    const inputs = await loadRiskInputs(db, batch.map((b) => b.client), today, timeZone, opts);
     const scored = batch.map(({ coachId, client }) => ({ coachId, client, result: scoreClient(inputs.get(client.id) as RiskInput) }));
     const { error } = await db.from("risk_scores").upsert(
       scored.map(({ coachId, client, result }) => ({ client_id: client.id, coach_id: coachId, scored_on: today, score: result.score, level: result.level, signals: toJson(result.signals), reason: result.reason, config_version: result.configVersion })),

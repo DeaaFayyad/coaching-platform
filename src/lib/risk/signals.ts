@@ -20,6 +20,13 @@ export interface RiskInput {
   lastClientMessageOn: YMD | null;
   /** The client's own words from the last few weeks (messages and free-text check-in answers). Only used for the sentiment word count. */
   recentClientTexts: string[];
+  /**
+   * Dates only, for quick logs the client shared with their coach (never how a day went, never a private one). Absent when the
+   * caller couldn't read them: the signal then stays out of the score.
+   */
+  quickLogs?: { lastOn: YMD | null; days: number };
+  /** Dates only, for events the client caused in the app. Absent when unknown. */
+  appUse?: { lastActiveOn: YMD | null; activeDays: number };
 }
 
 export interface SignalResult {
@@ -121,6 +128,27 @@ export function messageSilence(i: RiskInput): SignalResult {
   return result("messageSilence", (days - c.startsAfterDays) / (c.fullAtDays - c.startsAfterDays), `No message from them for ${days} days`);
 }
 
+/**
+ * Someone who was sharing quick logs and has stopped. Looks at dates only: what a log said, including an off day, never
+ * enters, and a client who logs "Just for me" is not counted at all, so only a habit that visibly lapsed adds points.
+ */
+export function quickLogSilence(i: RiskInput): SignalResult {
+  const c = RISK_CONFIG.quickLogs;
+  const q = i.quickLogs;
+  if (!q || q.lastOn === null || q.days < c.minDays) return none("quickLogSilence");
+  const days = daysBetween(q.lastOn, i.today);
+  return result("quickLogSilence", (days - c.startsAfterDays) / (c.fullAtDays - c.startsAfterDays), `Hasn't shared a quick log for ${days} days`);
+}
+
+/** Someone who was using the app regularly and has not opened it. Dates only. */
+export function appInactivity(i: RiskInput): SignalResult {
+  const c = RISK_CONFIG.appUse;
+  const u = i.appUse;
+  if (!u || u.lastActiveOn === null || u.activeDays < c.minActiveDays) return none("appInactivity");
+  const days = daysBetween(u.lastActiveOn, i.today);
+  return result("appInactivity", (days - c.startsAfterDays) / (c.fullAtDays - c.startsAfterDays), `Hasn't opened the app for ${days} days`);
+}
+
 export function negativeSentiment(i: RiskInput): SignalResult {
   const c = RISK_CONFIG.sentiment;
   const s = sentimentOf(i.recentClientTexts);
@@ -128,4 +156,4 @@ export function negativeSentiment(i: RiskInput): SignalResult {
   return result("negativeSentiment", s.score / c.fullAtScore, "Recent messages and check-ins read as low");
 }
 
-export const ALL_SIGNALS: ((i: RiskInput) => SignalResult)[] = [missedCheckIns, missedLogs, adherenceDrop, weightOffTrack, messageSilence, negativeSentiment];
+export const ALL_SIGNALS: ((i: RiskInput) => SignalResult)[] = [missedCheckIns, missedLogs, adherenceDrop, weightOffTrack, messageSilence, negativeSentiment, quickLogSilence, appInactivity];

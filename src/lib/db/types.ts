@@ -2534,6 +2534,14 @@ export type Database = {
         };
         Returns: Json;
       };
+      client_activity: {
+        Args: {
+          p_client_ids: string[];
+          p_from: string;
+          p_tz?: string;
+        };
+        Returns: Json;
+      };
       clone_meal_plan: {
         Args: {
           p_source: string;

@@ -72,6 +72,6 @@ All five phases are built and tested. Differences from the plan above, all recor
 
 * `check_ins.prefill` was dropped: the pre-filled check-in is computed from current data each time it opens (D-130).
 * A sixth and seventh migration were added (`my_journal_release()` so a client's screens can say truthfully who can read what; the AI insight kinds for the week story, questions, congratulations and recap captions).
-* The risk engine's two new signals (hub inactivity, quick-log silence) were **not** built; the coach sees the counts instead (D-141, known limits).
+* The risk engine's two new signals (app inactivity, quick-log silence) were added in a follow-up from dates only, with the weights rebalanced and the config version bumped (D-142).
 * **Cut, as allowed:** AI theme tagging of notes, and coach reply templates. Shareable recap images were kept (drawn in the browser, D-139).
 * Added beyond the plan: a tone safeguard (D-135), a dev-only design preview (`/dev/hub`, `/dev/honest`, D-127) and a boundary test proving the AI layer cannot reach private notes.

@@ -3,7 +3,7 @@
  * "why" can always be traced to a rule, and tuning it is a one-file change. Bump the version when you change it:
  * it is stored with each score so old scores stay explainable.
  */
-export const RISK_CONFIG_VERSION = "2026-11.1";
+export const RISK_CONFIG_VERSION = "2026-11.2";
 
 export const RISK_CONFIG = {
   /** Points each signal can add at full strength. They sum to 100. */
@@ -11,9 +11,11 @@ export const RISK_CONFIG = {
     missedCheckIns: 30,
     missedLogs: 20,
     adherenceDrop: 20,
-    weightOffTrack: 15,
-    messageSilence: 10,
-    negativeSentiment: 5,
+    weightOffTrack: 11,
+    messageSilence: 8,
+    negativeSentiment: 3,
+    quickLogSilence: 5,
+    appInactivity: 3,
   },
   /** Score at or above which a client is medium / high / critical. */
   levels: { medium: 25, high: 50, critical: 75 },
@@ -64,6 +66,25 @@ export const RISK_CONFIG = {
     /** Never messaged at all: only counts once they have been a client this long, and at most this strength. */
     neverMessagedMinTenureDays: 21,
     neverMessagedStrength: 0.5,
+  },
+  /**
+   * Quick logs (D-142). Only the DATES of logs shared with the coach are looked at, never how a day went: marking an off day
+   * changes nothing here, and a client who logs privately is simply not counted (so this only fires for someone who was sharing
+   * and stopped).
+   */
+  quickLogs: {
+    lookbackDays: 60,
+    /** Shared log days needed in the lookback before silence means anything (a habit that stopped, not one never formed). */
+    minDays: 4,
+    startsAfterDays: 5,
+    fullAtDays: 14,
+  },
+  /** Using the app at all (opening it, looking at progress, logging). Only the dates of the client's own events. */
+  appUse: {
+    lookbackDays: 60,
+    minActiveDays: 5,
+    startsAfterDays: 7,
+    fullAtDays: 21,
   },
   sentiment: {
     windowDays: 14,

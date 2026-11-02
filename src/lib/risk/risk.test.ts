@@ -3,7 +3,7 @@ import { addDays, type YMD } from "@/lib/format/au";
 import { RISK_CONFIG, RISK_CONFIG_VERSION } from "./config";
 import { levelFor, scoreClient } from "./score";
 import { sentimentOf } from "./sentiment";
-import { adherenceDrop, messageSilence, missedCheckIns, missedLogs, negativeSentiment, weightOffTrack, type RiskInput } from "./signals";
+import { adherenceDrop, appInactivity, messageSilence, missedCheckIns, missedLogs, negativeSentiment, quickLogSilence, weightOffTrack, type RiskInput } from "./signals";
 
 const TODAY: YMD = "2026-11-02";
 const day = (back: number) => addDays(TODAY, -back);
@@ -126,7 +126,7 @@ describe("weightOffTrack", () => {
   it("flags a stall on a lose goal at half strength", () => {
     const flat = Array.from({ length: 29 }, (_, i) => ({ date: day(28 - i), weightKg: 80 + (i % 2) * 0.1 }));
     const r = weightOffTrack(healthy({ weights: flat }));
-    expect(r.points).toBe(7.5);
+    expect(r.points).toBe(5.5);
     expect(r.detail).toBe("Weight hasn't moved in 3 weeks");
   });
   it("holds a maintain client to a wider band", () => {
@@ -143,12 +143,12 @@ describe("weightOffTrack", () => {
 describe("messageSilence", () => {
   it("is quiet for a recent message and grows from a week to three", () => {
     expect(messageSilence(healthy({ lastClientMessageOn: day(7) })).points).toBe(0);
-    expect(messageSilence(healthy({ lastClientMessageOn: day(14) })).points).toBe(5);
-    expect(messageSilence(healthy({ lastClientMessageOn: day(30) })).points).toBe(10);
+    expect(messageSilence(healthy({ lastClientMessageOn: day(14) })).points).toBe(4);
+    expect(messageSilence(healthy({ lastClientMessageOn: day(30) })).points).toBe(8);
     expect(messageSilence(healthy({ lastClientMessageOn: day(30) })).detail).toBe("No message from them for 30 days");
   });
   it("treats someone who has never written as a half-strength signal, once they've been around a while", () => {
-    expect(messageSilence(healthy({ lastClientMessageOn: null })).points).toBe(5);
+    expect(messageSilence(healthy({ lastClientMessageOn: null })).points).toBe(4);
     expect(messageSilence(healthy({ lastClientMessageOn: null, clientSince: day(10) })).applicable).toBe(false);
   });
 });
@@ -168,7 +168,7 @@ describe("sentiment", () => {
   });
   it("feeds a small signal", () => {
     const r = negativeSentiment(healthy({ recentClientTexts: ["I feel exhausted, stressed, overwhelmed and honestly miserable, I want to quit this"] }));
-    expect(r.points).toBe(5);
+    expect(r.points).toBe(3);
     expect(r.detail).toBe("Recent messages and check-ins read as low");
     expect(negativeSentiment(healthy({ recentClientTexts: ["ok"] })).applicable).toBe(false);
   });
@@ -192,7 +192,7 @@ describe("scoreClient", () => {
       recentClientTexts: ["I feel exhausted, stressed, overwhelmed and honestly miserable, thinking of quitting"],
     });
     const r = scoreClient(slipping);
-    expect(r.score).toBe(64);
+    expect(r.score).toBe(60);
     expect(r.level).toBe("high");
     expect(r.signals[0].id).toBe("missedCheckIns");
     expect(r.reason).toBe("Missed 2 of the last 3 check-ins · Logged food on 0 of the last 7 days");
@@ -249,5 +249,71 @@ describe("scoreClient", () => {
 
   it("maps scores to levels at the configured boundaries", () => {
     expect([0, 24, 25, 49, 50, 74, 75, 100].map(levelFor)).toEqual(["low", "low", "medium", "medium", "high", "high", "critical", "critical"]);
+  });
+});
+
+describe("quickLogSilence: a shared habit that lapsed (dates only)", () => {
+  const logs = (lastBack: number, days = 12) => ({ quickLogs: { lastOn: day(lastBack), days } });
+
+  it("is not applicable without the history to judge: never shared, a few days only, or unknown", () => {
+    expect(quickLogSilence(healthy()).applicable).toBe(false);
+    expect(quickLogSilence(healthy({ quickLogs: { lastOn: null, days: 0 } })).applicable).toBe(false);
+    expect(quickLogSilence(healthy({ quickLogs: { lastOn: day(9), days: 3 } })).applicable).toBe(false);
+  });
+
+  it("is quiet for someone who shared recently, grows from five days to two weeks, and is full after that", () => {
+    expect(quickLogSilence(healthy(logs(1))).points).toBe(0);
+    expect(quickLogSilence(healthy(logs(5))).points).toBe(0);
+    expect(quickLogSilence(healthy(logs(9))).points).toBeCloseTo(2.2, 1);
+    expect(quickLogSilence(healthy(logs(14))).points).toBe(5);
+    expect(quickLogSilence(healthy(logs(40))).points).toBe(5);
+    expect(quickLogSilence(healthy(logs(10))).detail).toBe("Hasn't shared a quick log for 10 days");
+  });
+
+  it("looks only at dates: the signal has no way to know whether the days were good or off", () => {
+    expect(Object.keys(healthy(logs(10)).quickLogs!).sort()).toEqual(["days", "lastOn"]);
+  });
+});
+
+describe("appInactivity: a regular who stopped opening the app (dates only)", () => {
+  const use = (lastBack: number, activeDays = 20) => ({ appUse: { lastActiveOn: day(lastBack), activeDays } });
+
+  it("is not applicable without a habit to lapse, or without any data", () => {
+    expect(appInactivity(healthy()).applicable).toBe(false);
+    expect(appInactivity(healthy({ appUse: { lastActiveOn: null, activeDays: 0 } })).applicable).toBe(false);
+    expect(appInactivity(healthy({ appUse: { lastActiveOn: day(12), activeDays: 3 } })).applicable).toBe(false);
+  });
+
+  it("grows from a week to three weeks", () => {
+    expect(appInactivity(healthy(use(2))).points).toBe(0);
+    expect(appInactivity(healthy(use(7))).points).toBe(0);
+    expect(appInactivity(healthy(use(14))).points).toBe(1.5);
+    expect(appInactivity(healthy(use(30))).points).toBe(3);
+    expect(appInactivity(healthy(use(12))).detail).toBe("Hasn't opened the app for 12 days");
+  });
+});
+
+describe("the new signals in a score", () => {
+  it("add points for a lapsed logger who has also stopped opening the app, and say so in plain counts", () => {
+    const quiet = healthy({ quickLogs: { lastOn: day(16), days: 15 }, appUse: { lastActiveOn: day(25), activeDays: 30 } });
+    const r = scoreClient(quiet);
+    expect(r.score).toBe(8);
+    expect(r.signals.map((s) => s.id)).toEqual(["quickLogSilence", "appInactivity"]);
+    expect(r.signals.map((s) => s.detail)).toEqual(["Hasn't shared a quick log for 16 days", "Hasn't opened the app for 25 days"]);
+  });
+
+  it("change nothing for a client with no logging or app history (everyone who joined before these existed)", () => {
+    expect(scoreClient(healthy({ quickLogs: { lastOn: null, days: 0 }, appUse: { lastActiveOn: null, activeDays: 0 } })).score).toBe(0);
+    expect(scoreClient(healthy()).score).toBe(0);
+  });
+
+  it("are a small share of the score: on their own they cannot make anyone 'At risk'", () => {
+    const worst = scoreClient(healthy({ quickLogs: { lastOn: day(60), days: 50 }, appUse: { lastActiveOn: day(60), activeDays: 50 } }));
+    expect(worst.score).toBe(8);
+    expect(worst.level).toBe("low");
+  });
+
+  it("the config carries a new version so older stored scores are recalculated", () => {
+    expect(RISK_CONFIG_VERSION).toBe("2026-11.2");
   });
 });
