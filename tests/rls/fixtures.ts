@@ -126,6 +126,17 @@ export const F = {
   riskA2: id(982),
   riskB1: id(983),
   jobRun: id(991),
+  // AI
+  insA1: id(1001),
+  insA2: id(1002),
+  insB1: id(1003),
+  insAsk: id(1004), // coach-level (no client)
+  usageA: id(1011),
+  usageB: id(1012),
+  digA1: id(1021), // approved
+  digA1d: id(1022), // draft, an earlier week
+  digA2: id(1023), // draft
+  digB1: id(1024), // approved
 } as const;
 
 /** What a form looks like once frozen into a check-in. */
@@ -177,6 +188,7 @@ export async function seedFixtures(db: PGlite): Promise<void> {
   await seedTraining(db);
   await seedNutritionAndProgress(db);
   await seedCheckinsAndMessaging(db);
+  await seedAi(db);
 }
 
 
@@ -358,5 +370,32 @@ async function seedCheckinsAndMessaging(db: PGlite): Promise<void> {
       ('message-attachments', '${F.clientA1}/m1.jpg'),
       ('message-attachments', '${F.clientA2}/m1.jpg'),
       ('message-attachments', '${F.clientB1}/m1.jpg');
+  `);
+}
+
+
+/** Phase 5: coach AI settings, insights, usage log and weekly digests. */
+async function seedAi(db: PGlite): Promise<void> {
+  const h = (c: string) => c.repeat(64);
+  await db.exec(`
+    insert into public.coach_settings (coach_id, ai_enabled, ai_disclosed_at) values
+      ('${F.coachA}', false, null),
+      ('${F.coachB}', true, now());
+
+    insert into public.ai_insights (id, coach_id, client_id, kind, subject_key, input_hash, model, prompt_version, content) values
+      ('${F.insA1}', '${F.coachA}', '${F.clientA1}', 'checkin_brief', 'check_in:${F.ciA1s}', '${h("a")}', 'test-model', 'brief@1', '{"headline":"Steady week"}'),
+      ('${F.insA2}', '${F.coachA}', '${F.clientA2}', 'checkin_brief', 'check_in:${F.ciA2s}', '${h("b")}', 'test-model', 'brief@1', '{"headline":"Good week"}'),
+      ('${F.insB1}', '${F.coachB}', '${F.clientB1}', 'checkin_brief', 'check_in:${F.ciB1s}', '${h("c")}', 'test-model', 'brief@1', '{"headline":"Fine"}'),
+      ('${F.insAsk}', '${F.coachA}', null, 'ask_answer', 'ask:one', '${h("d")}', 'test-model', 'ask@1', '{"question":"Who is quiet?","answer":"Nobody"}');
+
+    insert into public.ai_usage (id, coach_id, client_id, feature, model, input_tokens, output_tokens, outcome) values
+      ('${F.usageA}', '${F.coachA}', '${F.clientA1}', 'checkin_brief', 'test-model', 1200, 300, 'ok'),
+      ('${F.usageB}', '${F.coachB}', '${F.clientB1}', 'checkin_brief', 'test-model', 900, 200, 'ok');
+
+    insert into public.weekly_digests (id, coach_id, client_id, week_start, status, headline, stats, approved_at, approved_by) values
+      ('${F.digA1}', '${F.coachA}', '${F.clientA1}', '2026-10-26', 'approved', 'A solid week', '{"sessions":3}', now(), '${F.coachA}'),
+      ('${F.digA1d}', '${F.coachA}', '${F.clientA1}', '2026-10-19', 'draft', 'Draft headline', '{"sessions":2}', null, null),
+      ('${F.digA2}', '${F.coachA}', '${F.clientA2}', '2026-10-26', 'draft', 'Another draft', '{"sessions":1}', null, null),
+      ('${F.digB1}', '${F.coachB}', '${F.clientB1}', '2026-10-26', 'approved', 'Great work', '{"sessions":4}', now(), '${F.coachB}');
   `);
 }

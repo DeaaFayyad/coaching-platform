@@ -15,6 +15,12 @@ const serverSchema = z.object({
   AI_MODEL: optional(z.string().min(1)),
   AI_MODEL_FAST: optional(z.string().min(1)),
   AI_PROVIDER: z.enum(["anthropic", "mock"]).default("anthropic"),
+  /** "0" switches off server-side refusal fallback (on by default for models that support it). */
+  AI_REFUSAL_FALLBACK: optional(z.enum(["0", "1"])),
+  /** Deployment ceilings: a coach can tighten their own limits below these, never above. */
+  AI_MAX_REQUESTS_PER_HOUR: optional(z.coerce.number().int().positive().max(100000)),
+  AI_MAX_REQUESTS_PER_DAY: optional(z.coerce.number().int().positive().max(1000000)),
+  AI_MAX_MONTHLY_TOKENS: optional(z.coerce.number().int().positive()),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;

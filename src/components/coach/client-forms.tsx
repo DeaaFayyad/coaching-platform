@@ -46,7 +46,7 @@ export function ClientProfileForm(props: {
   );
 }
 
-export function ClientPrivateForm(props: { clientId: string; notes: string; tags: string[]; renewalDate: string | null }) {
+export function ClientPrivateForm(props: { clientId: string; notes: string; tags: string[]; renewalDate: string | null; aiExcluded: boolean }) {
   const [state, action] = useActionState<ActionState, FormData>(updateClientPrivate, idle);
   return (
     <form action={action} className="grid gap-4" noValidate>
@@ -56,6 +56,13 @@ export function ClientPrivateForm(props: { clientId: string; notes: string; tags
         <TextField label="Tags" name="tags" defaultValue={props.tags.join(", ")} state={state} hint="Separate with commas." />
         <TextField label="Renewal date" name="renewal_date" type="date" defaultValue={props.renewalDate ?? ""} state={state} />
       </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="ai_excluded" defaultChecked={props.aiExcluded} className="mt-0.5 size-4" />
+        <span>
+          Don&apos;t use AI for this client
+          <span className="block text-xs text-muted-foreground">No summaries, drafts, digests or answers will be generated from their data, and they won&apos;t appear in Ask.</span>
+        </span>
+      </label>
       <FormMessage state={state} />
       <div>
         <SubmitButton pendingLabel="Saving…">Save notes</SubmitButton>

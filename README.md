@@ -4,7 +4,7 @@ A coaching platform for online fitness coaches and personal trainers. Coaches ma
 
 Built with Next.js 16 (App Router), TypeScript, Tailwind 4, shadcn/ui and Supabase (Postgres, Auth, Storage, Realtime) with Row Level Security on every table.
 
-> **Status:** Phase 4 of 6 done (foundations, training, nutrition/progress/habits, then check-ins, inbox, messaging, notifications and the Today dashboard). AI and polish come next. See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
+> **Status:** Phase 5 of 6 done (foundations, training, nutrition/progress/habits, check-ins, inbox, messaging, notifications, the Today dashboard, then the optional AI assistant). Polish, PWA, data export/delete and end-to-end smoke tests come next. See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
 
 ## Quick start (about 10 minutes)
 
@@ -56,9 +56,18 @@ npm run jobs:daily     # in another: calls POST /api/cron/daily with your secret
 
 In production, `vercel.json` already schedules it at 19:00 UTC (5 or 6 am in Sydney); Vercel Cron sends `Authorization: Bearer $CRON_SECRET` automatically once `CRON_SECRET` is set in the project. On another host, have any scheduler call `GET` or `POST /api/cron/daily` with the same header. It only ever returns counts. The Today dashboard calculates any missing risk scores itself, so the demo works before the first run.
 
+### 6. AI assistant (optional)
+
+The app works fully without AI. To try it:
+
+* **Offline demo, no key needed:** put `AI_PROVIDER=mock` in `.env.local`, run `npm run seed` (it switches AI on for the demo coach), then sign in as the coach. Answers are canned but follow the same rules and checks as real ones.
+* **Real AI:** set `ANTHROPIC_API_KEY` (and optionally `AI_MODEL`, default `claude-opus-5-5`; `AI_MODEL_FAST` for the cheaper calls) and keep `AI_PROVIDER=anthropic`. Then **Settings → AI assistant**: tick *Use AI to help me* and the acknowledgement. Limits and this month's usage and estimated cost are on the same card.
+
+What it does, always as drafts for you: a **brief** of each check-in (with themes), **Draft with AI** in the reply box (in your voice, never when something is flagged), a one-sentence **explanation** of each risk score, **weekly summaries** to approve before a client sees them, and **Ask** for questions about your own clients with sources. AI never messages anyone, never gives medical or nutrition advice, and every number it writes must come from your data. Each client can be switched off individually (their *Overview* tab).
+
 ### What the demo contains
 
-After `npm run seed`, sign in as the coach and look at **Today**: Olivia and Noah are slipping, and Olivia's latest answers appear under "Needs your personal attention". Open **Inbox** for check-ins with answers, trends and a reply box (`j`/`k` to move, `r` reviewed, `f` follow-up, `m` reply). **Messages** has a conversation per client. Sign in as `chloe.demo@example.com` (same password) on a phone-sized window to fill in the check-in that is waiting for her.
+After `npm run seed`, sign in as the coach and look at **Today**: Olivia and Noah are slipping, and Olivia's latest answers appear under "Needs your personal attention". Open **Inbox** for check-ins with answers, trends and a reply box (`j`/`k` to move, `r` reviewed, `f` follow-up, `m` reply). **Messages** has a conversation per client. With AI on, open an Inbox item for the brief, press *Draft with AI*, try **Ask** ("Who is most likely to slip away this week?") and **Summaries → Prepare week**. Sign in as `chloe.demo@example.com` (same password) on a phone-sized window to fill in the check-in that is waiting for her.
 
 ## Food database: TBC
 
@@ -96,6 +105,7 @@ Where you'll see it:
 * **Row Level Security is the boundary.** Every table has RLS on. The app talks to Postgres as the signed-in user, so a client can only ever read their own rows and a coach only their own clients' rows. The service-role key (which bypasses RLS) is used in a handful of named server-side places only.
 * **The RLS suite runs on every `npm test`.** It applies the real migration files to an in-process Postgres (PGlite) with a small Supabase auth shim, then impersonates coaches, clients, strangers and anonymous visitors and tries to cross the lines. A meta-test fails the build if a table exists without RLS or without coverage.
 * **Roles are server-granted.** A profile (and therefore a role) is only ever created by server code, never from sign-up metadata.
+* **AI is optional, off by default, and can't send anything.** Client text reaches the model only as quoted data, replies are checked in code, and `lib/ai` is barred (by lint and by a test) from importing anything that messages or notifies.
 * **Anything a person must look at personally is flagged by plain rules, not AI.** Self-harm, disordered-eating, injury and medical language in a check-in or message raises a flag the coach sees first, with no advice generated. Notifications and emails never say why.
 * **No client data in logs, no analytics, no tracking scripts.**
 

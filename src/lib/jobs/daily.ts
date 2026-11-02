@@ -2,11 +2,15 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_FORM_NAME, DEFAULT_QUESTIONS } from "@/lib/checkins/defaults";
 import { dueDatesToCreate, isOverdue, needsReminder } from "@/lib/checkins/schedule";
-import { scoreAndStore } from "@/lib/data/risk";
+import { explainRisk } from "@/lib/ai/features/risk";
+import { aiAvailability, createRuntime, getAiSettings } from "@/lib/ai/runtime";
+import { parseSignals, scoreAndStore } from "@/lib/data/risk";
+import { createDigestDrafts } from "@/lib/digests/draft";
+import { digestWeekFor } from "@/lib/digests/types";
 import { toJson } from "@/lib/db/json";
 import type { Database } from "@/lib/db/types";
 import { appName, appUrl } from "@/lib/env";
-import { localDate, todayIn } from "@/lib/format/au";
+import { localDate, todayIn, weekdayMon0 } from "@/lib/format/au";
 import { log } from "@/lib/logger";
 import { notify } from "@/lib/notifications/content";
 import { getEmailProvider } from "@/lib/notifications/email";
@@ -23,6 +27,8 @@ export interface DailyJobStats {
   remindersSent: number;
   markedMissed: number;
   risksScored: number;
+  riskReasons: number;
+  digestsDrafted: number;
   sweepSources: number;
   digestsSent: number;
   digestsSkipped: number;
@@ -48,7 +54,7 @@ interface CoachInfo {
  */
 export async function runDailyJob(now: Date = new Date()): Promise<DailyJobStats> {
   const admin = createAdminClient();
-  const stats: DailyJobStats = { checkInsCreated: 0, remindersSent: 0, markedMissed: 0, risksScored: 0, sweepSources: 0, digestsSent: 0, digestsSkipped: 0, failedSteps: [] };
+  const stats: DailyJobStats = { checkInsCreated: 0, remindersSent: 0, markedMissed: 0, risksScored: 0, riskReasons: 0, digestsDrafted: 0, sweepSources: 0, digestsSent: 0, digestsSkipped: 0, failedSteps: [] };
   const run = await admin.from("job_runs").insert({ job: "daily" }).select("id").single();
 
   const coaches = await loadCoaches(admin);
@@ -56,8 +62,10 @@ export async function runDailyJob(now: Date = new Date()): Promise<DailyJobStats
     ["generate", async () => { stats.checkInsCreated = await generateCheckIns(admin, coaches, now); }],
     ["remind_and_miss", async () => { Object.assign(stats, await remindAndMiss(admin, coaches, now)); }],
     ["risk", async () => { stats.risksScored = await refreshRisk(admin, coaches, now); }],
+    ["ai_risk", async () => { stats.riskReasons = await explainRisks(admin, coaches, now); }],
+    ["weekly_digests", async () => { stats.digestsDrafted = await draftWeeklyDigests(admin, coaches, now); }],
     ["sweep", async () => { stats.sweepSources = await safetySweep(admin, now); }],
-    ["digests", async () => { Object.assign(stats, await sendDigests(admin, now)); }],
+    ["emails", async () => { Object.assign(stats, await sendDigests(admin, now)); }],
   ];
   for (const [name, step] of steps) {
     try {
@@ -187,6 +195,54 @@ async function refreshRisk(admin: Db, coaches: Map<string, CoachInfo>, now: Date
   return scored;
 }
 
+// --- 3b. AI: one-sentence reasons for at-risk clients ------------------------------------------------------------
+/** Largest number of explanations a coach gets per day, so a big roster can't spend their whole AI budget before breakfast. */
+const MAX_RISK_REASONS_PER_COACH = 10;
+
+/**
+ * For coaches who have switched AI on, puts today's strongest risk signals into one sentence each. The score and the
+ * signals were already worked out by rules in the step above; the model only words them, so nothing here can change a
+ * score. Skipped entirely for a coach with AI off, and per client for anyone excluded or flagged.
+ */
+async function explainRisks(admin: Db, coaches: Map<string, CoachInfo>, now: Date): Promise<number> {
+  const { data: enabled, error } = await admin.from("coach_settings").select("coach_id").eq("ai_enabled", true).limit(5000);
+  if (error) throw error;
+  let explained = 0;
+  for (const { coach_id: coachId } of enabled) {
+    const coach = coaches.get(coachId);
+    if (!coach) continue;
+    const settings = await getAiSettings(admin, coachId);
+    const rt = createRuntime(admin, coachId, settings);
+    if (!rt) continue;
+    const today = todayIn(coach.timeZone, now);
+    const { data: rows, error: riskError } = await admin.from("risk_scores").select("client_id, score, level, reason, signals, scored_on, clients(full_name)").eq("coach_id", coachId).eq("scored_on", today).gte("score", 25).order("score", { ascending: false }).limit(MAX_RISK_REASONS_PER_COACH);
+    if (riskError) throw riskError;
+    for (const r of rows) {
+      if (!(await aiAvailability(admin, coachId, r.client_id, settings)).ok) continue;
+      const out = await explainRisk(rt, { id: r.client_id, fullName: r.clients?.full_name ?? "Client" }, { clientId: r.client_id, scoredOn: r.scored_on, score: r.score, level: r.level, reason: r.reason, signals: parseSignals(r.signals) });
+      if (out.status === "ok" && !out.cached) explained += 1;
+    }
+  }
+  return explained;
+}
+
+// --- 3c. weekly digests: a DRAFT per client, for the coach to approve ----------------------------------------------
+/** Mondays, with Tuesday as a catch-up if the job missed a day. Drafts that already exist are left alone. */
+async function draftWeeklyDigests(admin: Db, coaches: Map<string, CoachInfo>, now: Date): Promise<number> {
+  const { data: settingsRows, error } = await admin.from("coach_settings").select("coach_id, digests_enabled").limit(5000);
+  if (error) throw error;
+  const optedOut = new Set(settingsRows.filter((s) => !s.digests_enabled).map((s) => s.coach_id));
+  let drafted = 0;
+  for (const coach of coaches.values()) {
+    const today = todayIn(coach.timeZone, now);
+    if (weekdayMon0(today) > 1 || optedOut.has(coach.id)) continue;
+    const settings = await getAiSettings(admin, coach.id);
+    const runtime = settings.enabled ? createRuntime(admin, coach.id, settings) : null;
+    drafted += (await createDigestDrafts(admin, coach.id, digestWeekFor(today), runtime)).created;
+  }
+  return drafted;
+}
+
 // --- 4. safety sweep ---------------------------------------------------------------------------------------------
 /**
  * The screen normally runs the moment a client submits or sends. This re-runs it over the last two days of client text,
@@ -237,6 +293,7 @@ const DIGEST_LABELS: Record<string, [string, string]> = {
   check_in_missed: ["missed check-in", "missed check-ins"],
   new_message: ["new message", "new messages"],
   attention_flag: ["client who needs a personal follow-up", "clients who need a personal follow-up"],
+  digest_ready: ["weekly summary from your coach", "weekly summaries from your coach"],
 };
 
 async function sendDigests(admin: Db, now: Date): Promise<Pick<DailyJobStats, "digestsSent" | "digestsSkipped">> {

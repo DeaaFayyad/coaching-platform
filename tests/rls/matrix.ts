@@ -971,4 +971,146 @@ export const matrix: Record<string, TableSpec> = {
     ],
     allowed: [],
   },
+
+  // ------------------------------------------------------------------------------------------
+  coach_settings: {
+    cls: "P3",
+    reads: [
+      { actor: "coachA", where: `coach_id = ${q(F.coachA)}`, expect: "some" },
+      { actor: "coachA", where: `coach_id = ${q(F.coachB)}`, expect: "none" },
+      { actor: "coachB", where: `coach_id = ${q(F.coachB)}`, expect: "some" },
+      { actor: "coachB", where: `coach_id = ${q(F.coachA)}`, expect: "none" },
+      { actor: "a1", where: `coach_id = ${q(F.coachA)}`, expect: "none" }, // clients cannot see how their coach uses AI
+      { actor: "stranger", where: `coach_id = ${q(F.coachA)}`, expect: "none" },
+      { actor: "anon", where: `coach_id = ${q(F.coachA)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `update public.coach_settings set ai_enabled = false where coach_id = ${q(F.coachA)}`, note: "a client cannot change their coach's settings" },
+      { actor: "coachA", sql: `update public.coach_settings set digests_enabled = false where coach_id = ${q(F.coachB)}`, note: "a coach cannot change another coach's settings" },
+      { actor: "coachA", sql: `update public.coach_settings set ai_enabled = true where coach_id = ${q(F.coachA)}`, note: "AI cannot be switched on without the disclosure being acknowledged" },
+      { actor: "coachA", sql: `update public.coach_settings set max_requests_per_hour = 0 where coach_id = ${q(F.coachA)}`, note: "limits must be positive" },
+      { actor: "coachA", sql: `update public.coach_settings set max_requests_per_hour = 100000 where coach_id = ${q(F.coachA)}`, note: "limits are bounded" },
+      { actor: "coachA", sql: `update public.coach_settings set monthly_token_budget = 5 where coach_id = ${q(F.coachA)}`, note: "the token budget has a floor" },
+      { actor: "coachB", sql: `update public.coach_settings set ai_disclosed_at = null where coach_id = ${q(F.coachB)}`, note: "cannot withdraw the disclosure while AI is on" },
+      { actor: "coachA", sql: `update public.coach_settings set coach_id = ${q(F.coachB)} where coach_id = ${q(F.coachA)}`, note: "settings cannot be reassigned" },
+      { actor: "coachA", sql: `insert into public.coach_settings (coach_id) values (${q(F.coachB)})`, note: "cannot create settings for another coach" },
+      { actor: "a1", sql: `insert into public.coach_settings (coach_id) values (${q(F.a1)})`, note: "a client cannot create coach settings" },
+      { actor: "coachA", sql: `delete from public.coach_settings where coach_id = ${q(F.coachA)}`, note: "settings cannot be deleted through the API" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `update public.coach_settings set ai_enabled = true, ai_disclosed_at = now() where coach_id = ${q(F.coachA)}`, note: "coach turns AI on after acknowledging the disclosure" },
+      { actor: "coachA", sql: `update public.coach_settings set max_requests_per_hour = 10, max_requests_per_day = 50, monthly_token_budget = 500000 where coach_id = ${q(F.coachA)}`, note: "coach tightens their limits" },
+      { actor: "coachB", sql: `update public.coach_settings set ai_enabled = false, digests_enabled = false where coach_id = ${q(F.coachB)}`, note: "coach turns AI off" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  ai_insights: {
+    cls: "P3",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.insA1)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.insAsk)}`, expect: "some" }, // coach-level, no client
+      { actor: "coachA", where: `id = ${q(F.insB1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.insA1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.insAsk)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.insB1)}`, expect: "some" },
+      { actor: "a1", where: `id = ${q(F.insA1)}`, expect: "none" }, // a client never sees what the AI said about them
+      { actor: "b1", where: `id = ${q(F.insB1)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.insA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.insA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.ai_insights (coach_id, client_id, kind, subject_key, input_hash, model, prompt_version, content) values (${q(F.coachA)}, ${q(F.clientA1)}, 'checkin_brief', 'x', '${"e".repeat(64)}', 'm', 'v', '{}')`, note: "a client cannot write AI insights" },
+      { actor: "a1", sql: `update public.ai_insights set feedback = -1 where id = ${q(F.insA1)}`, note: "a client cannot rate (or even see) an insight" },
+      { actor: "coachA", sql: `update public.ai_insights set content = '{"headline":"Rewritten"}' where id = ${q(F.insA1)}`, note: "an AI output can only be rated, not edited" },
+      { actor: "coachA", sql: `update public.ai_insights set model = 'other' where id = ${q(F.insA1)}`, note: "the model that produced it is fixed" },
+      { actor: "coachA", sql: `update public.ai_insights set client_id = ${q(F.clientA2)} where id = ${q(F.insA1)}`, note: "an insight cannot move to another client" },
+      { actor: "coachA", sql: `update public.ai_insights set feedback = 5 where id = ${q(F.insA1)}`, note: "feedback is thumbs up or down only" },
+      { actor: "coachB", sql: `update public.ai_insights set feedback = 1 where id = ${q(F.insA1)}`, note: "another coach cannot rate it" },
+      { actor: "coachB", sql: `delete from public.ai_insights where id = ${q(F.insA1)}`, note: "another coach cannot delete it" },
+      { actor: "coachA", sql: `insert into public.ai_insights (coach_id, client_id, kind, subject_key, input_hash, model, prompt_version, content) values (${q(F.coachA)}, ${q(F.clientB1)}, 'checkin_brief', 'x', '${"f".repeat(64)}', 'm', 'v', '{}')`, note: "cannot attach an insight to another coach's client" },
+      { actor: "coachA", sql: `insert into public.ai_insights (coach_id, client_id, kind, subject_key, input_hash, model, prompt_version, content) values (${q(F.coachB)}, null, 'ask_answer', 'x', '${"9".repeat(64)}', 'm', 'v', '{}')`, note: "cannot write an insight as another coach" },
+      { actor: "coachA", sql: `insert into public.ai_insights (coach_id, client_id, kind, subject_key, input_hash, model, prompt_version, content) values (${q(F.coachA)}, null, 'ask_answer', 'x', 'not-a-hash', 'm', 'v', '{}')`, note: "the cache key must be a sha-256 hex digest" },
+      { actor: "coachA", sql: `insert into public.ai_insights (coach_id, client_id, kind, subject_key, input_hash, model, prompt_version, content) values (${q(F.coachA)}, null, 'ask_answer', 'x', '${"d".repeat(64)}', 'm', 'v', '{}')`, note: "the same input is never stored twice (it is a cache hit instead)" },
+      { actor: "coachA", sql: `insert into public.ai_insights (coach_id, client_id, kind, subject_key, input_hash, model, prompt_version, content) values (${q(F.coachA)}, null, 'ask_answer', 'x', '${"8".repeat(64)}', 'm', 'v', '[1]')`, note: "content must be a JSON object" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `update public.ai_insights set feedback = 1 where id = ${q(F.insA1)}`, note: "coach gives a thumbs up" },
+      { actor: "coachA", sql: `update public.ai_insights set feedback = -1 where id = ${q(F.insAsk)}`, note: "coach gives a thumbs down to an answer" },
+      { actor: "coachA", sql: `insert into public.ai_insights (coach_id, client_id, kind, subject_key, input_hash, model, prompt_version, content) values (${q(F.coachA)}, ${q(F.clientA1)}, 'reply_draft', 'reply:x', '${"7".repeat(64)}', 'm', 'v', '{"draft":"Nice work"}')`, note: "an output for one of the coach's own clients is stored" },
+      { actor: "coachA", sql: `delete from public.ai_insights where id = ${q(F.insA2)}`, note: "coach deletes an AI output" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  // Written only by the server (service role): the coach can read their own usage, nothing else.
+  ai_usage: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.usageA)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.usageB)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.usageA)}`, expect: "none" },
+      { actor: "a1", where: `id = ${q(F.usageA)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.usageA)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.usageA)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "coachA", sql: `insert into public.ai_usage (coach_id, feature, model, outcome) values (${q(F.coachA)}, 'ask', 'm', 'ok')`, note: "a coach cannot write their own usage log" },
+      { actor: "coachA", sql: `update public.ai_usage set input_tokens = 0, output_tokens = 0 where id = ${q(F.usageA)}`, note: "a coach cannot rewrite their usage to dodge a limit" },
+      { actor: "coachA", sql: `delete from public.ai_usage where id = ${q(F.usageA)}`, note: "a coach cannot clear their usage" },
+      { actor: "a1", sql: `insert into public.ai_usage (coach_id, feature, model, outcome) values (${q(F.coachA)}, 'ask', 'm', 'ok')`, note: "a client cannot write usage" },
+      { actor: "coachB", sql: `delete from public.ai_usage where id = ${q(F.usageA)}`, note: "another coach cannot clear it either" },
+    ],
+    allowed: [],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  weekly_digests: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.digA1)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.digA1d)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.digB1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.digA1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.digB1)}`, expect: "some" },
+      { actor: "a1", where: `id = ${q(F.digA1)}`, expect: "some" }, // their own APPROVED digest
+      { actor: "a1", where: `id = ${q(F.digA1d)}`, expect: "none" }, // a draft is invisible to the client it is about
+      { actor: "a2", where: `id = ${q(F.digA2)}`, expect: "none" }, // even their own draft
+      { actor: "a2", where: `id = ${q(F.digA1)}`, expect: "none" }, // another client's approved digest
+      { actor: "b1", where: `id = ${q(F.digB1)}`, expect: "some" },
+      { actor: "b1", where: `id = ${q(F.digA1)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.digA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.digA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `update public.weekly_digests set headline = 'Mine' where id = ${q(F.digA1)}`, note: "a client cannot edit their digest" },
+      { actor: "a1", sql: `update public.weekly_digests set status = 'approved' where id = ${q(F.digA1d)}`, note: "a client cannot approve a draft (and cannot even see it)" },
+      { actor: "a1", sql: `delete from public.weekly_digests where id = ${q(F.digA1)}`, note: "a client cannot delete a digest" },
+      { actor: "a1", sql: `insert into public.weekly_digests (coach_id, client_id, week_start) values (${q(F.coachA)}, ${q(F.clientA1)}, '2026-10-12')`, note: "a client cannot create a digest" },
+      { actor: "coachA", sql: `insert into public.weekly_digests (coach_id, client_id, week_start, status, approved_at) values (${q(F.coachA)}, ${q(F.clientA2)}, '2026-10-19', 'approved', now())`, note: "a digest cannot be created already approved" },
+      { actor: "coachA", sql: `insert into public.weekly_digests (coach_id, client_id, week_start) values (${q(F.coachA)}, ${q(F.clientB1)}, '2026-10-19')`, note: "cannot write a digest for another coach's client" },
+      { actor: "coachA", sql: `insert into public.weekly_digests (coach_id, client_id, week_start) values (${q(F.coachB)}, ${q(F.clientA2)}, '2026-10-19')`, note: "cannot attribute a digest to another coach" },
+      { actor: "coachA", sql: `insert into public.weekly_digests (coach_id, client_id, week_start) values (${q(F.coachA)}, ${q(F.clientA2)}, '2026-10-20')`, note: "a digest's week starts on a Monday" },
+      { actor: "coachA", sql: `insert into public.weekly_digests (coach_id, client_id, week_start) values (${q(F.coachA)}, ${q(F.clientA1)}, '2026-10-26')`, note: "one digest per client per week" },
+      { actor: "coachA", sql: `update public.weekly_digests set stats = '{"sessions":99}' where id = ${q(F.digA1d)}`, note: "the stats block is computed by code and can't be edited" },
+      { actor: "coachA", sql: `update public.weekly_digests set ai_assisted = true where id = ${q(F.digA1d)}`, note: "provenance cannot be rewritten" },
+      { actor: "coachA", sql: `update public.weekly_digests set client_id = ${q(F.clientA2)} where id = ${q(F.digA1d)}`, note: "a digest cannot move clients" },
+      { actor: "coachA", sql: `update public.weekly_digests set week_start = '2026-10-12' where id = ${q(F.digA1d)}`, note: "a digest cannot move weeks" },
+      { actor: "coachA", sql: `update public.weekly_digests set approved_at = now(), approved_by = ${q(F.coachB)} where id = ${q(F.digA1d)}`, note: "approval is stamped by the database, not supplied" },
+      { actor: "coachA", sql: `update public.weekly_digests set headline = 'Changed after release' where id = ${q(F.digA1)}`, note: "an approved digest's words cannot change under the client" },
+      { actor: "coachA", sql: `update public.weekly_digests set status = 'draft' where id = ${q(F.digA1)}`, note: "an approved digest cannot go back to a draft" },
+      { actor: "coachA", sql: `delete from public.weekly_digests where id = ${q(F.digA1)}`, note: "an approved digest cannot be deleted (discard it instead)" },
+      { actor: "coachB", sql: `update public.weekly_digests set headline = 'Hijack' where id = ${q(F.digA1d)}`, note: "another coach cannot edit" },
+      { actor: "coachB", sql: `update public.weekly_digests set status = 'approved' where id = ${q(F.digA2)}`, note: "another coach cannot approve" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `update public.weekly_digests set headline = 'Edited by coach', wins = '["Hit every session"]', focus = '["Sleep"]' where id = ${q(F.digA1d)}`, note: "coach edits a draft's words" },
+      { actor: "coachA", sql: `update public.weekly_digests set status = 'approved' where id = ${q(F.digA2)}`, note: "coach approves a draft" },
+      { actor: "coachA", sql: `update public.weekly_digests set status = 'discarded' where id = ${q(F.digA1d)}`, note: "coach discards a draft" },
+      { actor: "coachA", sql: `update public.weekly_digests set status = 'discarded' where id = ${q(F.digA1)}`, note: "coach retracts an approved digest" },
+      { actor: "coachA", sql: `update public.weekly_digests set feedback = 1 where id = ${q(F.digA1d)}`, note: "coach rates the AI's wording" },
+      { actor: "coachA", sql: `insert into public.weekly_digests (coach_id, client_id, week_start, stats) values (${q(F.coachA)}, ${q(F.clientA2)}, '2026-10-19', '{"sessions":2}')`, note: "coach creates a draft" },
+      { actor: "coachA", sql: `delete from public.weekly_digests where id = ${q(F.digA2)}`, note: "coach deletes a draft" },
+    ],
+  },
 };

@@ -3,7 +3,7 @@
  * the rule is simple and tested: names and counts only. Never a message's text, a check-in answer, or why a
  * client was flagged. A coach's phone lock screen or a shared mailbox must not show health information.
  */
-export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag"] as const;
+export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export interface NotificationContent {
@@ -57,6 +57,13 @@ export const notify = {
     title: `New message from ${firstName(coachName)}`,
     body: "",
     link: "/client/chat",
+  }),
+
+  digestReady: (coachName: string): NotificationContent => ({
+    type: "digest_ready",
+    title: `${firstName(coachName)} sent your week in review`,
+    body: "",
+    link: "/client",
   }),
 
   /** Deliberately says nothing about WHY. The coach sees the reason inside the app, behind sign-in. */

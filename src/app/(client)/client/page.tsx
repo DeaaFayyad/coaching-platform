@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarCheckIcon, ChevronRightIcon, DumbbellIcon, UtensilsIcon } from "lucide-react";
 import { HabitList } from "@/components/habits/habit-list";
+import { StatsRow } from "@/components/ai/digest-card";
 import { StartSessionButton } from "@/components/client/start-session-button";
 import { CalorieRing, MacroBar } from "@/components/nutrition/macro-widgets";
 import { MetricsForm } from "@/components/progress/metrics-form";
@@ -12,7 +13,8 @@ import { getPendingCheckIn } from "@/lib/data/checkins";
 import { getHabits } from "@/lib/data/habits";
 import { getDayView } from "@/lib/data/nutrition";
 import { getClientTraining } from "@/lib/data/training";
-import { formatDMY, relativeDayLabel, todayIn } from "@/lib/format/au";
+import type { DigestStats } from "@/lib/digests/types";
+import { addDays, formatDMY, relativeDayLabel, todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Today" };
@@ -23,13 +25,16 @@ export default async function ClientTodayPage() {
   const today = todayIn(ctx.profile.timezone);
   const firstName = ctx.client.full_name.split(/\s+/)[0];
 
-  const [training, day, habits, weighedToday, checkIn] = await Promise.all([
+  const [training, day, habits, weighedToday, checkIn, digest] = await Promise.all([
     getClientTraining(supabase, ctx.client.id, today),
     getDayView(supabase, ctx.client.id, today),
     getHabits(supabase, ctx.client.id, today),
     supabase.from("body_metrics").select("weight_kg").eq("client_id", ctx.client.id).eq("measured_on", today).maybeSingle(),
     getPendingCheckIn(supabase, ctx.client.id, today),
+    // RLS only ever lets a client read a digest their coach has approved.
+    supabase.from("weekly_digests").select("week_start, headline, wins, focus, stats, ai_assisted").eq("client_id", ctx.client.id).eq("status", "approved").gte("week_start", addDays(today, -20)).order("week_start", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
   const week = training.week;
   const nextDay = week?.days.find((d) => d.dayId === week.nextDayId);
@@ -57,6 +62,28 @@ export default async function ClientTodayPage() {
             <Link href="/client/check-in" className="inline-flex h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-base font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
               Start check-in
             </Link>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {digest.data ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Your week in review</CardTitle>
+            <CardDescription>Week of {formatDMY(digest.data.week_start)} · from {ctx.coachName}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 text-sm">
+            <p className="font-medium">{digest.data.headline}</p>
+            <StatsRow stats={digest.data.stats as Partial<DigestStats>} />
+            {strings(digest.data.wins).length > 0 ? (
+              <ul className="list-disc space-y-1 pl-5">
+                {strings(digest.data.wins).map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            ) : null}
+            {strings(digest.data.focus).length > 0 ? <p className="text-muted-foreground">Next week: {strings(digest.data.focus).join(" · ")}</p> : null}
+            {digest.data.ai_assisted ? <p className="text-xs text-muted-foreground">Drafted with AI help, then reviewed and sent by {ctx.coachName}.</p> : null}
           </CardContent>
         </Card>
       ) : null}

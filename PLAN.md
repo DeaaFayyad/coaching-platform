@@ -1,7 +1,7 @@
 # PLAN — Coaching platform MVP
 
 > Working name: **FitnessApp** (configurable via `NEXT_PUBLIC_APP_NAME`).
-> Status: **Phases 0-4 complete.** Phase 5 (AI) is next.
+> Status: **Phases 0-5 complete.** Phase 6 (polish, PWA, privacy export/delete, smoke tests, final README) is next.
 > Every non-obvious choice is logged in [DECISIONS.md](DECISIONS.md) (IDs like `D-012` are referenced below).
 
 ---

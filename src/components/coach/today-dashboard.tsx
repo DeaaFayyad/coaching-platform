@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { AlertTriangleIcon, CalendarClockIcon, InboxIcon, MessageSquareIcon, UsersIcon } from "lucide-react";
+import { AiLabel } from "@/components/ai/ai-bits";
+import { ExplainRiskButton } from "@/components/ai/explain-risk-button";
 import { AddClientDialog } from "@/components/coach/add-client-dialog";
 import { FlagBadge, ReviewBadge } from "@/components/coach/review-badge";
 import { RiskBadge } from "@/components/coach/risk-badge";
@@ -68,6 +70,15 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
             </Card>
           ) : null}
 
+          {d.digestDrafts > 0 ? (
+            <Link href="/coach/digests" className="flex items-center justify-between gap-2 rounded-xl border bg-primary/5 p-3 text-sm outline-none hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50">
+              <span>
+                <strong>{d.digestDrafts}</strong> weekly {d.digestDrafts === 1 ? "summary is" : "summaries are"} ready for you to review and send.
+              </span>
+              <span className="font-medium underline underline-offset-4">Review</span>
+            </Link>
+          ) : null}
+
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {stats.map((s) => (
               <Link key={s.label} href={s.href} className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -104,6 +115,13 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
                             <RiskBadge level={c.level} score={c.score} />
                           </span>
                           <span className="text-sm text-muted-foreground">{c.reason || "Several small signals add up."}</span>
+                          {c.aiReason ? (
+                            <span className="flex flex-wrap items-center gap-2 text-sm">
+                              <AiLabel /> {c.aiReason}
+                            </span>
+                          ) : d.ai.available ? (
+                            <ExplainRiskButton clientId={c.clientId} />
+                          ) : null}
                         </div>
                         <div className="flex gap-2">
                           <Button asChild size="sm" variant="outline">

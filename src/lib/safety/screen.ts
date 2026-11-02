@@ -87,12 +87,16 @@ const RULES: Rule[] = [
 /** Inputs are cut here so a pasted novel cannot make the screen slow. */
 export const MAX_SCREEN_CHARS = 20_000;
 
+/** Combining accents plus zero-width and joiner characters, built from code points so no invisible character sits in the source. */
+const range = (a: number, b: number) => `${String.fromCharCode(a)}-${String.fromCharCode(b)}`;
+const INVISIBLE_AND_MARKS = new RegExp(`[${[range(0x300, 0x36f), range(0x200b, 0x200d), range(0x2060, 0x2060), range(0xfeff, 0xfeff)].join("")}]`, "g");
+
 /** Lower-case, strip accents and zero-width characters, straighten quotes, collapse whitespace. */
 export function normalise(text: string): string {
   return text
     .slice(0, MAX_SCREEN_CHARS)
     .normalize("NFKD")
-    .replace(/[̀-ͯ​-‍⁠﻿]/g, "")
+    .replace(INVISIBLE_AND_MARKS, "")
     .replace(/[‘’‛′`´]/g, "'")
     .toLowerCase()
     .replace(/\s+/g, " ")

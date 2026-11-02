@@ -1,0 +1,115 @@
+import { parseFacts } from "../prompt-format";
+import { detectSentiment, detectThemes } from "../themes";
+import type { LlmMessage, LlmRequest, LlmResponse, LlmTransport } from "./types";
+
+/**
+ * `AI_PROVIDER=mock`: canned, schema-valid answers with no network and no key, for demos and tests. They are
+ * assembled from the FACTS the app sends (so a demo reads sensibly), never from invented content, and pass every
+ * guard the real model's answers must pass.
+ */
+type Facts = Record<string, unknown>;
+const facts = (req: LlmRequest): Facts => {
+  const first = req.messages.find((m) => m.role === "user") as { content: string } | undefined;
+  return (first ? (parseFacts(first.content) as Facts | null) : null) ?? {};
+};
+const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
+const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+
+const respond = (req: LlmRequest, body: unknown): LlmResponse => ({
+  text: JSON.stringify(body),
+  toolCalls: [],
+  stopReason: "end",
+  raw: [{ type: "text", text: JSON.stringify(body) }],
+  usage: { inputTokens: 400, outputTokens: 120, cacheReadTokens: 0 },
+  model: req.model,
+});
+
+function brief(req: LlmRequest): LlmResponse {
+  const f = facts(req);
+  const name = str(f.firstName, "Your client");
+  const scales = arr<{ label: string; value: number; max: number }>(f.scales);
+  const flags = arr<string>(f.safetyFlags);
+  const everything = (req.messages.find((m) => m.role === "user") as { content: string }).content;
+  const wins = scales.filter((s) => s.value >= s.max * 0.7 && !/stress/i.test(s.label)).slice(0, 2).map((s) => `${s.label} was strong this week`);
+  const struggles = scales.filter((s) => (/stress/i.test(s.label) ? s.value >= s.max * 0.7 : s.value <= s.max * 0.4)).slice(0, 2).map((s) => (/stress/i.test(s.label) ? "Stress was running high" : `${s.label} was low`));
+  return respond(req, {
+    headline: `${name}'s check-in is in. Here is what stood out.`,
+    wins: wins.length ? wins : ["Sent the check-in on time"],
+    struggles,
+    needs_attention: flags,
+    talking_point: flags.length ? null : "Ask how the week felt overall and what would help most next week.",
+    themes: detectThemes(everything).slice(0, 3),
+    sentiment: detectSentiment([everything]),
+  });
+}
+
+function riskReason(req: LlmRequest): LlmResponse {
+  const f = facts(req);
+  const details = arr<{ detail: string }>(f.signals).map((s) => s.detail).filter(Boolean).slice(0, 2);
+  return respond(req, { reason: details.length ? `${str(f.firstName, "This client")} is slipping: ${details.join(", and ").replace(/\.$/, "")}.` : `${str(f.firstName, "This client")} has a few small signals adding up.` });
+}
+
+function replyDraft(req: LlmRequest): LlmResponse {
+  const f = facts(req);
+  return respond(req, { draft: `Hi ${str(f.firstName, "there")}, thanks for sending your check-in through. I've read it and I'll get back to you properly shortly. Great effort this week. ${str(f.coachFirstName, "Coach")}` });
+}
+
+function digest(req: LlmRequest): LlmResponse {
+  const f = facts(req);
+  const stats = (f.stats ?? {}) as Record<string, unknown>;
+  const sessions = typeof stats.sessionsCompleted === "number" ? stats.sessionsCompleted : null;
+  return respond(req, {
+    headline: `A steady week, ${str(f.firstName, "there")}. Thanks for staying with it.`,
+    wins: sessions !== null ? [`You completed ${sessions} ${sessions === 1 ? "session" : "sessions"}`] : ["You kept showing up"],
+    focus: ["Keep the routine going into next week"],
+  });
+}
+
+const lastToolResults = (messages: LlmMessage[]) => [...messages].reverse().find((m) => m.role === "tool_results") as Extract<LlmMessage, { role: "tool_results" }> | undefined;
+
+/** Scripted two-step "Ask": look at the risk ranking, then answer citing what came back. */
+function ask(req: LlmRequest): LlmResponse {
+  const results = lastToolResults(req.messages);
+  const call = (name: string, input: unknown): LlmResponse => ({
+    text: "",
+    toolCalls: [{ id: `mock_${req.messages.length}`, name, input }],
+    stopReason: "tool_use",
+    raw: [{ type: "tool_use", id: `mock_${req.messages.length}`, name, input }],
+    usage: { inputTokens: 500, outputTokens: 60, cacheReadTokens: 0 },
+    model: req.model,
+  });
+  if (!results) return call("getRiskRanking", { limit: 5 });
+  const parsed = (() => {
+    try {
+      return JSON.parse(results.results[0]?.content ?? "{}") as { data?: { rank: number; name: string; score: number; level: string; reason: string }[]; refs?: { kind: "client" | "check_in"; id: string; label: string }[] };
+    } catch {
+      return {};
+    }
+  })();
+  const rows = parsed.data ?? [];
+  const refs = parsed.refs ?? [];
+  const answer = rows.length
+    ? { could_answer: true, answer_markdown: `Here is who needs a look first:\n\n${rows.slice(0, 3).map((r) => `- **${r.name}** (score ${r.score}, ${r.level}): ${r.reason || "several small signals"}`).join("\n")}`, citations: refs.filter((r) => r.kind === "client").slice(0, 3).map(({ kind, id }) => ({ kind, id })) }
+    : { could_answer: false, answer_markdown: "I couldn't find anyone with a risk score to rank yet.", citations: [] };
+  return call("submit_answer", answer);
+}
+
+export function createMockTransport(): LlmTransport {
+  return {
+    name: "mock",
+    async send(req) {
+      switch (req.feature) {
+        case "checkin_brief":
+          return brief(req);
+        case "risk_reason":
+          return riskReason(req);
+        case "reply_draft":
+          return replyDraft(req);
+        case "weekly_digest":
+          return digest(req);
+        case "ask":
+          return ask(req);
+      }
+    },
+  };
+}

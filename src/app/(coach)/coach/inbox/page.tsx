@@ -5,6 +5,7 @@ import { InboxDetail } from "@/components/coach/inbox-detail";
 import { FlagBadge, ReviewBadge } from "@/components/coach/review-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { loadInboxAi } from "@/lib/ai/features/inbox";
 import { requireCoach } from "@/lib/auth/session";
 import { getCheckInDetail, INBOX_FILTERS, inboxCounts, listInbox, type InboxFilter } from "@/lib/data/checkins";
 import { formatDMY, relativeDayLabel, todayIn } from "@/lib/format/au";
@@ -13,6 +14,9 @@ import { cn } from "@/lib/utils";
 import { uuidField } from "@/lib/validation/common";
 
 export const metadata: Metadata = { title: "Inbox" };
+
+/** AI actions invoked from this page (brief, draft) can take a while on a slow model. */
+export const maxDuration = 120;
 
 export default async function InboxPage({ searchParams }: { searchParams: Promise<{ filter?: string; open?: string; client?: string }> }) {
   const ctx = await requireCoach();
@@ -28,6 +32,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   // A link from a notification may point at an item the current filter doesn't show: still open it.
   const selectedId = openParam ?? items[0]?.id;
   const detail = selectedId ? await getCheckInDetail(supabase, selectedId) : null;
+  const ai = detail ? await loadInboxAi(supabase, ctx.coach.id, detail) : null;
 
   const href = (id?: string, f: InboxFilter = filter) => {
     const p = new URLSearchParams();
@@ -105,8 +110,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         </section>
 
         <section aria-label="Check-in" className={cn(!openParam && "hidden lg:block")}>
-          {detail ? (
-            <InboxDetail key={detail.id} detail={detail} timeZone={ctx.profile.timezone} prevHref={prevHref} nextHref={nextHref} listHref={href(undefined)} />
+          {detail && ai ? (
+            <InboxDetail key={detail.id} detail={detail} timeZone={ctx.profile.timezone} prevHref={prevHref} nextHref={nextHref} listHref={href(undefined)} ai={ai} />
           ) : (
             <EmptyState icon={InboxIcon} title="Select a check-in" description="Pick one from the list to read the answers, see trends and reply." className="hidden lg:flex" />
           )}

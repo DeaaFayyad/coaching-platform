@@ -91,7 +91,7 @@ export async function ensureRiskScores(db: Db, coachId: string, clients: RiskCli
   return out;
 }
 
-function parseSignals(json: unknown): RiskResult["signals"] {
+export function parseSignals(json: unknown): RiskResult["signals"] {
   if (!Array.isArray(json)) return [];
   return json.flatMap((s) => {
     const o = s as { id?: unknown; points?: unknown; detail?: unknown };

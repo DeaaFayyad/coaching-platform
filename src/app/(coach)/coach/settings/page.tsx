@@ -1,14 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AiSettingsForm } from "@/components/ai/ai-settings-form";
 import { BrandingForm, ProfileForm } from "@/components/shared/account-forms";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { aiConfig } from "@/lib/ai/config";
+import { USD_TO_AUD } from "@/lib/ai/pricing";
+import { getAiSettings } from "@/lib/ai/runtime";
+import { usageSummary } from "@/lib/ai/usage";
 import { requireCoach } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function CoachSettingsPage() {
   const { profile, coach, user } = await requireCoach();
+  const db = await createClient();
+  const [ai, usage] = await Promise.all([getAiSettings(db, coach.id), usageSummary(db, coach.id)]);
+  const config = aiConfig();
   return (
     <>
       <PageHeader title="Settings" />
@@ -29,6 +38,28 @@ export default async function CoachSettingsPage() {
           </CardHeader>
           <CardContent>
             <BrandingForm businessName={coach.business_name} brandColour={coach.brand_colour} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>AI assistant</CardTitle>
+            <CardDescription>Optional. Off until you switch it on, and the app works fully without it.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AiSettingsForm
+              view={{
+                enabled: ai.enabled,
+                disclosed: ai.disclosedAt !== null,
+                digestsEnabled: ai.digestsEnabled,
+                limits: ai.limits,
+                ceilings: config.ceilings,
+                provider: config.provider,
+                configured: config.configured,
+                model: config.models.main,
+                usage: { requests: usage.requestsThisMonth, tokens: usage.tokensThisMonth, costAud: usage.costUsdThisMonth * USD_TO_AUD },
+              }}
+            />
           </CardContent>
         </Card>
 

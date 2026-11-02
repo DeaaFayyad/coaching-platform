@@ -34,7 +34,7 @@ describe("self-harm (never suppressed)", () => {
 
   it("sees through accents, curly quotes, zero-width characters and shouting", () => {
     expect(cats("I don’t want to be here")).toContain("self_harm");
-    expect(cats("su​icide")).toContain("self_harm");
+    expect(cats("su\u200bicide")).toContain("self_harm");
     expect(cats("SUÍCIDE")).toContain("self_harm");
     expect(cats("kill  myself")).toContain("self_harm");
   });

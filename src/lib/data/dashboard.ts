@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
+import { aiAvailability } from "@/lib/ai/runtime";
 import { addDays, daysBetween, type YMD } from "@/lib/format/au";
 import { SAFETY_CATEGORIES, type SafetyCategory } from "@/lib/safety/screen";
 import { inboxCounts, listInbox, type InboxCounts, type InboxItem } from "./checkins";
@@ -11,6 +12,8 @@ type Db = SupabaseClient<Database>;
 export interface AtRiskClient extends StoredRisk {
   name: string;
   unreadMessages: number;
+  /** One AI sentence putting the rule-based signals into words, when one has been written. */
+  aiReason: string | null;
 }
 
 export interface FlagRow {
@@ -47,6 +50,10 @@ export interface TodayDashboard {
   unread: { clientId: string; name: string; count: number }[];
   upcoming: DateItem[];
   activeClients: number;
+  /** Whether AI may be used (switched on, configured). Drives the "Explain" buttons; never blocks anything. */
+  ai: { available: boolean };
+  /** Weekly summaries waiting for the coach to review. */
+  digestDrafts: number;
 }
 
 /** How long without food logged before a client appears under "not logging". */
@@ -62,7 +69,7 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
   const joined = clientRows.filter((c) => c.profile_id !== null && c.status === "active");
   const nameOf = new Map(clientRows.map((c) => [c.id, c.full_name]));
 
-  const [risk, counts, toReview, missed, flags, unreadRows, recentFood] = await Promise.all([
+  const [risk, counts, toReview, missed, flags, unreadRows, recentFood, aiState, drafts] = await Promise.all([
     ensureRiskScores(db, coachId, joined, today, timeZone),
     inboxCounts(db, today),
     listInbox(db, "new", today),
@@ -70,7 +77,10 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
     db.from("attention_flags").select("id, client_id, category, source_type, source_id, created_at").eq("status", "open").order("created_at", { ascending: false }).limit(50),
     db.from("messages").select("client_id").eq("sender_role", "client").is("read_at", null).limit(5000),
     db.from("food_log_entries").select("client_id, log_date").gte("log_date", addDays(today, -14)).limit(20000),
+    aiAvailability(db, coachId),
+    db.from("weekly_digests").select("id", { count: "exact", head: true }).eq("status", "draft"),
   ]);
+  if (drafts.error) throw drafts.error;
   if (flags.error) throw flags.error;
   if (unreadRows.error) throw unreadRows.error;
   if (recentFood.error) throw recentFood.error;
@@ -78,11 +88,18 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
   const unreadBy = new Map<string, number>();
   for (const m of unreadRows.data) unreadBy.set(m.client_id, (unreadBy.get(m.client_id) ?? 0) + 1);
 
-  const atRisk: AtRiskClient[] = [...risk.values()]
-    .filter((r) => r.score >= 25 && nameOf.has(r.clientId))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 8)
-    .map((r) => ({ ...r, name: nameOf.get(r.clientId) ?? "Client", unreadMessages: unreadBy.get(r.clientId) ?? 0 }));
+  const top = [...risk.values()].filter((r) => r.score >= 25 && nameOf.has(r.clientId)).sort((a, b) => b.score - a.score).slice(0, 8);
+  // AI sentences already written for these scores (never generated on page load, so viewing Today costs nothing).
+  const aiReasons = new Map<string, string>();
+  if (top.length > 0) {
+    const { data: insights, error: insightError } = await db.from("ai_insights").select("subject_key, content").eq("kind", "risk_reason").in("subject_key", top.map((r) => `risk:${r.clientId}:${r.scoredOn}`)).order("created_at", { ascending: false }).limit(50);
+    if (insightError) throw insightError;
+    for (const row of insights) {
+      const reason = (row.content as { reason?: unknown } | null)?.reason;
+      if (typeof reason === "string" && !aiReasons.has(row.subject_key)) aiReasons.set(row.subject_key, reason);
+    }
+  }
+  const atRisk: AtRiskClient[] = top.map((r) => ({ ...r, name: nameOf.get(r.clientId) ?? "Client", unreadMessages: unreadBy.get(r.clientId) ?? 0, aiReason: aiState.ok ? (aiReasons.get(`risk:${r.clientId}:${r.scoredOn}`) ?? null) : null }));
 
   // Not logging: joined, active, started at least QUIET_DAYS ago, and no entry in the last QUIET_DAYS full days.
   const lastLog = new Map<string, YMD>();
@@ -120,6 +137,8 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
     unread: [...unreadBy.entries()].map(([clientId, count]) => ({ clientId, name: nameOf.get(clientId) ?? "Client", count })).sort((a, b) => b.count - a.count).slice(0, 6),
     upcoming,
     activeClients: clientRows.filter((c) => c.status === "active").length,
+    ai: { available: aiState.ok },
+    digestDrafts: drafts.count ?? 0,
   };
 }
 

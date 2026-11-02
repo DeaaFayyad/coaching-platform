@@ -22,6 +22,7 @@ const eslintConfig = defineConfig([
       "src/lib/invites/lookup.ts", // pre-login invite preview
       "src/lib/notifications/service.ts", // creates notifications (no end-user INSERT policy exists, by design)
       "src/lib/safety/raise.ts", // raises attention flags from what a client submitted (clients can't see or write flags)
+      "src/lib/ai/usage.ts", // appends to the AI usage log (no end-user INSERT policy exists, so a coach can't edit it)
       "src/lib/jobs/daily.ts", // the daily job has no signed-in user
       "src/app/api/cron/daily/route.ts", // authenticated by CRON_SECRET, then hands over to the job
     ],
@@ -37,6 +38,33 @@ const eslintConfig = defineConfig([
           ],
         },
       ],
+    },
+  },
+  {
+    // AI can read, think and draft: it can never SEND. Nothing under lib/ai may import code that messages or notifies
+    // a person, raises a flag, runs the job, or releases a digest, and (outside usage.ts) not the service-role client.
+    // A test also walks the transitive import graph, since a lint rule alone can be routed around (D-095).
+    files: ["src/lib/ai/**/*.{ts,tsx}"],
+    ignores: ["src/lib/ai/usage.ts", "src/lib/ai/**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "@/lib/supabase/admin", message: "AI code runs as the coach. Only lib/ai/usage.ts may hold the service-role client." }],
+          patterns: [
+            { group: ["@/lib/actions/*"], message: "AI must never call a server action that writes to people (messages, notifications, digests)." },
+            { group: ["@/lib/notifications/*"], message: "AI must never notify or email anyone." },
+            { group: ["@/lib/safety/raise"], message: "AI must never raise flags or notify; it may only suggest them." },
+            { group: ["@/lib/jobs/*", "@/lib/digests/*"], message: "AI sits below the job and digest code, never above it." },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/lib/ai/usage.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{ group: ["@/lib/actions/*", "@/lib/notifications/*", "@/lib/safety/raise", "@/lib/jobs/*", "@/lib/digests/*"], message: "usage.ts only appends to the usage log." }] }],
     },
   },
   {

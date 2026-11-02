@@ -118,7 +118,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
                 <CardDescription>Visible only to you.</CardDescription>
               </CardHeader>
               <CardContent>
-                <ClientPrivateForm clientId={client.id} notes={priv?.notes ?? ""} tags={priv?.tags ?? []} renewalDate={priv?.renewal_date ?? null} />
+                <ClientPrivateForm clientId={client.id} notes={priv?.notes ?? ""} tags={priv?.tags ?? []} renewalDate={priv?.renewal_date ?? null} aiExcluded={priv?.ai_excluded ?? false} />
               </CardContent>
             </Card>
           </div>

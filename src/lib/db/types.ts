@@ -5,6 +5,129 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      ai_insights: {
+        Row: {
+          id: string;
+          coach_id: string;
+          client_id: string | null;
+          kind: Database["public"]["Enums"]["ai_insight_kind"];
+          subject_key: string;
+          input_hash: string;
+          model: string;
+          prompt_version: string;
+          content: Json;
+          source_refs: Json;
+          feedback: number | null;
+          feedback_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          client_id?: string | null;
+          kind: Database["public"]["Enums"]["ai_insight_kind"];
+          subject_key: string;
+          input_hash: string;
+          model: string;
+          prompt_version: string;
+          content: Json;
+          source_refs?: Json;
+          feedback?: number | null;
+          feedback_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          client_id?: string | null;
+          kind?: Database["public"]["Enums"]["ai_insight_kind"];
+          subject_key?: string;
+          input_hash?: string;
+          model?: string;
+          prompt_version?: string;
+          content?: Json;
+          source_refs?: Json;
+          feedback?: number | null;
+          feedback_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_insights_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_insights_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ai_usage: {
+        Row: {
+          id: string;
+          coach_id: string;
+          client_id: string | null;
+          feature: string;
+          model: string;
+          input_tokens: number;
+          output_tokens: number;
+          cache_read_tokens: number;
+          cost_usd: number | null;
+          outcome: string;
+          latency_ms: number | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          client_id?: string | null;
+          feature: string;
+          model: string;
+          input_tokens?: number;
+          output_tokens?: number;
+          cache_read_tokens?: number;
+          cost_usd?: number | null;
+          outcome: string;
+          latency_ms?: number | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          client_id?: string | null;
+          feature?: string;
+          model?: string;
+          input_tokens?: number;
+          output_tokens?: number;
+          cache_read_tokens?: number;
+          cost_usd?: number | null;
+          outcome?: string;
+          latency_ms?: number | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_usage_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       attention_flags: {
         Row: {
           id: string;
@@ -458,6 +581,50 @@ export type Database = {
             columns: ["profile_id"];
             isOneToOne: true;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      coach_settings: {
+        Row: {
+          coach_id: string;
+          ai_enabled: boolean;
+          ai_disclosed_at: string | null;
+          max_requests_per_hour: number;
+          max_requests_per_day: number;
+          monthly_token_budget: number;
+          digests_enabled: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          coach_id: string;
+          ai_enabled?: boolean;
+          ai_disclosed_at?: string | null;
+          max_requests_per_hour?: number;
+          max_requests_per_day?: number;
+          monthly_token_budget?: number;
+          digests_enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          coach_id?: string;
+          ai_enabled?: boolean;
+          ai_disclosed_at?: string | null;
+          max_requests_per_hour?: number;
+          max_requests_per_day?: number;
+          monthly_token_budget?: number;
+          digests_enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "coach_settings_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: true;
+            referencedRelation: "coaches";
             referencedColumns: ["id"];
           },
         ];
@@ -1729,6 +1896,88 @@ export type Database = {
           },
         ];
       };
+      weekly_digests: {
+        Row: {
+          id: string;
+          coach_id: string;
+          client_id: string;
+          week_start: string;
+          status: string;
+          ai_assisted: boolean;
+          headline: string;
+          wins: Json;
+          focus: Json;
+          stats: Json;
+          model: string | null;
+          prompt_version: string | null;
+          feedback: number | null;
+          approved_at: string | null;
+          approved_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          client_id: string;
+          week_start: string;
+          status?: string;
+          ai_assisted?: boolean;
+          headline?: string;
+          wins?: Json;
+          focus?: Json;
+          stats?: Json;
+          model?: string | null;
+          prompt_version?: string | null;
+          feedback?: number | null;
+          approved_at?: string | null;
+          approved_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          client_id?: string;
+          week_start?: string;
+          status?: string;
+          ai_assisted?: boolean;
+          headline?: string;
+          wins?: Json;
+          focus?: Json;
+          stats?: Json;
+          model?: string | null;
+          prompt_version?: string | null;
+          feedback?: number | null;
+          approved_at?: string | null;
+          approved_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "weekly_digests_approved_by_fkey";
+            columns: ["approved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "weekly_digests_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "weekly_digests_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       workout_sessions: {
         Row: {
           id: string;
@@ -1866,6 +2115,13 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      ai_usage_summary: {
+        Args: {
+          p_coach_id: string;
+          p_month_start: string;
+        };
+        Returns: Json;
+      };
       clone_meal_plan: {
         Args: {
           p_source: string;
@@ -1921,6 +2177,7 @@ export type Database = {
       };
     };
     Enums: {
+      ai_insight_kind: "checkin_brief" | "risk_reason" | "reply_draft" | "ask_answer";
       attention_category: "injury" | "disordered_eating" | "self_harm" | "other";
       check_in_state: "pending" | "submitted" | "missed";
       client_status: "active" | "paused" | "archived";
@@ -1951,6 +2208,7 @@ export type Enums<T extends keyof Database["public"]["Enums"]> = Database["publi
 export const Constants = {
   public: {
     Enums: {
+      ai_insight_kind: ["checkin_brief", "risk_reason", "reply_draft", "ask_answer"],
       attention_category: ["injury", "disordered_eating", "self_harm", "other"],
       check_in_state: ["pending", "submitted", "missed"],
       client_status: ["active", "paused", "archived"],

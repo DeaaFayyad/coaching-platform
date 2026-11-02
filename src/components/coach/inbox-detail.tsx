@@ -1,9 +1,13 @@
 "use client";
 
-import { AlertTriangleIcon, CheckIcon, FlagIcon, Loader2Icon, SendIcon, UndoIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckIcon, FlagIcon, Loader2Icon, SendIcon, SparklesIcon, UndoIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { AiLabel, RatingButtons } from "@/components/ai/ai-bits";
+import { AiBriefPanel } from "@/components/ai/brief-panel";
+import type { InboxAiProps } from "@/components/ai/types";
 import { Sparkline } from "@/components/charts/sparkline";
 import { callAction } from "@/components/shared/call-action";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -12,7 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { draftReplyAction, rateInsightAction } from "@/lib/actions/ai";
 import { resolveFlag, reviewCheckIn } from "@/lib/actions/checkins";
+import { draftSource } from "@/lib/ai/provenance";
 import { sendMessage } from "@/lib/actions/messages";
 import type { CheckInDetail } from "@/lib/data/checkins";
 import { formatDMY, formatDateTime } from "@/lib/format/au";
@@ -27,17 +33,21 @@ interface Props {
   prevHref: string | null;
   nextHref: string | null;
   listHref: string;
+  ai: InboxAiProps;
 }
 
 const trendLabel = (delta: number | null) => (delta === null ? "first answer" : delta === 0 ? "no change" : `${delta > 0 ? "up" : "down"} ${Math.abs(delta)}`);
 
-export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref }: Props) {
+export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai }: Props) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [notes, setNotes] = useState(detail.coachNotes);
   const [reply, setReply] = useState("");
   const [alsoReview, setAlsoReview] = useState(detail.reviewStatus === "new");
   const replyBox = useRef<HTMLTextAreaElement>(null);
+  /** The AI draft currently in the box (if any). It is only ever text for the coach to edit; nothing is sent until they press Send. */
+  const [draft, setDraft] = useState<{ text: string; insightId: string | null; model: string } | null>(null);
+  const [drafting, startDrafting] = useTransition();
   const submitted = detail.state === "submitted";
 
   function setStatus(review_status: "new" | "reviewed" | "needs_follow_up", advance = false) {
@@ -51,13 +61,26 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref }: 
     });
   }
 
+  function writeDraft(fresh: boolean) {
+    startDrafting(async () => {
+      const res = await callAction(draftReplyAction({ check_in_id: detail.id, fresh }));
+      if (!res) return;
+      const out = res.data;
+      if (out.status !== "ok") return void toast.message(out.message);
+      setDraft({ text: out.draft, insightId: out.insightId, model: "AI" });
+      setReply(out.draft);
+      replyBox.current?.focus();
+    });
+  }
+
   function sendReply() {
     const body = reply.trim();
     if (!body) return;
     start(async () => {
-      const res = await callAction(sendMessage({ client_id: detail.clientId, body }), { success: "Reply sent" });
+      const res = await callAction(sendMessage({ client_id: detail.clientId, body, draft_source: draftSource(draft?.text, body) ?? undefined }), { success: "Reply sent" });
       if (!res) return;
       setReply("");
+      setDraft(null);
       if (alsoReview && submitted) {
         const done = await callAction(reviewCheckIn({ id: detail.id, review_status: "reviewed", coach_notes: notes.trim() === detail.coachNotes.trim() ? undefined : notes }));
         if (done && nextHref) {
@@ -146,6 +169,8 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref }: 
         <p className="text-xs text-muted-foreground">Resolved: {detail.flags.filter((f) => f.status === "resolved").map((f) => SAFETY_LABELS[f.category]).join(", ")}</p>
       ) : null}
 
+      {submitted ? <AiBriefPanel key={detail.id} checkInId={detail.id} ai={ai} /> : null}
+
       {detail.state === "missed" ? (
         <Card>
           <CardContent className="pt-4 text-sm text-muted-foreground">
@@ -231,13 +256,25 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref }: 
       ) : null}
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
           <CardTitle className="text-base">Reply</CardTitle>
+          {ai.canDraft.ok ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => writeDraft(draft !== null)} disabled={drafting || busy} aria-busy={drafting}>
+              {drafting ? <Loader2Icon className="animate-spin" aria-hidden /> : <SparklesIcon aria-hidden />} {draft ? "Draft again" : "Draft with AI"}
+            </Button>
+          ) : null}
         </CardHeader>
         <CardContent className="grid gap-3">
           <Label htmlFor="reply" className="sr-only">
             Reply to {detail.clientName}
           </Label>
+          {!ai.canDraft.ok && ai.canDraft.message ? <p className="text-xs text-muted-foreground">{ai.canDraft.message}</p> : null}
+          {draft ? (
+            <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <AiLabel /> This is a draft in your voice. Edit it, then press Send; nothing is sent until you do.
+              {draft.insightId ? <RatingButtons rate={(rating) => rateInsightAction({ id: draft.insightId as string, rating })} /> : null}
+            </p>
+          ) : null}
           <Textarea id="reply" ref={replyBox} value={reply} onChange={(e) => setReply(e.target.value)} rows={3} maxLength={4000} placeholder={`Write to ${detail.clientName.split(" ")[0]}…`} className="text-base" />
           <div className="flex flex-wrap items-center justify-between gap-3">
             {submitted && detail.reviewStatus === "new" ? (

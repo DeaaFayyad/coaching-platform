@@ -13,6 +13,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/db/types";
 import { localDate } from "../../src/lib/format/au";
+import { seedAi } from "./ai";
 import { seedCheckIns } from "./checkins";
 import { seedIdentity, DEMO_DOMAIN } from "./identity";
 import { seedNutrition } from "./nutrition";
@@ -49,6 +50,8 @@ async function main() {
   await seedNutrition(ctx, result, today);
   console.log("Check-ins, messages and safety flags:");
   await seedCheckIns(ctx, result, today);
+  console.log("AI settings:");
+  await seedAi(ctx, result);
 
   console.log("\nDone.");
   console.log(`  Coach login:   ${result.coachEmail}`);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Constants } from "@/lib/db/types";
-import { emailField, optionalNumber, optionalText, optionalYmd, requiredText, tagList, uuidField, ymdField } from "./common";
+import { checkbox, emailField, optionalNumber, optionalText, optionalYmd, requiredText, tagList, uuidField, ymdField } from "./common";
 
 const goalType = z.enum(Constants.public.Enums.goal_type);
 const clientStatus = z.enum(Constants.public.Enums.client_status);
@@ -30,6 +30,8 @@ export const clientPrivateSchema = z.object({
   notes: z.string().max(20000, "Notes are limited to 20,000 characters"),
   tags: tagList,
   renewal_date: optionalYmd,
+  /** Ticked means AI must not be used for this client: no briefs, drafts, digests or answers. */
+  ai_excluded: checkbox,
 });
 
 export const clientIdSchema = z.object({ client_id: uuidField });

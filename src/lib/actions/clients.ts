@@ -37,13 +37,15 @@ export const updateClientPrivate = formAction("updateClientPrivate", clientPriva
   const supabase = await supabaseServer();
   const { data, error } = await supabase
     .from("client_private")
-    .update({ notes: input.notes, tags: input.tags, renewal_date: input.renewal_date ?? null })
+    .update({ notes: input.notes, tags: input.tags, renewal_date: input.renewal_date ?? null, ai_excluded: input.ai_excluded })
     .eq("client_id", input.client_id)
     .select("client_id")
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new UserError("Client not found.");
+  // Switching AI off for a client also removes what the AI has already written about them.
+  if (input.ai_excluded) await supabase.from("ai_insights").delete().eq("client_id", input.client_id);
   revalidatePath(`/coach/clients/${input.client_id}`);
   revalidatePath("/coach/clients");
-  return { message: "Saved." };
+  return { message: input.ai_excluded ? "Saved. AI is off for this client and its earlier summaries were deleted." : "Saved." };
 });

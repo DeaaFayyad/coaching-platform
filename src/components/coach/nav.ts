@@ -1,4 +1,4 @@
-import { ClipboardCheckIcon, ClipboardListIcon, DumbbellIcon, InboxIcon, LayoutDashboardIcon, MessageSquareIcon, SettingsIcon, UsersIcon, UtensilsIcon, type LucideIcon } from "lucide-react";
+import { ClipboardCheckIcon, NewspaperIcon, SparklesIcon, ClipboardListIcon, DumbbellIcon, InboxIcon, LayoutDashboardIcon, MessageSquareIcon, SettingsIcon, UsersIcon, UtensilsIcon, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -12,11 +12,13 @@ export interface NavItem {
 
 export type NavBadges = Record<"inbox" | "messages", number>;
 
-/** Grows as phases land: Ask. */
+
 export const COACH_NAV: NavItem[] = [
   { href: "/coach", label: "Today", icon: LayoutDashboardIcon, exact: true },
   { href: "/coach/inbox", label: "Inbox", icon: InboxIcon, badge: "inbox" },
   { href: "/coach/messages", label: "Messages", icon: MessageSquareIcon, badge: "messages" },
+  { href: "/coach/ask", label: "Ask", icon: SparklesIcon },
+  { href: "/coach/digests", label: "Summaries", icon: NewspaperIcon },
   { href: "/coach/clients", label: "Clients", icon: UsersIcon },
   { href: "/coach/programs", label: "Programs", icon: ClipboardListIcon },
   { href: "/coach/exercises", label: "Exercises", icon: DumbbellIcon },

@@ -109,6 +109,8 @@ export interface AnswerView {
   valueText: string | null;
   valueBool: boolean | null;
   photoUrl: string | null;
+  /** True when a photo was attached (even if no signed URL was made for it). */
+  hasPhoto: boolean;
   unit: string | null;
   linkedMetric: string | null;
   min: number;
@@ -138,7 +140,8 @@ export interface CheckInDetail {
   flags: FlagView[];
 }
 
-export async function getCheckInDetail(db: Db, id: string): Promise<CheckInDetail | null> {
+export async function getCheckInDetail(db: Db, id: string, opts: { withPhotos?: boolean } = {}): Promise<CheckInDetail | null> {
+  const withPhotos = opts.withPhotos ?? true;
   const { data: ci, error } = await db.from("check_ins").select("*, clients(full_name)").eq("id", id).maybeSingle();
   if (error) throw error;
   if (!ci) return null;
@@ -162,7 +165,7 @@ export async function getCheckInDetail(db: Db, id: string): Promise<CheckInDetai
   // Photos live in a private bucket: sign with the caller's own session so storage RLS decides.
   const photoIds = answers.data.map((a) => a.photo_id).filter((p): p is string => !!p);
   const photoUrls = new Map<string, string>();
-  if (photoIds.length > 0) {
+  if (withPhotos && photoIds.length > 0) {
     const { data: photos } = await db.from("progress_photos").select("id, storage_path").in("id", photoIds);
     const { data: signed } = await db.storage.from(PHOTO_BUCKET).createSignedUrls((photos ?? []).map((p) => p.storage_path), SIGNED_URL_SECONDS);
     (photos ?? []).forEach((p, i) => {
@@ -185,6 +188,7 @@ export async function getCheckInDetail(db: Db, id: string): Promise<CheckInDetai
       valueText: a.value_text,
       valueBool: a.value_bool,
       photoUrl: a.photo_id ? (photoUrls.get(a.photo_id) ?? null) : null,
+      hasPhoto: a.photo_id !== null,
       unit: q.config.unit ?? null,
       linkedMetric: q.config.linked_metric ?? null,
       min: q.config.min ?? 1,
