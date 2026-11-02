@@ -352,6 +352,45 @@ export type Database = {
           },
         ];
       };
+      check_in_notes: {
+        Row: {
+          check_in_id: string;
+          client_id: string;
+          coach_id: string;
+          notes: string;
+          updated_at: string;
+        };
+        Insert: {
+          check_in_id: string;
+          client_id: string;
+          coach_id: string;
+          notes?: string;
+          updated_at?: string;
+        };
+        Update: {
+          check_in_id?: string;
+          client_id?: string;
+          coach_id?: string;
+          notes?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "check_in_notes_check_in_id_client_id_fkey";
+            columns: ["check_in_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "check_ins";
+            referencedColumns: ["id", "client_id"];
+          },
+          {
+            foreignKeyName: "check_in_notes_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       check_in_schedules: {
         Row: {
           id: string;
@@ -411,7 +450,6 @@ export type Database = {
           submitted_at: string | null;
           reviewed_at: string | null;
           reviewed_by: string | null;
-          coach_notes: string;
           created_at: string;
           updated_at: string;
         };
@@ -428,7 +466,6 @@ export type Database = {
           submitted_at?: string | null;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
-          coach_notes?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -445,7 +482,6 @@ export type Database = {
           submitted_at?: string | null;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
-          coach_notes?: string;
           created_at?: string;
           updated_at?: string;
         };

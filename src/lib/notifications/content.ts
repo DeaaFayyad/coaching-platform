@@ -3,7 +3,7 @@
  * the rule is simple and tested: names and counts only. Never a message's text, a check-in answer, or why a
  * client was flagged. A coach's phone lock screen or a shared mailbox must not show health information.
  */
-export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready"] as const;
+export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export interface NotificationContent {
@@ -64,6 +64,14 @@ export const notify = {
     title: `${firstName(coachName)} sent your week in review`,
     body: "",
     link: "/client",
+  }),
+
+  /** Sent when a client deletes their own account. Their name is the last thing about them the coach is told. */
+  clientLeft: (clientName: string): NotificationContent => ({
+    type: "client_left",
+    title: `${firstName(clientName)} deleted their account`,
+    body: "Their data has been permanently removed.",
+    link: "/coach/clients",
   }),
 
   /** Deliberately says nothing about WHY. The coach sees the reason inside the app, behind sign-in. */

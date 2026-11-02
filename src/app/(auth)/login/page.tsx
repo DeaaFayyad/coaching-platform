@@ -10,12 +10,12 @@ import { isSupabaseConfigured } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Log in" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; notice?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; notice?: string; deleted?: string }> }) {
   if (!isSupabaseConfigured()) return <SetupNotice />;
   const user = await getCurrentUser();
   if (user) redirect(homeFor(user));
 
-  const { next, notice } = await searchParams;
+  const { next, notice, deleted } = await searchParams;
   return (
     <Card>
       <CardHeader>
@@ -23,6 +23,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <CardDescription>Welcome back.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
+        {deleted === "1" ? (
+          <Alert>
+            <AlertDescription>Your account and all your data have been deleted.</AlertDescription>
+          </Alert>
+        ) : null}
         {notice === "link" ? (
           <Alert>
             <AlertDescription>That link has expired or was opened in a different browser. If you already confirmed your email, just log in.</AlertDescription>

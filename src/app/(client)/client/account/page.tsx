@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { LogOutIcon } from "lucide-react";
+import { DownloadIcon, LogOutIcon } from "lucide-react";
+import { DeleteAccountForm } from "@/components/client/delete-account-form";
 import { ProfileForm } from "@/components/shared/account-forms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,6 +9,8 @@ import { requireClient } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/format/au";
 
 export const metadata: Metadata = { title: "Account" };
+// Deleting an account removes every photo they have uploaded, one request at a time.
+export const maxDuration = 60;
 
 export default async function ClientAccountPage() {
   const ctx = await requireClient();
@@ -33,6 +36,33 @@ export default async function ClientAccountPage() {
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">
           {profile.consented_at ? <p>You agreed to how your information is used on {formatDateTime(profile.consented_at, profile.timezone)}.</p> : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Your data</CardTitle>
+          <CardDescription>Download everything you&apos;ve logged: weights, food, workouts, check-ins, messages and photos.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {/* A plain link, not <Link>: this is a file download from a route handler, not a page to navigate to. */}
+          <Button asChild variant="outline" className="h-11">
+            <a href="/client/account/export" download>
+              <DownloadIcon aria-hidden /> Download my data
+            </a>
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Delete my account</CardTitle>
+          <CardDescription>
+            This permanently deletes your account and everything you&apos;ve logged, including your photos and messages, for you and for {ctx.coachName}. Download your data first if you want a copy.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DeleteAccountForm email={user.email ?? profile.email} />
         </CardContent>
       </Card>
 

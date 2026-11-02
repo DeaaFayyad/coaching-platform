@@ -23,7 +23,6 @@ jobs:
       - run: npm run typecheck
       # Unit tests plus the RLS suite (in-process Postgres; needs no secrets or services).
       - run: npm test
-      - name: Build
-        run: npm run build
-        env:
-          NEXT_PUBLIC_APP_URL: http://localhost:3000
+      # Builds with planted fake secrets and fails if any reach the browser bundle (this is also the build check).
+      - name: Build, and check no server secret reaches the browser
+        run: npm run check:bundle

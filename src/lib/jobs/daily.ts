@@ -294,6 +294,7 @@ const DIGEST_LABELS: Record<string, [string, string]> = {
   new_message: ["new message", "new messages"],
   attention_flag: ["client who needs a personal follow-up", "clients who need a personal follow-up"],
   digest_ready: ["weekly summary from your coach", "weekly summaries from your coach"],
+  client_left: ["client who deleted their account", "clients who deleted their account"],
 };
 
 async function sendDigests(admin: Db, now: Date): Promise<Pick<DailyJobStats, "digestsSent" | "digestsSkipped">> {

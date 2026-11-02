@@ -143,6 +143,7 @@ export interface CheckInSeedData {
   forms: TablesInsert<"check_in_forms">[];
   schedules: TablesInsert<"check_in_schedules">[];
   checkIns: TablesInsert<"check_ins">[];
+  notes: TablesInsert<"check_in_notes">[];
   answers: TablesInsert<"check_in_answers">[];
   flags: TablesInsert<"attention_flags">[];
   threads: TablesInsert<"threads">[];
@@ -166,7 +167,7 @@ export function buildCheckInData(input: CheckInInput): CheckInSeedData {
   const pulseId = stableId("form", "pulse");
   const snapshot = toJson({ name: DEFAULT_FORM_NAME, questions: DEFAULT_QUESTIONS });
 
-  const out: CheckInSeedData = { forms: [], schedules: [], checkIns: [], answers: [], flags: [], threads: [], messages: [], notifications: [] };
+  const out: CheckInSeedData = { forms: [], schedules: [], checkIns: [], notes: [], answers: [], flags: [], threads: [], messages: [], notifications: [] };
   out.forms.push(
     { id: formId, coach_id: coachId, name: DEFAULT_FORM_NAME, description: "Standard weekly check-in", questions: toJson(DEFAULT_QUESTIONS), is_default: true },
     {
@@ -230,9 +231,9 @@ export function buildCheckInData(input: CheckInInput): CheckInSeedData {
         submitted_at: submittedAt,
         reviewed_at: plan.review && plan.review !== "new" && submittedAt ? at(addDays(plan.dueOn, 1), "08:30") : null,
         reviewed_by: plan.review && plan.review !== "new" ? coachId : null,
-        coach_notes: plan.notes,
       });
       if (plan.state !== "submitted") continue;
+      if (plan.notes) out.notes.push({ check_in_id: id, client_id: c.clientId, coach_id: coachId, notes: plan.notes });
 
       const weeksAgo = Math.round(daysBetween(plan.dueOn, today) / 7);
       const m = scaleMeans(slug, c.archetype, weeksAgo);
@@ -354,6 +355,7 @@ export async function seedCheckIns(ctx: SeedContext, identity: IdentityResult, t
   await chunked((r) => admin.from("check_in_forms").insert(r), data.forms);
   await chunked((r) => admin.from("check_in_schedules").insert(r), data.schedules);
   await chunked((r) => admin.from("check_ins").insert(r), data.checkIns);
+  await chunked((r) => admin.from("check_in_notes").insert(r), data.notes);
   await chunked((r) => admin.from("check_in_answers").insert(r), data.answers);
   await chunked((r) => admin.from("attention_flags").insert(r), data.flags);
   await chunked((r) => admin.from("threads").insert(r), data.threads);

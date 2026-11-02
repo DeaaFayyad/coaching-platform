@@ -146,7 +146,7 @@ export async function getCheckInDetail(db: Db, id: string, opts: { withPhotos?: 
   if (error) throw error;
   if (!ci) return null;
 
-  const [answers, history, flags] = await Promise.all([
+  const [answers, history, flags, note] = await Promise.all([
     db.from("check_in_answers").select("*").eq("check_in_id", id).limit(100),
     db
       .from("check_ins")
@@ -157,7 +157,10 @@ export async function getCheckInDetail(db: Db, id: string, opts: { withPhotos?: 
       .order("due_on", { ascending: false })
       .limit(8),
     db.from("attention_flags").select("id, category, matched, status, created_at").eq("source_type", "check_in").eq("source_id", id).limit(10),
+    // The coach's private notes live in their own coach-only table (a client can read the check-in row, not this).
+    db.from("check_in_notes").select("notes").eq("check_in_id", id).maybeSingle(),
   ]);
+  if (note.error) throw note.error;
   if (answers.error) throw answers.error;
   if (history.error) throw history.error;
   if (flags.error) throw flags.error;
@@ -211,7 +214,7 @@ export async function getCheckInDetail(db: Db, id: string, opts: { withPhotos?: 
     state: ci.state,
     reviewStatus: ci.review_status,
     submittedAt: ci.submitted_at,
-    coachNotes: ci.coach_notes,
+    coachNotes: note.data?.notes ?? "",
     formName: (ci.form_snapshot as { name?: string } | null)?.name ?? "Check-in",
     answers: views,
     trends,

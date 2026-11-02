@@ -4,7 +4,7 @@ A coaching platform for online fitness coaches and personal trainers. Coaches ma
 
 Built with Next.js 16 (App Router), TypeScript, Tailwind 4, shadcn/ui and Supabase (Postgres, Auth, Storage, Realtime) with Row Level Security on every table.
 
-> **Status:** Phase 5 of 6 done (foundations, training, nutrition/progress/habits, check-ins, inbox, messaging, notifications, the Today dashboard, then the optional AI assistant). Polish, PWA, data export/delete and end-to-end smoke tests come next. See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
+> **Status:** all six phases are built (foundations, training, nutrition/progress/habits, check-ins, inbox, messaging, notifications, the Today dashboard, the optional AI assistant, then the installable app, security hardening, data export/delete and smoke tests). It has been tested thoroughly in isolation but **not yet run against a real Supabase project**: your first run is the real acceptance test, so read ["Before you launch"](#before-you-launch). See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
 
 ## Quick start (about 10 minutes)
 
@@ -65,9 +65,43 @@ The app works fully without AI. To try it:
 
 What it does, always as drafts for you: a **brief** of each check-in (with themes), **Draft with AI** in the reply box (in your voice, never when something is flagged), a one-sentence **explanation** of each risk score, **weekly summaries** to approve before a client sees them, and **Ask** for questions about your own clients with sources. AI never messages anyone, never gives medical or nutrition advice, and every number it writes must come from your data. Each client can be switched off individually (their *Overview* tab).
 
+### 7. Install it like an app (clients, optional)
+
+The client side is an installable app (PWA). On **Android Chrome** an *Install* card appears on the client's home screen; on **iPhone** it shows how to use *Share → Add to Home Screen*. Installing needs HTTPS, so try it on your deployed site (or `localhost`). The app keeps only its own icons and styles for speed and shows an "offline" page when there is no connection. It never stores pages or health data on the phone, and logging food or workouts needs a connection.
+
+### 8. Run the smoke tests (optional)
+
+```bash
+npx playwright install chromium   # one-off browser download
+npm run seed                       # the tests sign in as the demo accounts
+npm run test:e2e                   # starts the dev server itself; reads SEED_PASSWORD from .env.local
+```
+
+Three files, six tests: the coach's screens, the client's phone screens (including downloading their data), and the security basics. Each screen is also scanned for accessibility problems with axe. Point them at a deployed site with `E2E_BASE_URL=https://your-site`.
+
 ### What the demo contains
 
 After `npm run seed`, sign in as the coach and look at **Today**: Olivia and Noah are slipping, and Olivia's latest answers appear under "Needs your personal attention". Open **Inbox** for check-ins with answers, trends and a reply box (`j`/`k` to move, `r` reviewed, `f` follow-up, `m` reply). **Messages** has a conversation per client. With AI on, open an Inbox item for the brief, press *Draft with AI*, try **Ask** ("Who is most likely to slip away this week?") and **Summaries → Prepare week**. Sign in as `chloe.demo@example.com` (same password) on a phone-sized window to fill in the check-in that is waiting for her.
+
+### Clients' data: download and delete
+
+Every client can, from **Account**, **download their data** (a ZIP with everything they logged, their messages and their photos, as a spreadsheet-friendly set of files plus one JSON file) and **permanently delete their account** by typing their email back. Deleting removes their rows, every photo and attachment, and their sign-in, and tells the coach by first name. What the download leaves out, and why: your private notes and records about a client (see "Before you launch").
+
+## Deploying
+
+Vercel is the simplest host. Import the repo, set the environment variables from `.env.example` (at least the four Supabase values, `NEXT_PUBLIC_APP_URL` set to your real address, and `CRON_SECRET`), and choose a **Sydney** function region so the app sits next to the database. `vercel.json` already schedules the daily job. Add `<your address>/auth/callback` to Supabase's Redirect URLs. Run `npm run check:bundle` locally or in CI to prove no server secret ends up in the browser bundle.
+
+## Before you launch
+
+Things the code can't do for you:
+
+1. **Run it against a real Supabase project first** (sections 2 to 4). Sign-up, invites, file uploads, live chat updates and the daily job have been built and tested against an in-process database, not the hosted service.
+2. **Get privacy advice.** The app is built to collect little and keep it in Sydney, and it records each client's consent to a notice. The notice's wording, whether you are bound by the Privacy Act (health information is sensitive, and coaching can count as a health service), your privacy policy, and how you'll answer a formal request for "everything you hold about me" (which includes your private notes, not just the download) are legal questions for a professional.
+3. **List your processors in your privacy policy.** Supabase (database, files and sign-in, Sydney); your host (e.g. Vercel); Resend if you set it up (email); Anthropic if you turn AI on (processes outside Australia, and the app says so to clients).
+4. **Decide the food database** (see below). Until then food values are placeholders and must not be presented as accurate.
+5. **Check Supabase backups** and how long they are kept: deleted data persists in backups until they rotate.
+6. **Set a strong `CRON_SECRET`, keep `SUPABASE_SERVICE_ROLE_KEY` server-side**, and turn *Confirm email* back on for production.
+7. **Billing is a placeholder page.** Nothing takes payments yet.
 
 ## Food database: TBC
 
@@ -94,7 +128,8 @@ Where you'll see it:
 | `npm run check` | lint + typecheck + all tests |
 | `npm test` | unit tests **and** the RLS security suite (no database or network needed) |
 | `npm run test:rls` | only the RLS suite |
-| `npm run test:e2e` | Playwright smoke tests (needs a Supabase project, see `.env.example`) |
+| `npm run test:e2e` | Playwright smoke tests (needs a Supabase project and the demo data) |
+| `npm run check:bundle` | production build with planted fake secrets; fails if any reaches the browser bundle |
 | `npm run db:migrate` | apply new migrations to `DATABASE_URL` |
 | `npm run db:types` | regenerate `src/lib/db/types.ts` from the migrations (CI checks it is in sync) |
 | `npm run seed` | demo data (idempotent) |
@@ -107,17 +142,22 @@ Where you'll see it:
 * **Roles are server-granted.** A profile (and therefore a role) is only ever created by server code, never from sign-up metadata.
 * **AI is optional, off by default, and can't send anything.** Client text reaches the model only as quoted data, replies are checked in code, and `lib/ai` is barred (by lint and by a test) from importing anything that messages or notifies.
 * **Anything a person must look at personally is flagged by plain rules, not AI.** Self-harm, disordered-eating, injury and medical language in a check-in or message raises a flag the coach sees first, with no advice generated. Notifications and emails never say why.
+* **Coach-private text never sits on a row a client can read.** Row Level Security hides rows, not columns, so private notes live in their own coach-only tables (`client_private`, `check_in_notes`), and a test walks every client-readable table looking for anything that looks coach-private.
+* **Browser hardening.** A Content-Security-Policy with a fresh nonce on every request (no inline or `eval` scripts in production), HSTS, no-sniff, a strict referrer policy, and a camera permission for the app only. `npm run check:bundle` guards against server secrets reaching the browser.
+* **Clients own their data.** Self-serve download and permanent deletion (files, rows and sign-in), in the order that can't orphan anything.
 * **No client data in logs, no analytics, no tracking scripts.**
 
 ## Project layout
 
 ```
 src/app            routes: (auth), (coach)/coach, (client)/client, api
-src/lib            env, supabase clients, auth guards, actions, validation, AU formatting, check-ins, risk, safety, notifications, jobs ...
+src/lib            env, supabase clients, auth guards, actions, validation, AU formatting, check-ins, risk, safety, notifications, jobs, ai, account (export/delete), security (CSP), pwa ...
 src/components     ui (shadcn), coach, client, shared
 supabase/migrations  plain SQL, RLS next to each table
 tests/rls          the RLS security suite
-scripts            migrate, type generation, seed
+e2e                Playwright smoke tests
+public/sw.js       the service worker (static files and the offline page only)
+scripts            migrate, type generation, seed, bundle secret check
 ```
 
 ## Troubleshooting
@@ -126,4 +166,9 @@ scripts            migrate, type generation, seed
 * **Chat or notifications don't update live:** Realtime is optional. The app falls back to polling every 20 seconds. On hosted Supabase the `supabase_realtime` publication already exists and the migration adds the two tables to it; if you self-host, create the publication first.
 * **The daily job returns 503:** `CRON_SECRET` isn't set (the endpoint is deliberately off without it). 401 means the bearer token doesn't match.
 * **Login says it can't reach the service:** check `NEXT_PUBLIC_SUPABASE_URL` and that the project isn't paused (free projects pause after inactivity).
+* **A change doesn't show on an installed app:** the service worker only keeps static files, and `/sw.js` is never cached, so a reload picks up new versions. If styles look stale, close and reopen the app, or clear the site's data.
+* **Something is blocked in the browser console ("Refused to …"):** that's the Content-Security-Policy (`src/lib/security/csp.ts`). If you add a service the browser talks to directly (a CDN, analytics, a map), add its address there on purpose.
+* **Download my data returns an error:** the client's session may have expired (log in again), or the export hit a database error; the server log has an `account.export_failed` line with a code, never the data.
+* **"Your data has been deleted, but we couldn't close your login":** the client's data is gone but removing the Supabase sign-in failed. Delete that user in Supabase → Authentication → Users. The server log has `account.delete_login_not_closed`.
+* **`npx playwright test` says no browsers:** run `npx playwright install chromium`.
 * **Redirect/confirmation links fail:** make sure `<APP_URL>/auth/callback` is in Supabase's allowed Redirect URLs and `NEXT_PUBLIC_APP_URL` matches.

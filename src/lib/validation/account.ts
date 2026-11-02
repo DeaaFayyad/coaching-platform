@@ -11,3 +11,8 @@ export const updateBrandingSchema = z.object({
   business_name: optionalText(120),
   brand_colour: z.string().trim().refine(isHexColour, "Use a colour like #0f766e"),
 });
+
+/** Deleting an account asks for the email address to be typed back, so it can't be done by a stray tap. */
+export const deleteAccountSchema = z.object({
+  confirm_email: z.string().trim().min(1, "Type your email address to confirm.").max(254),
+});

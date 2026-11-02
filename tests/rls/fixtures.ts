@@ -332,6 +332,11 @@ async function seedCheckinsAndMessaging(db: PGlite): Promise<void> {
       ('${F.ciB1s}', '${F.clientB1}', '${F.coachB}', '${F.formB}', current_date - 7, 'submitted', 'new', '${SNAPSHOT}', now()),
       ('${F.ciB1p}', '${F.clientB1}', '${F.coachB}', '${F.formB}', current_date, 'pending', null, '${SNAPSHOT}', null);
 
+    insert into public.check_in_notes (check_in_id, client_id, coach_id, notes) values
+      ('${F.ciA1s}', '${F.clientA1}', '${F.coachA}', 'PRIVATE: coach note about A1'),
+      ('${F.ciA2s}', '${F.clientA2}', '${F.coachA}', 'PRIVATE: coach note about A2'),
+      ('${F.ciB1s}', '${F.clientB1}', '${F.coachB}', 'PRIVATE: coach note about B1');
+
     insert into public.check_in_answers (id, check_in_id, client_id, question_id, question_label, question_type, value_number, value_text) values
       ('${F.ansA1}', '${F.ciA1s}', '${F.clientA1}', 'q_energy', 'Energy', 'scale', 6, null),
       ('${F.ansA2}', '${F.ciA2s}', '${F.clientA2}', 'q_energy', 'Energy', 'scale', 8, null),

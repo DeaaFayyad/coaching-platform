@@ -19,6 +19,7 @@ const eslintConfig = defineConfig([
     ignores: [
       "src/lib/actions/auth.ts", // coach onboarding creates the profile
       "src/lib/actions/invites.ts", // invite acceptance
+      "src/lib/account/delete.ts", // permanent account deletion removes storage objects, rows and the auth user
       "src/lib/invites/lookup.ts", // pre-login invite preview
       "src/lib/notifications/service.ts", // creates notifications (no end-user INSERT policy exists, by design)
       "src/lib/safety/raise.ts", // raises attention flags from what a client submitted (clients can't see or write flags)

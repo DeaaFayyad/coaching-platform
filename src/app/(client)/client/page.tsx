@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarCheckIcon, ChevronRightIcon, DumbbellIcon, UtensilsIcon } from "lucide-react";
 import { HabitList } from "@/components/habits/habit-list";
 import { StatsRow } from "@/components/ai/digest-card";
+import { InstallPromptLoader } from "@/components/pwa/install-prompt-loader";
 import { StartSessionButton } from "@/components/client/start-session-button";
 import { CalorieRing, MacroBar } from "@/components/nutrition/macro-widgets";
 import { MetricsForm } from "@/components/progress/metrics-form";
@@ -47,6 +48,8 @@ export default async function ClientTodayPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Hi {firstName}</h1>
         <p className="text-sm text-muted-foreground">{formatDMY(today)}</p>
       </div>
+
+      <InstallPromptLoader />
 
       {checkIn ? (
         <Card className="border-primary/40 bg-primary/5">

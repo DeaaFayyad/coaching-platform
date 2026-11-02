@@ -11,6 +11,7 @@ const all = (): NotificationContent[] => [
   notify.newMessageToCoach("Priya Nair", ID),
   notify.newMessageToClient("Sam Coach"),
   notify.attentionFlag("Olivia Brown", ID),
+  notify.clientLeft("Jo Citizen"),
 ];
 
 describe("notification content", () => {

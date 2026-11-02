@@ -1,0 +1,105 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/db/types";
+import { PHOTO_BUCKET } from "@/lib/data/progress-constants";
+import { ATTACHMENT_BUCKET } from "@/lib/data/messages-constants";
+import { appName } from "@/lib/env";
+import { toCsv } from "./csv";
+import { createZip, type ZipEntry } from "./zip";
+
+type Db = SupabaseClient<Database>;
+type Row = Record<string, unknown>;
+
+/** Total size of images included. Beyond it, files are listed but left out (the archive is built in memory). */
+export const MAX_IMAGE_BYTES = 40 * 1024 * 1024;
+const LIMIT = 20000;
+
+/** Tables whose rows carry the client's own `client_id`. Read with the CLIENT'S session, so RLS decides what is theirs. */
+const BY_CLIENT = [
+  "body_metrics", "progress_photos", "habits", "habit_logs", "daily_logs", "food_log_entries", "favourite_foods", "saved_meals",
+  "nutrition_targets", "workout_sessions", "workout_sets", "personal_records", "check_ins", "check_in_answers", "threads", "messages", "weekly_digests",
+] as const;
+
+export interface ExportResult {
+  filename: string;
+  zip: Uint8Array;
+  counts: Record<string, number>;
+}
+
+/**
+ * Everything a client has entered or can see about themselves, as `data.json`, one CSV per table, and their photos.
+ * It reads through the client's own session, so it can only ever contain what row-level security lets them read.
+ * What it deliberately leaves out is the coach's own record-keeping (private notes, risk scores, AI summaries): see
+ * the README.txt inside and DECISIONS.md D-105.
+ */
+export async function buildClientExport(db: Db, client: { id: string; fullName: string }, profileId: string, now: Date = new Date()): Promise<ExportResult> {
+  const tables: Record<string, Row[]> = {};
+  const fetchRows = async (table: string, run: () => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>) => {
+    const { data, error } = await run();
+    if (error) throw new Error(`export ${table}: ${error.message}`);
+    tables[table] = data ?? [];
+  };
+
+  const [profile, clientRow] = await Promise.all([db.from("profiles").select("full_name, email, timezone, consented_at, privacy_notice_version, created_at").eq("id", profileId).maybeSingle(), db.from("clients").select("full_name, email, goal_text, goal_type, status, start_date, height_cm, created_at").eq("id", client.id).maybeSingle()]);
+  if (profile.error) throw profile.error;
+  if (clientRow.error) throw clientRow.error;
+
+  await Promise.all(BY_CLIENT.map((t) => fetchRows(t, () => db.from(t).select("*").eq("client_id", client.id).limit(LIMIT) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>)));
+  await fetchRows("programs", () => db.from("programs").select("*").eq("client_id", client.id).limit(LIMIT));
+  await fetchRows("meal_plans", () => db.from("meal_plans").select("*").eq("client_id", client.id).limit(LIMIT));
+  const programIds = tables.programs.map((p) => p.id as string);
+  const planIds = tables.meal_plans.map((p) => p.id as string);
+  await Promise.all([
+    fetchRows("program_weeks", () => (programIds.length ? db.from("program_weeks").select("*").in("program_id", programIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
+    fetchRows("program_days", () => (programIds.length ? db.from("program_days").select("*").in("program_id", programIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
+    fetchRows("program_exercises", () => (programIds.length ? db.from("program_exercises").select("*").in("program_id", programIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
+    fetchRows("meal_plan_days", () => (planIds.length ? db.from("meal_plan_days").select("*").in("plan_id", planIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
+  ]);
+
+  // Photos and chat attachments: private files, read through the client's session under storage row-level security.
+  const files: ZipEntry[] = [];
+  const skipped: string[] = [];
+  let imageBytes = 0;
+  const addImage = async (bucket: string, path: string, name: string) => {
+    if (imageBytes >= MAX_IMAGE_BYTES) return void skipped.push(name);
+    const { data, error } = await db.storage.from(bucket).download(path);
+    if (error || !data) return void skipped.push(name);
+    const bytes = new Uint8Array(await data.arrayBuffer());
+    if (imageBytes + bytes.length > MAX_IMAGE_BYTES) return void skipped.push(name);
+    imageBytes += bytes.length;
+    files.push({ name, data: bytes, modified: now });
+  };
+  for (const p of tables.progress_photos) await addImage(PHOTO_BUCKET, String(p.storage_path), `photos/${p.taken_on}-${p.pose}-${String(p.id).slice(0, 8)}.jpg`);
+  for (const m of tables.messages) if (m.attachment_path) await addImage(ATTACHMENT_BUCKET, String(m.attachment_path), `message-photos/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.jpg`);
+
+  const counts = Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, v.length]));
+  const stamp = now.toISOString().slice(0, 10);
+  const readme = [
+    `${appName()}: your data`,
+    `Exported ${now.toISOString()}`,
+    "",
+    "What is in this file",
+    "- data.json: everything below in one file.",
+    "- csv/*.csv: one spreadsheet per kind of data (open them in Excel, Numbers or Sheets).",
+    "- photos/ and message-photos/: your progress photos and the photos you and your coach sent each other.",
+    "",
+    "What is not in this file",
+    "- Your coach's own private notes, planning and records about you, and any summaries or scores they generated. Those belong to your coach's records; ask them if you'd like a copy.",
+    "",
+    ...(skipped.length ? [`${skipped.length} photo(s) were left out because the file would have been too large:`, ...skipped.map((s) => `- ${s}`), "Ask your coach to send them, or export again after deleting some."] : []),
+    "",
+    "Dates are in YYYY-MM-DD form; times are UTC. In spreadsheets, text beginning with = + - or @ is shown with a leading apostrophe so it can't run as a formula.",
+  ].join("\r\n");
+
+  const json = JSON.stringify({ exported_at: now.toISOString(), account: profile.data, client: clientRow.data, tables }, null, 2);
+  const entries: ZipEntry[] = [
+    { name: "README.txt", data: readme, modified: now },
+    { name: "data.json", data: json, modified: now },
+    { name: "csv/profile.csv", data: toCsv(profile.data ? [profile.data] : []), modified: now },
+    { name: "csv/client.csv", data: toCsv(clientRow.data ? [clientRow.data] : []), modified: now },
+    ...Object.entries(tables).map(([name, rows]) => ({ name: `csv/${name}.csv`, data: toCsv(rows), modified: now })),
+    ...files,
+  ];
+  const safeName = client.fullName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "client";
+  return { filename: `${safeName}-data-${stamp}.zip`, zip: createZip(entries, now), counts };
+}

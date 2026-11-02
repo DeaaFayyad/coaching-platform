@@ -131,12 +131,15 @@ export const submitCheckIn = jsonAction("submitCheckIn", submitCheckInSchema, as
 
 // --- reviewing (coach) ----------------------------------------------------------------------------------------------
 export const reviewCheckIn = jsonAction("reviewCheckIn", reviewCheckInSchema, async ({ id, review_status, coach_notes }) => {
-  await requireCoach();
+  const ctx = await requireCoach();
   const supabase = await supabaseServer();
-  const patch = coach_notes === undefined ? { review_status } : { review_status, coach_notes };
-  const { data, error } = await supabase.from("check_ins").update(patch).eq("id", id).eq("state", "submitted").select("id, client_id").maybeSingle();
+  const { data, error } = await supabase.from("check_ins").update({ review_status }).eq("id", id).eq("state", "submitted").select("id, client_id").maybeSingle();
   if (error) rethrowDb(error, "That check-in wasn't found.");
   if (!data) throw new UserError("Only submitted check-ins can be reviewed.");
+  if (coach_notes !== undefined) {
+    const saved = await supabase.from("check_in_notes").upsert({ check_in_id: data.id, client_id: data.client_id, coach_id: ctx.coach.id, notes: coach_notes }, { onConflict: "check_in_id" });
+    if (saved.error) rethrowDb(saved.error, "That check-in wasn't found.");
+  }
   revalidatePath("/coach", "layout");
   return { id: data.id };
 });

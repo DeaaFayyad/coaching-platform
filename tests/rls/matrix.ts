@@ -787,13 +787,11 @@ export const matrix: Record<string, TableSpec> = {
     reads: clientScopedReads("client_id"),
     denied: [
       { actor: "a1", sql: `insert into public.check_ins (client_id, coach_id, due_on, form_snapshot) values (${q(F.clientA1)}, ${q(F.coachA)}, current_date + 3, '{"questions":[]}')`, note: "clients cannot create check-ins" },
-      { actor: "a1", sql: `update public.check_ins set coach_notes = 'mine' where id = ${q(F.ciA1p)}`, note: "client cannot write coach notes" },
       { actor: "a1", sql: `update public.check_ins set state = 'missed' where id = ${q(F.ciA1p)}`, note: "client cannot mark their check-in missed" },
       { actor: "a1", sql: `update public.check_ins set state = 'submitted', submitted_at = now(), review_status = 'reviewed' where id = ${q(F.ciA1p)}`, note: "client cannot submit it as already reviewed" },
       { actor: "a1", sql: `update public.check_ins set form_snapshot = '{"questions":[]}' where id = ${q(F.ciA1p)}`, note: "client cannot rewrite the questions" },
       { actor: "a1", sql: `update public.check_ins set due_on = current_date + 30 where id = ${q(F.ciA1p)}`, note: "client cannot move the due date" },
       { actor: "a1", sql: `update public.check_ins set state = 'submitted', submitted_at = now(), review_status = 'new' where id = ${q(F.ciB1p)}`, note: "client cannot submit another client's check-in" },
-      { actor: "a1", sql: `update public.check_ins set coach_notes = 'edit after submit' where id = ${q(F.ciA1s)}`, note: "a submitted check-in is locked for the client" },
       { actor: "a1", sql: `delete from public.check_ins where id = ${q(F.ciA1p)}`, note: "client cannot delete check-ins" },
       { actor: "coachA", sql: `update public.check_ins set state = 'pending', review_status = null, submitted_at = null where id = ${q(F.ciA1s)}`, note: "coach cannot reopen a submitted check-in" },
       { actor: "coachA", sql: `update public.check_ins set form_snapshot = '{"questions":[]}' where id = ${q(F.ciA1s)}`, note: "coach cannot rewrite what was asked" },
@@ -806,10 +804,34 @@ export const matrix: Record<string, TableSpec> = {
     ],
     allowed: [
       { actor: "a1", sql: `update public.check_ins set state = 'submitted', submitted_at = now(), review_status = 'new' where id = ${q(F.ciA1p)}`, note: "client submits their pending check-in" },
-      { actor: "coachA", sql: `update public.check_ins set review_status = 'reviewed', coach_notes = 'Great week' where id = ${q(F.ciA1s)}`, note: "coach reviews a check-in" },
+      { actor: "coachA", sql: `update public.check_ins set review_status = 'reviewed' where id = ${q(F.ciA1s)}`, note: "coach reviews a check-in" },
       { actor: "coachA", sql: `update public.check_ins set review_status = 'needs_follow_up' where id = ${q(F.ciA2s)}`, note: "coach marks it needs follow-up" },
       { actor: "coachA", sql: `insert into public.check_ins (client_id, coach_id, due_on, form_snapshot) values (${q(F.clientA2)}, ${q(F.coachA)}, current_date + 3, '{"questions":[]}')`, note: "coach sends an ad hoc check-in" },
       { actor: "coachA", sql: `delete from public.check_ins where id = ${q(F.ciA1p)}`, note: "coach cancels a pending check-in" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  // A coach's private notes. These once sat in a column of check_ins, which the client could read (D-104).
+  check_in_notes: {
+    cls: "P3",
+    reads: clientScopedReads("client_id", false),
+    denied: [
+      { actor: "a1", sql: `update public.check_in_notes set notes = 'mine' where check_in_id = ${q(F.ciA1s)}`, note: "a client cannot edit the coach's notes" },
+      { actor: "a1", sql: `insert into public.check_in_notes (check_in_id, client_id, coach_id, notes) values (${q(F.ciA1p)}, ${q(F.clientA1)}, ${q(F.coachA)}, 'planted')`, note: "a client cannot write notes on their own check-in" },
+      { actor: "a1", sql: `delete from public.check_in_notes where check_in_id = ${q(F.ciA1s)}`, note: "a client cannot delete the coach's notes" },
+      { actor: "coachA", sql: `insert into public.check_in_notes (check_in_id, client_id, coach_id, notes) values (${q(F.ciB1p)}, ${q(F.clientB1)}, ${q(F.coachA)}, 'x')`, note: "a coach cannot note another coach's client's check-in" },
+      { actor: "coachA", sql: `insert into public.check_in_notes (check_in_id, client_id, coach_id, notes) values (${q(F.ciA1p)}, ${q(F.clientA1)}, ${q(F.coachB)}, 'x')`, note: "a note cannot be attributed to another coach" },
+      { actor: "coachA", sql: `update public.check_in_notes set coach_id = ${q(F.coachB)} where check_in_id = ${q(F.ciA1s)}`, note: "a note cannot change owner" },
+      { actor: "coachA", sql: `update public.check_in_notes set check_in_id = ${q(F.ciA1p)} where check_in_id = ${q(F.ciA1s)}`, note: "a note cannot move to another check-in" },
+      { actor: "coachA", sql: `update public.check_in_notes set notes = repeat('x', 4001) where check_in_id = ${q(F.ciA1s)}`, note: "notes are length-limited" },
+      { actor: "coachB", sql: `update public.check_in_notes set notes = 'hijack' where check_in_id = ${q(F.ciA1s)}`, note: "another coach cannot edit" },
+      { actor: "coachB", sql: `delete from public.check_in_notes where check_in_id = ${q(F.ciA1s)}`, note: "another coach cannot delete" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `update public.check_in_notes set notes = 'Great week' where check_in_id = ${q(F.ciA1s)}`, note: "coach edits their note" },
+      { actor: "coachA", sql: `insert into public.check_in_notes (check_in_id, client_id, coach_id, notes) values (${q(F.ciA1p)}, ${q(F.clientA1)}, ${q(F.coachA)}, 'Pending one')`, note: "coach adds a note" },
+      { actor: "coachA", sql: `delete from public.check_in_notes where check_in_id = ${q(F.ciA2s)}`, note: "coach deletes a note" },
     ],
   },
 

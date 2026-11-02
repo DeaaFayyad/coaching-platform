@@ -35,6 +35,7 @@ describe.each(DATES)("check-in seed data, run on %s", (TODAY) => {
     await insertRows(db, "check_in_forms", data.forms);
     await insertRows(db, "check_in_schedules", data.schedules);
     await insertRows(db, "check_ins", data.checkIns);
+    await insertRows(db, "check_in_notes", data.notes);
     await insertRows(db, "check_in_answers", data.answers);
     await insertRows(db, "attention_flags", data.flags);
     await insertRows(db, "threads", data.threads);

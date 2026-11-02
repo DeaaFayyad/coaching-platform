@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { buildCsp, newNonce } from "@/lib/security/csp";
 import { updateSession } from "@/lib/supabase/proxy";
 
 /**
@@ -6,7 +7,15 @@ import { updateSession } from "@/lib/supabase/proxy";
  * Role checks (coach vs client) happen in the layouts via lib/auth/session, and RLS is the real boundary.
  */
 export async function proxy(request: NextRequest) {
+  // A fresh nonce and Content Security Policy per request. The request copy lets Next.js put the nonce on its own
+  // scripts while rendering (D-102); the response copy is what the browser enforces.
+  const nonce = newNonce();
+  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV === "development", supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL });
+  request.headers.set("x-nonce", nonce);
+  request.headers.set("content-security-policy", csp);
+
   const { response, userId, configured } = await updateSession(request);
+  response.headers.set("Content-Security-Policy", csp);
   const { pathname } = request.nextUrl;
   const inApp = pathname === "/coach" || pathname.startsWith("/coach/") || pathname === "/client" || pathname.startsWith("/client/");
 
@@ -16,6 +25,7 @@ export async function proxy(request: NextRequest) {
     const redirect = NextResponse.redirect(login);
     // Keep any refreshed/cleared auth cookies.
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    redirect.headers.set("Content-Security-Policy", csp);
     return redirect;
   }
   return response;

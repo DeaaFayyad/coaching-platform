@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { readZip } from "@/test/zip-reader";
+import { buildClientExport, MAX_IMAGE_BYTES } from "./export";
+
+type Row = Record<string, unknown>;
+
+/**
+ * A recording stand-in for the Supabase client. It records how every query was scoped (by client_id, or by parent
+ * ids), so the test can assert the export never asks for rows that aren't the client's. Row-level security is the
+ * real wall (tests/rls); this checks the export doesn't lean on it.
+ */
+function fakeDb(data: Record<string, Row[]>, files: Record<string, Uint8Array> = {}) {
+  const queries: { table: string; filter: string }[] = [];
+  const db = {
+    from(table: string) {
+      let filter = "";
+      let rows: Row[] = data[table] ?? [];
+      const q = {
+        select: () => q,
+        limit: () => q,
+        eq(col: string, val: unknown) {
+          filter = `${col}=${String(val)}`;
+          rows = rows.filter((r) => r[col] === val);
+          return q;
+        },
+        in(col: string, vals: unknown[]) {
+          filter = `${col} in ${vals.length}`;
+          rows = rows.filter((r) => vals.includes(r[col]));
+          return q;
+        },
+        maybeSingle() {
+          queries.push({ table, filter });
+          return Promise.resolve({ data: rows[0] ?? null, error: null });
+        },
+        then(resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) {
+          queries.push({ table, filter });
+          return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+        },
+      };
+      return q;
+    },
+    storage: {
+      from: (bucket: string) => ({
+        download: async (path: string) => {
+          const f = files[`${bucket}/${path}`];
+          return f ? { data: new Blob([f as BlobPart]), error: null } : { data: null, error: { message: "not found" } };
+        },
+      }),
+    },
+  };
+  return { db: db as never, queries };
+}
+
+const NOW = new Date("2026-11-02T01:00:00Z");
+const ME = { id: "c-1", fullName: "Jo Citizen" };
+
+const data = (): Record<string, Row[]> => ({
+  profiles: [{ id: "u-1", full_name: "Jo Citizen", email: "jo@example.com", timezone: "Australia/Sydney" }],
+  clients: [{ id: "c-1", full_name: "Jo Citizen", email: "jo@example.com", goal_text: "Run 10 km" }],
+  body_metrics: [
+    { id: "b1", client_id: "c-1", weight_kg: 71.2 },
+    { id: "b2", client_id: "c-2", weight_kg: 99 },
+  ],
+  daily_logs: [{ id: "d1", client_id: "c-1", note: '=HYPERLINK("http://evil")' }],
+  progress_photos: [{ id: "11111111-aaaa", client_id: "c-1", storage_path: "c-1/front.jpg", taken_on: "2026-10-01", pose: "front" }],
+  messages: [
+    { id: "22222222-bbbb", client_id: "c-1", body: "hi", attachment_path: "c-1/m.jpg", created_at: "2026-10-02T00:00:00Z" },
+    { id: "m2", client_id: "c-1", body: "no photo", attachment_path: null, created_at: "2026-10-03T00:00:00Z" },
+  ],
+  programs: [
+    { id: "p1", client_id: "c-1", name: "Strength" },
+    { id: "p2", client_id: "c-2", name: "Someone else" },
+  ],
+  program_weeks: [
+    { id: "w1", program_id: "p1" },
+    { id: "w2", program_id: "p2" },
+  ],
+  meal_plans: [],
+});
+
+const photos = { "progress-photos/c-1/front.jpg": new Uint8Array([1, 2, 3]), "message-attachments/c-1/m.jpg": new Uint8Array([4, 5]) };
+const text = (zip: ReturnType<typeof readZip>, name: string) => new TextDecoder().decode(zip.find((f) => f.name === name)!.data);
+
+describe("buildClientExport", () => {
+  it("contains the client's data, their photos and a README, and every file passes the CRC check", async () => {
+    const { db } = fakeDb(data(), photos);
+    const out = await buildClientExport(db, ME, "u-1", NOW);
+    const zip = readZip(out.zip);
+    expect(zip.map((f) => f.name)).toEqual(
+      expect.arrayContaining(["README.txt", "data.json", "csv/profile.csv", "csv/client.csv", "csv/body_metrics.csv", "csv/messages.csv", "photos/2026-10-01-front-11111111.jpg", "message-photos/2026-10-02-22222222.jpg"]),
+    );
+    expect(zip.every((f) => f.crcOk)).toBe(true);
+    expect(out.filename).toBe("jo-citizen-data-2026-11-02.zip");
+    expect(out.counts.body_metrics).toBe(1);
+    expect(Array.from(zip.find((f) => f.name.startsWith("photos/"))!.data)).toEqual([1, 2, 3]);
+  });
+
+  it("never asks for another client's rows: every query is scoped to this client or to this client's own programs and plans", async () => {
+    const { db, queries } = fakeDb(data(), photos);
+    const out = await buildClientExport(db, ME, "u-1", NOW);
+    const json = JSON.parse(text(readZip(out.zip), "data.json"));
+    expect(JSON.stringify(json)).not.toContain("Someone else");
+    expect(json.tables.body_metrics.map((r: Row) => r.id)).toEqual(["b1"]);
+    expect(json.tables.programs.map((r: Row) => r.id)).toEqual(["p1"]);
+    expect(json.tables.program_weeks.map((r: Row) => r.id)).toEqual(["w1"]);
+    const unscoped = queries.filter((q) => !["client_id=c-1", "id=c-1", "id=u-1"].includes(q.filter) && !/^(program_id|plan_id) in \d+$/.test(q.filter));
+    expect(unscoped).toEqual([]);
+    // child tables are only asked about when there is a parent to ask about
+    expect(queries.filter((q) => q.table === "meal_plan_days")).toEqual([]);
+  });
+
+  it("neutralises spreadsheet formulas in the CSVs but leaves data.json exact", async () => {
+    const { db } = fakeDb(data(), photos);
+    const zip = readZip((await buildClientExport(db, ME, "u-1", NOW)).zip);
+    expect(text(zip, "csv/daily_logs.csv")).toContain("'=HYPERLINK");
+    expect(JSON.parse(text(zip, "data.json")).tables.daily_logs[0].note).toBe('=HYPERLINK("http://evil")');
+  });
+
+  it("says plainly what it leaves out (the coach's private records)", async () => {
+    const { db } = fakeDb(data(), photos);
+    const zip = readZip((await buildClientExport(db, ME, "u-1", NOW)).zip);
+    expect(text(zip, "README.txt")).toMatch(/private notes/i);
+  });
+
+  it("keeps going when a photo can't be fetched, and lists it in the README", async () => {
+    const { db } = fakeDb(data(), { "message-attachments/c-1/m.jpg": new Uint8Array([4]) });
+    const zip = readZip((await buildClientExport(db, ME, "u-1", NOW)).zip);
+    expect(zip.some((f) => f.name.startsWith("photos/"))).toBe(false);
+    expect(text(zip, "README.txt")).toContain("photos/2026-10-01-front-11111111.jpg");
+  });
+
+  it("stops adding photos at the size cap and tells the client which were left out", async () => {
+    const big = new Uint8Array(MAX_IMAGE_BYTES - 1);
+    const { db } = fakeDb(data(), { "progress-photos/c-1/front.jpg": big, "message-attachments/c-1/m.jpg": new Uint8Array([4, 5]) });
+    const zip = readZip((await buildClientExport(db, ME, "u-1", NOW)).zip);
+    expect(zip.filter((f) => /^(photos|message-photos)\//.test(f.name)).map((f) => f.name)).toEqual(["photos/2026-10-01-front-11111111.jpg"]);
+    expect(text(zip, "README.txt")).toContain("message-photos/2026-10-02-22222222.jpg");
+  });
+
+  it("fails loudly (rather than handing over a partial export) if a table can't be read", async () => {
+    const { db } = fakeDb(data(), photos);
+    const real = db as unknown as { from: (t: string) => unknown };
+    const failing = { select: () => ({ eq: () => ({ limit: () => Promise.resolve({ data: null, error: { message: "boom" } }) }) }) };
+    const broken = { ...real, from: (t: string) => (t === "habits" ? failing : real.from(t)), storage: (real as unknown as { storage: unknown }).storage };
+    await expect(buildClientExport(broken as never, ME, "u-1", NOW)).rejects.toThrow(/export habits: boom/);
+  });
+});
