@@ -1,6 +1,7 @@
 "use client";
 
 import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
+import { formatDMY } from "@/lib/format/au";
 import type { SmoothedPoint } from "@/lib/progress/moving-average";
 
 const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -44,7 +45,7 @@ export function WeightChart({ series, height = 260 }: { series: SmoothedPoint[];
         <tbody>
           {recent.map((p) => (
             <tr key={p.date}>
-              <td>{p.date}</td>
+              <td>{formatDMY(p.date)}</td>
               <td>{p.weightKg}</td>
               <td>{p.average ?? "n/a"}</td>
             </tr>

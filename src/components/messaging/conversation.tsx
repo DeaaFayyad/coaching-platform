@@ -21,6 +21,8 @@ interface Props {
   timeZone: string;
   /** Shown under the box. */
   footnote?: React.ReactNode;
+  /** Text to start the box with (a coach reads it, edits it and sends it). */
+  initialDraft?: string;
 }
 
 const FALLBACK_POLL_MS = 20_000;
@@ -30,9 +32,9 @@ const merge = (current: MessageView[], incoming: MessageView[]) => {
   return added.length === 0 ? current : [...current, ...added].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 };
 
-export function Conversation({ side, clientId, otherName, initial, timeZone, footnote }: Props) {
+export function Conversation({ side, clientId, otherName, initial, timeZone, footnote, initialDraft }: Props) {
   const [messages, setMessages] = useState<MessageView[]>(initial);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft ?? "");
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [sending, startSending] = useTransition();
   const [live, setLive] = useState(false);

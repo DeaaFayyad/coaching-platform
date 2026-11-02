@@ -13,6 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { createFood, deleteFood, setFoodVerified, updateFood } from "@/lib/actions/foods";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
 import type { FoodRow } from "@/lib/data/nutrition";
+import { PortionFields } from "@/components/nutrition/portion-fields";
+import { parsePortions } from "@/lib/nutrition/portions";
 import { servingLabel } from "@/lib/nutrition/types";
 
 const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 });
@@ -35,6 +37,7 @@ function FoodForm({ food }: { food?: FoodRow }) {
       <TextField label="Barcode (optional)" name="barcode" inputMode="numeric" defaultValue={food?.barcode ?? ""} state={state} hint="6 to 14 digits. Used by barcode scanning." />
       <TextField label="Serving size" name="serving_size" required inputMode="decimal" defaultValue={food ? d(food.serving_size) : "100"} state={state} />
       <SelectField label="Unit" name="serving_unit" defaultValue={food?.serving_unit ?? "g"} options={UNITS} state={state} />
+      <PortionFields initial={food ? parsePortions(food.portions) : []} errors={[...(state.status === "error" ? (state.fieldErrors?.portion_label ?? []) : []), ...(state.status === "error" ? (state.fieldErrors?.portion_amount ?? []) : [])]} idPrefix="coach-food-portion" />
       <p className="text-xs text-muted-foreground sm:col-span-2">Nutrition per serving size above:</p>
       <TextField label="Calories (kcal)" name="kcal" required inputMode="decimal" defaultValue={d(food?.kcal)} state={state} />
       <TextField label="Protein (g)" name="protein_g" inputMode="decimal" defaultValue={food ? d(food.protein_g) : "0"} state={state} />

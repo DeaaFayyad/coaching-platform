@@ -7,6 +7,7 @@ import { requireClient, requireUser } from "@/lib/auth/session";
 import { toJson } from "@/lib/db/json";
 import type { TablesUpdate } from "@/lib/db/types";
 import { todayIn } from "@/lib/format/au";
+import { findPortion, portionQuantity } from "@/lib/nutrition/portions";
 import { createFoodRegistry } from "@/lib/nutrition/providers";
 import type { FoodItem, FoodProviderId } from "@/lib/nutrition/providers/types";
 import { scaleNutrients } from "@/lib/nutrition/scale";
@@ -68,13 +69,21 @@ export const lookupBarcode = jsonAction("lookupBarcode", barcodeSchema, async ({
 });
 
 /** Log a food. Nutrients are computed here from the provider's data, never taken from the browser. */
-export const addFoodEntry = jsonAction("addFoodEntry", addEntrySchema, async ({ date, meal, ref, quantity }) => {
+export const addFoodEntry = jsonAction("addFoodEntry", addEntrySchema, async ({ date, meal, ref, quantity, portion }) => {
   const ctx = await requireClient();
   assertLogDate(date, ctx.profile.timezone);
   const supabase = await supabaseServer();
   const food = await createFoodRegistry(supabase).getById(ref.provider, ref.id);
   if (!food) throw new UserError("That food isn't available any more. Try searching for it again.");
-  const stored = storedItemFromFood(food, quantity);
+  let stored: StoredItem;
+  if (portion) {
+    // The browser names the portion; what it weighs comes from the food itself.
+    const known = findPortion(food.portions, portion.label);
+    if (!known) throw new UserError("That measure isn't available for this food any more. Pick an amount again.");
+    stored = storedItemFromFood(food, portionQuantity(known, portion.count), { label: known.label, count: portion.count });
+  } else {
+    stored = storedItemFromFood(food, quantity);
+  }
   const { data, error } = await supabase.from("food_log_entries").insert(entryInsertFromStored(stored, { clientId: ctx.client.id, date, meal })).select("id").single();
   if (error) rethrowDb(error);
   revalidatePath("/client", "layout");

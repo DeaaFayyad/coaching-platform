@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { portionsFromRows } from "@/lib/nutrition/portions";
 import { addEntrySchema, barcodeSchema, createHabitSchema, foodFormSchema, logMetricsSchema, mealPlanSchema, quickEntrySchema, registerPhotoSchema, targetsFormSchema } from "./nutrition";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 describe("diary schemas", () => {
+  it("accepts a portion as a name and a count, and rejects a nameless or empty one", () => {
+    const base = { date: "2026-11-02", meal: "lunch", ref: { provider: "placeholder", id: "whey-protein-scoop" }, quantity: 60 };
+    expect(addEntrySchema.safeParse({ ...base, portion: { label: "scoop", count: 2 } }).success).toBe(true);
+    expect(addEntrySchema.safeParse({ ...base, portion: { label: "", count: 2 } }).success).toBe(false);
+    expect(addEntrySchema.safeParse({ ...base, portion: { label: "scoop", count: 0 } }).success).toBe(false);
+  });
+
   it("accepts a food reference but only from known providers", () => {
     expect(addEntrySchema.safeParse({ date: "2026-11-02", meal: "lunch", ref: { provider: "placeholder", id: "banana" }, quantity: 1 }).success).toBe(true);
     expect(addEntrySchema.safeParse({ date: "2026-11-02", meal: "lunch", ref: { provider: "scraped", id: "x" }, quantity: 1 }).success).toBe(false);
@@ -33,6 +41,24 @@ describe("foodFormSchema", () => {
     expect(f.brand).toBeUndefined();
     expect(f.barcode).toBeUndefined();
     expect(f.sodium_mg).toBe(120);
+  });
+
+  it("reads named portions from a form (one pair per row, blank rows skipped)", () => {
+    const one = foodFormSchema.parse({ ...base, portion_label: "scoop", portion_amount: "30" });
+    expect(portionsFromRows(one.portion_label, one.portion_amount)).toEqual([{ label: "scoop", amount: 30 }]);
+    const many = foodFormSchema.parse({ ...base, portion_label: ["scoop", "", "heaped scoop"], portion_amount: ["30", "", "45,5"] });
+    expect(portionsFromRows(many.portion_label, many.portion_amount)).toEqual([{ label: "scoop", amount: 30 }, { label: "heaped scoop", amount: 45.5 }]);
+    expect(portionsFromRows(foodFormSchema.parse(base).portion_label, foodFormSchema.parse(base).portion_amount)).toEqual([]);
+  });
+
+  it("rejects half-filled, repeated or impossible portions, and portions on a per-piece food", () => {
+    const bad = (extra: object) => foodFormSchema.safeParse({ ...base, ...extra });
+    expect(bad({ portion_label: "scoop", portion_amount: "" }).success).toBe(false);
+    expect(bad({ portion_label: "", portion_amount: "30" }).success).toBe(false);
+    expect(bad({ portion_label: ["scoop", "Scoop"], portion_amount: ["30", "35"] }).success).toBe(false);
+    expect(bad({ portion_label: "scoop", portion_amount: "0" }).success).toBe(false);
+    expect(bad({ portion_label: "scoop", portion_amount: "abc" }).success).toBe(false);
+    expect(bad({ portion_label: "scoop", portion_amount: "30", serving_unit: "piece" }).success).toBe(false);
   });
 
   it("rejects nonsense", () => {

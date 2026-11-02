@@ -246,11 +246,12 @@ describe("resolveDayType and targetsFor", () => {
 });
 
 describe("food database banner (D-039)", () => {
-  it("shows to coaches in any environment and to everyone in development, never to production clients", () => {
-    expect(showFoodDbBanner({ role: "coach", nodeEnv: "production" })).toBe(true);
-    expect(showFoodDbBanner({ role: "client", nodeEnv: "development" })).toBe(true);
-    expect(showFoodDbBanner({ role: "client", nodeEnv: "production" })).toBe(false);
-    expect(showFoodDbBanner({ role: null, nodeEnv: "production" })).toBe(false);
+  it("shows to coaches always, and to clients only when the deployment opts in", () => {
+    expect(showFoodDbBanner({ role: "coach" })).toBe(true);
+    expect(showFoodDbBanner({ role: "client" })).toBe(false);
+    expect(showFoodDbBanner({ role: "client", showToClients: false })).toBe(false);
+    expect(showFoodDbBanner({ role: "client", showToClients: true })).toBe(true);
+    expect(showFoodDbBanner({ role: null, showToClients: true })).toBe(false);
     expect(FOOD_DB_BANNER_TEXT).toBe("Food database: TBC (placeholder data only)");
   });
 });
@@ -266,5 +267,24 @@ describe("mealTypeFromName", () => {
     expect(mealTypeFromName("Snacks")).toBe("snacks");
     expect(mealTypeFromName("Pre-workout")).toBe("snacks");
     expect(mealTypeFromName("")).toBe("snacks");
+  });
+});
+
+describe("portions", () => {
+  it("describes a portion by name and weight, and an entry by count", async () => {
+    const { portionOptionLabel, portionAmountText, portionQuantity, parsePortions, findPortion } = await import("./portions");
+    expect(portionOptionLabel({ label: "scoop", amount: 30 }, "g")).toBe("scoop (30 g)");
+    expect(portionOptionLabel({ label: "cup", amount: 250 }, "mL")).toBe("cup (250 mL)");
+    expect(portionAmountText({ quantity: 30, unit: "g", portion_label: "scoop", portion_count: 1 })).toBe("1 scoop (30 g)");
+    expect(portionAmountText({ quantity: 60, unit: "g", portion_label: "scoop", portion_count: 2 })).toBe("2 × scoop (60 g)");
+    expect(portionAmountText({ quantity: 15, unit: "g", portion_label: "scoop", portion_count: 0.5 })).toBe("0.5 × scoop (15 g)");
+    expect(portionAmountText({ quantity: 60, unit: "g", portion_label: null, portion_count: null })).toBeNull();
+    expect(portionQuantity({ label: "scoop", amount: 30 }, 1 / 3)).toBe(10);
+    expect(findPortion([{ label: "scoop", amount: 30 }], "scoop")?.amount).toBe(30);
+    expect(findPortion([{ label: "scoop", amount: 30 }], "SCOOP")).toBeUndefined();
+    // jsonb read back from the database: bad entries are dropped, not trusted
+    expect(parsePortions([{ label: "scoop", amount: 30 }, { label: "", amount: 5 }, { label: "x", amount: -1 }, "nope", null])).toEqual([{ label: "scoop", amount: 30 }]);
+    expect(parsePortions(null)).toEqual([]);
+    expect(parsePortions({ label: "scoop", amount: 30 })).toEqual([]);
   });
 });

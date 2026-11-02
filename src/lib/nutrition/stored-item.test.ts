@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { entryChecks } from "./entries";
 import { PlaceholderProvider } from "./providers/placeholder";
-import { entryInsertFromStored, recipeItem, recipeTotals, rescaleStored, storedItemFromFood, storedItemNutrients, storedItemSchema } from "./stored-item";
+import { portionQuantity } from "./portions";
+import { entryInsertFromStored, recipeItem, recipeTotals, rescaleStored, storedItemFromEntry, storedItemFromFood, storedItemNutrients, storedItemSchema } from "./stored-item";
 
 const placeholder = new PlaceholderProvider();
 
@@ -13,7 +14,7 @@ describe("storedItemFromFood", () => {
   });
 
   it("links custom foods to their row", () => {
-    const item = storedItemFromFood({ provider: "custom", providerFoodId: "7b1c1f0e-0000-4000-8000-000000000001", name: "Shake", brand: "Home", barcode: null, servingSize: 1, servingUnit: "piece", nutrients: { kcal: 250, proteinG: 30, carbsG: 20, fatG: 5, fibreG: null, sugarG: null, sodiumMg: null }, source: "coach", verified: true }, 2);
+    const item = storedItemFromFood({ provider: "custom", providerFoodId: "7b1c1f0e-0000-4000-8000-000000000001", name: "Shake", brand: "Home", barcode: null, servingSize: 1, servingUnit: "piece", nutrients: { kcal: 250, proteinG: 30, carbsG: 20, fatG: 5, fibreG: null, sugarG: null, sodiumMg: null }, portions: [], source: "coach", verified: true }, 2);
     expect(item.food_id).toBe("7b1c1f0e-0000-4000-8000-000000000001");
     expect(item.kcal).toBe(500);
   });
@@ -45,10 +46,39 @@ describe("recipeTotals", () => {
 
 describe("entry helpers", () => {
   it("maps a stored item to a diary insert", async () => {
-    const item = storedItemFromFood((await placeholder.getById("egg-whole"))!, 3);
-    const row = entryInsertFromStored(item, { clientId: "c", date: "2026-11-02", meal: "breakfast" });
-    expect(row).toMatchObject({ client_id: "c", log_date: "2026-11-02", meal: "breakfast", quantity: 3, unit: "piece", provider: "placeholder" });
+    const item = storedItemFromFood((await placeholder.getById("chicken-breast"))!, 150);
+    const row = entryInsertFromStored(item, { clientId: "c", date: "2026-11-02", meal: "lunch" });
+    expect(row).toMatchObject({ client_id: "c", log_date: "2026-11-02", meal: "lunch", quantity: 150, unit: "g", provider: "placeholder", portion_label: null, portion_count: null });
     expect(storedItemNutrients(item).kcal).toBe(row.kcal);
+  });
+
+  it("keeps the real quantity in grams when an amount is entered as a named portion", async () => {
+    const egg = (await placeholder.getById("egg-whole"))!;
+    const large = egg.portions[0];
+    const item = storedItemFromFood(egg, portionQuantity(large, 3), { label: large.label, count: 3 });
+    expect(item).toMatchObject({ quantity: 165, unit: "g", portion_label: "large egg", portion_count: 3 });
+    expect(item.kcal).toBeCloseTo(234, 0); // 3 eggs of 78 kcal
+    const row = entryInsertFromStored(item, { clientId: "c", date: "2026-11-02", meal: "breakfast" });
+    expect(row).toMatchObject({ quantity: 165, unit: "g", portion_label: "large egg", portion_count: 3 });
+    expect(storedItemFromEntry({ ...(row as Record<string, unknown>), id: "x", created_at: "", updated_at: "", flagged: false, flag_reason: null, coach_edited: false, edited_by: null, original_values: null } as never)).toMatchObject({ portion_label: "large egg", portion_count: 3 });
+  });
+
+  it("forgets the portion when the amount is changed on its own", async () => {
+    const whey = (await placeholder.getById("whey-protein-scoop"))!;
+    const item = storedItemFromFood(whey, 60, { label: "scoop", count: 2 });
+    expect(rescaleStored(item, 45)).toMatchObject({ quantity: 45, portion_label: null, portion_count: null });
+  });
+
+  it("still accepts stored items written before portions existed", () => {
+    const old = { name: "Egg", brand: null, provider: "placeholder", provider_food_id: "egg-whole", food_id: null, quantity: 3, unit: "piece", kcal: 234, protein_g: 19.5, carbs_g: 1.2, fat_g: 15.9, fibre_g: null, sugar_g: null, sodium_mg: null };
+    expect(storedItemSchema.parse(old)).toMatchObject({ portion_label: null, portion_count: null });
+  });
+
+  it("rejects half a portion: a name with no count, or a count with no name", () => {
+    const base = { name: "x", brand: null, provider: null, provider_food_id: null, food_id: null, quantity: 1, unit: "g", kcal: 1, protein_g: 0, carbs_g: 0, fat_g: 0, fibre_g: null, sugar_g: null, sodium_mg: null };
+    expect(storedItemSchema.safeParse({ ...base, portion_label: "scoop", portion_count: null }).success).toBe(false);
+    expect(storedItemSchema.safeParse({ ...base, portion_label: null, portion_count: 2 }).success).toBe(false);
+    expect(storedItemSchema.safeParse({ ...base, portion_label: "scoop", portion_count: 2 }).success).toBe(true);
   });
 
   it("flags entries that need a second look", () => {

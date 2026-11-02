@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { saveCheckInForm } from "@/lib/actions/checkins";
+import { SUGGESTED_MAX_QUESTIONS } from "@/lib/checkins/defaults";
 import { LINKED_METRICS, MAX_QUESTIONS, METRIC_RANGES, SCALE_DEFAULTS, type LinkedMetric, type Question, type QuestionType } from "@/lib/checkins/types";
 import { saveFormSchema } from "@/lib/checkins/validate";
 import { cn } from "@/lib/utils";
@@ -186,7 +187,8 @@ export function FormBuilder({ id, initialName, initialDescription, initialQuesti
           <PlusIcon aria-hidden /> Add
         </Button>
         <p className="text-sm text-muted-foreground">
-          {questions.length} of {MAX_QUESTIONS} · keep it under 10 so clients finish in a few minutes.
+          {questions.length} of {MAX_QUESTIONS} · about {SUGGESTED_MAX_QUESTIONS} is plenty, so clients finish in a few minutes.
+          {questions.length > SUGGESTED_MAX_QUESTIONS + 2 ? " Long forms tend to get skipped or rushed." : ""}
         </p>
       </div>
 

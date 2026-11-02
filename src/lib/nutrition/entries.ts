@@ -14,6 +14,9 @@ export interface DiaryEntry {
   providerFoodId: string | null;
   quantity: number;
   unit: ServingUnit;
+  /** Set when the amount was entered in a named portion ("scoop"); `quantity` is still in grams/mL. */
+  portionLabel: string | null;
+  portionCount: number | null;
   nutrients: Nutrients;
   isQuickAdd: boolean;
   flagged: boolean;
@@ -35,6 +38,8 @@ export function rowToEntry(row: Tables<"food_log_entries">): DiaryEntry {
     providerFoodId: row.provider_food_id,
     quantity: Number(row.quantity),
     unit: row.unit,
+    portionLabel: row.portion_label,
+    portionCount: num(row.portion_count),
     nutrients: {
       kcal: Number(row.kcal),
       proteinG: Number(row.protein_g),

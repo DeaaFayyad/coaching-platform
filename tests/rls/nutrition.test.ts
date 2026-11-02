@@ -166,3 +166,65 @@ describe("save_meal_plan", () => {
     });
   });
 });
+
+describe("named portions", () => {
+  const insertEntry = (portion: string, qty = 60) =>
+    `insert into public.food_log_entries (client_id, log_date, meal, name, quantity, unit, kcal, protein_g, carbs_g, fat_g, ${portion ? "portion_label, portion_count," : ""} provider)
+     values ('${F.clientA1}', '2026-11-01', 'snacks', 'Whey', ${qty}, 'g', 220, 50, 3, 1, ${portion} 'placeholder') returning *`;
+
+  it("a client can log an amount as a count of a named portion, and their coach reads it", async () => {
+    await as(db, actorFor("a1"), async (s) => {
+      const r = await s.query<Record<string, unknown>>(insertEntry("'scoop', 2,"));
+      expect(r.rows[0]).toMatchObject({ portion_label: "scoop" });
+      expect(Number(r.rows[0].portion_count)).toBe(2);
+      await s.become(actorFor("coachA"));
+      const seen = await s.query<Record<string, unknown>>(`select portion_label, portion_count from public.food_log_entries where id = $1`, [r.rows[0].id]);
+      expect(seen.rows[0]).toMatchObject({ portion_label: "scoop" });
+    });
+  });
+
+  it("a name without a count, a count without a name, a zero count or an empty name is refused", async () => {
+    await as(db, actorFor("a1"), async (s) => {
+      expect((await s.attempt(insertEntry("'scoop', null,"))).ok).toBe(false);
+      expect((await s.attempt(insertEntry("null, 2,"))).ok).toBe(false);
+      expect((await s.attempt(insertEntry("'scoop', 0,"))).ok).toBe(false);
+      expect((await s.attempt(insertEntry("'', 1,"))).ok).toBe(false);
+    });
+  });
+
+  it("changing the amount alone (by the client or the coach) clears the portion, so '2 scoops' never sits beside a different weight", async () => {
+    for (const who of ["a1", "coachA"] as const) {
+      await as(db, actorFor("a1"), async (s) => {
+        const r = await s.query<Record<string, unknown>>(insertEntry("'scoop', 2,"));
+        await s.become(actorFor(who));
+        await s.query(`update public.food_log_entries set quantity = 45 where id = $1`, [r.rows[0].id]);
+        const after = (await s.query<Record<string, unknown>>(`select quantity, portion_label, portion_count from public.food_log_entries where id = $1`, [r.rows[0].id])).rows[0];
+        expect(Number(after.quantity)).toBe(45);
+        expect(after.portion_label).toBeNull();
+        expect(after.portion_count).toBeNull();
+      });
+    }
+  });
+
+  it("changing the amount AND the portion together keeps the new portion", async () => {
+    await as(db, actorFor("a1"), async (s) => {
+      const r = await s.query<Record<string, unknown>>(insertEntry("'scoop', 2,"));
+      await s.query(`update public.food_log_entries set quantity = 90, portion_label = 'scoop', portion_count = 3 where id = $1`, [r.rows[0].id]);
+      const after = (await s.query<Record<string, unknown>>(`select portion_label, portion_count from public.food_log_entries where id = $1`, [r.rows[0].id])).rows[0];
+      expect(after.portion_label).toBe("scoop");
+      expect(Number(after.portion_count)).toBe(3);
+    });
+  });
+
+  it("foods carry their portions to whoever can read them, and the column only takes a short array", async () => {
+    await as(db, actorFor("coachA"), async (s) => {
+      await s.query(`update public.foods set portions = '[{"label":"scoop","amount":30}]'::jsonb where id = $1`, [F.foodA]);
+      expect((await s.attempt(`update public.foods set portions = '{"label":"scoop"}'::jsonb where id = $1`, [F.foodA])).ok).toBe(false);
+      const tooMany = JSON.stringify(Array.from({ length: 13 }, (_, i) => ({ label: `p${i}`, amount: 1 })));
+      expect((await s.attempt(`update public.foods set portions = $1::jsonb where id = $2`, [tooMany, F.foodA])).ok).toBe(false);
+      await s.become(actorFor("a1"));
+      const seen = await s.query<{ portions: unknown }>(`select portions from public.foods where id = $1`, [F.foodA]);
+      expect(seen.rows[0].portions).toEqual([{ label: "scoop", amount: 30 }]);
+    });
+  });
+});

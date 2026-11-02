@@ -1,3 +1,4 @@
+import type { Portion } from "../portions";
 import type { Nutrients, ServingUnit } from "../types";
 
 export type FoodProviderId = "custom" | "placeholder" | "external";
@@ -13,6 +14,8 @@ export interface FoodItem {
   servingSize: number;
   servingUnit: ServingUnit;
   nutrients: Nutrients;
+  /** Named household measures ("scoop" = 30 g). The nutrients stay per `servingSize` of `servingUnit`. */
+  portions: Portion[];
   /** "custom" | "coach" | "client" | "placeholder" | ... */
   source: string;
   verified: boolean;

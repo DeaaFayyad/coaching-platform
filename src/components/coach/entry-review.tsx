@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { coachEditEntry, flagEntry } from "@/lib/actions/nutrition-review";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
 import { entryChecks, type DiaryEntry } from "@/lib/nutrition/entries";
+import { amountText } from "@/lib/nutrition/portions";
 import { unitLabel } from "@/lib/nutrition/types";
 
 const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 0 });
@@ -84,7 +85,7 @@ export function ReviewEntryRow({ entry }: { entry: DiaryEntry }) {
             {entry.name} <span className="font-normal text-muted-foreground">· {entry.meal}</span>
           </p>
           <p className="text-sm text-muted-foreground">
-            {entry.isQuickAdd ? "Quick add" : `${nf1.format(entry.quantity)} ${unitLabel(entry.unit, entry.quantity)}`} · {nf.format(n.kcal)} kcal · P {nf1.format(n.proteinG)} · C {nf1.format(n.carbsG)} · F {nf1.format(n.fatG)}
+            {entry.isQuickAdd ? "Quick add" : amountText(entry)} · {nf.format(n.kcal)} kcal · P {nf1.format(n.proteinG)} · C {nf1.format(n.carbsG)} · F {nf1.format(n.fatG)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1">

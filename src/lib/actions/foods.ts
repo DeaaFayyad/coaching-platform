@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { rethrowDb } from "@/lib/actions/db-errors";
 import { formAction, UserError } from "@/lib/actions/safe-action";
 import { requireClient, requireCoach, requireUser } from "@/lib/auth/session";
+import { toJson } from "@/lib/db/json";
+import { portionsFromRows } from "@/lib/nutrition/portions";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { deleteFoodSchema, foodFormSchema, updateFoodSchema, verifyFoodSchema } from "@/lib/validation/nutrition";
 
@@ -20,6 +22,7 @@ const nutrientColumns = (f: ReturnType<typeof foodFormSchema.parse>) => ({
   fibre_g: f.fibre_g ?? null,
   sugar_g: f.sugar_g ?? null,
   sodium_mg: f.sodium_mg ?? null,
+  portions: toJson(portionsFromRows(f.portion_label, f.portion_amount)),
 });
 
 /**

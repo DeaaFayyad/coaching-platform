@@ -9,6 +9,7 @@ import { USD_TO_AUD } from "@/lib/ai/pricing";
 import { getAiSettings } from "@/lib/ai/runtime";
 import { usageSummary } from "@/lib/ai/usage";
 import { requireCoach } from "@/lib/auth/session";
+import { logoPublicUrl } from "@/lib/brand/logo";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -37,7 +38,7 @@ export default async function CoachSettingsPage() {
             <CardDescription>Your clients see your business name and colour throughout their app.</CardDescription>
           </CardHeader>
           <CardContent>
-            <BrandingForm businessName={coach.business_name} brandColour={coach.brand_colour} />
+            <BrandingForm businessName={coach.business_name} shortName={coach.short_name} brandColour={coach.brand_colour} logoUrl={logoPublicUrl(process.env.NEXT_PUBLIC_SUPABASE_URL, coach.logo_path)} coachId={coach.id} />
           </CardContent>
         </Card>
 

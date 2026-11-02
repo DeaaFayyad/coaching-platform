@@ -673,6 +673,7 @@ export type Database = {
           logo_path: string | null;
           created_at: string;
           updated_at: string;
+          short_name: string | null;
         };
         Insert: {
           id: string;
@@ -681,6 +682,7 @@ export type Database = {
           logo_path?: string | null;
           created_at?: string;
           updated_at?: string;
+          short_name?: string | null;
         };
         Update: {
           id?: string;
@@ -689,6 +691,7 @@ export type Database = {
           logo_path?: string | null;
           created_at?: string;
           updated_at?: string;
+          short_name?: string | null;
         };
         Relationships: [
           {
@@ -867,6 +870,8 @@ export type Database = {
           original_values: Json | null;
           created_at: string;
           updated_at: string;
+          portion_label: string | null;
+          portion_count: number | null;
         };
         Insert: {
           id?: string;
@@ -895,6 +900,8 @@ export type Database = {
           original_values?: Json | null;
           created_at?: string;
           updated_at?: string;
+          portion_label?: string | null;
+          portion_count?: number | null;
         };
         Update: {
           id?: string;
@@ -923,6 +930,8 @@ export type Database = {
           original_values?: Json | null;
           created_at?: string;
           updated_at?: string;
+          portion_label?: string | null;
+          portion_count?: number | null;
         };
         Relationships: [
           {
@@ -969,6 +978,7 @@ export type Database = {
           verified: boolean;
           created_at: string;
           updated_at: string;
+          portions: Json;
         };
         Insert: {
           id?: string;
@@ -990,6 +1000,7 @@ export type Database = {
           verified?: boolean;
           created_at?: string;
           updated_at?: string;
+          portions?: Json;
         };
         Update: {
           id?: string;
@@ -1011,6 +1022,7 @@ export type Database = {
           verified?: boolean;
           created_at?: string;
           updated_at?: string;
+          portions?: Json;
         };
         Relationships: [
           {

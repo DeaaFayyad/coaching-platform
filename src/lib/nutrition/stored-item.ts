@@ -20,6 +20,9 @@ export interface StoredItem {
   recipe_id: string | null;
   quantity: number;
   unit: (typeof SERVING_UNITS)[number];
+  /** When the amount was entered in a named portion: which one and how many. `quantity` stays in grams/mL. */
+  portion_label?: string | null;
+  portion_count?: number | null;
   kcal: number;
   protein_g: number;
   carbs_g: number;
@@ -42,6 +45,8 @@ export const storedItemSchema = z.object({
   recipe_id: z.uuid().nullable().default(null),
   quantity: z.number().gt(0).max(100000),
   unit: z.enum(SERVING_UNITS),
+  portion_label: z.string().trim().min(1).max(40).nullable().default(null),
+  portion_count: z.number().gt(0).max(1000).nullable().default(null),
   kcal: z.number().min(0).max(20000),
   protein_g: z.number().min(0).max(2000),
   carbs_g: z.number().min(0).max(2000),
@@ -50,9 +55,9 @@ export const storedItemSchema = z.object({
   sugar_g: optionalNutrient,
   sodium_mg: optionalNutrient,
   is_quick_add: z.boolean().default(false),
-});
+}).refine((i) => (i.portion_label === null) === (i.portion_count === null), { message: "A portion needs both a name and a count", path: ["portion_label"] });
 
-export function storedItemFromFood(food: FoodItem, quantity: number): StoredItem {
+export function storedItemFromFood(food: FoodItem, quantity: number, portion?: { label: string; count: number }): StoredItem {
   const n = scaleNutrients({ servingSize: food.servingSize, nutrients: food.nutrients }, quantity);
   return {
     name: food.name,
@@ -63,6 +68,8 @@ export function storedItemFromFood(food: FoodItem, quantity: number): StoredItem
     recipe_id: null,
     quantity,
     unit: food.servingUnit,
+    portion_label: portion?.label ?? null,
+    portion_count: portion?.count ?? null,
     kcal: n.kcal,
     protein_g: n.proteinG,
     carbs_g: n.carbsG,
@@ -101,6 +108,8 @@ export function entryInsertFromStored(item: StoredItem, ctx: { clientId: string;
     brand: item.brand,
     quantity: item.quantity,
     unit: item.unit,
+    portion_label: item.portion_label ?? null,
+    portion_count: item.portion_count ?? null,
     kcal: item.kcal,
     protein_g: item.protein_g,
     carbs_g: item.carbs_g,
@@ -123,6 +132,8 @@ export function storedItemFromEntry(row: Tables<"food_log_entries">): StoredItem
     recipe_id: null,
     quantity: Number(row.quantity),
     unit: row.unit,
+    portion_label: row.portion_label,
+    portion_count: n(row.portion_count),
     kcal: Number(row.kcal),
     protein_g: Number(row.protein_g),
     carbs_g: Number(row.carbs_g),
@@ -144,6 +155,9 @@ export function rescaleStored<T extends StoredItem>(item: T, quantity: number): 
   return {
     ...item,
     quantity,
+    // A new amount is no longer "2 scoops" unless the caller says how it is measured.
+    portion_label: null,
+    portion_count: null,
     kcal: round1(item.kcal * f),
     protein_g: round1(item.protein_g * f),
     carbs_g: round1(item.carbs_g * f),

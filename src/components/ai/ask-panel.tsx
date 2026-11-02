@@ -34,7 +34,7 @@ export function AskPanel({ available, unavailableMessage }: { available: boolean
   return (
     <div className="grid max-w-3xl gap-4">
       {!available ? (
-        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+        <p id="ask-unavailable" className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
           {unavailableMessage}{" "}
           <Link href="/coach/settings" className="underline underline-offset-4">
             Settings
@@ -52,9 +52,9 @@ export function AskPanel({ available, unavailableMessage }: { available: boolean
         <label htmlFor="ask-q" className="sr-only">
           Ask about your clients
         </label>
-        <Textarea id="ask-q" value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} maxLength={MAX_QUESTION_CHARS} placeholder="Ask about your clients…" disabled={!available} className="text-base" />
+        <Textarea id="ask-q" value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} maxLength={MAX_QUESTION_CHARS} placeholder={available ? "Ask about your clients…" : "Ask is switched off (see above)"} disabled={!available} aria-describedby={available ? undefined : "ask-unavailable"} className="text-base" />
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={!available || pending || question.trim().length < 3} aria-busy={pending}>
+          <Button type="submit" disabled={!available || pending || question.trim().length < 3} aria-busy={pending} aria-describedby={available ? undefined : "ask-unavailable"}>
             {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : <SearchIcon aria-hidden />} Ask
           </Button>
           <span className="text-xs text-muted-foreground">Read-only: it can look things up, never change or send anything.</span>

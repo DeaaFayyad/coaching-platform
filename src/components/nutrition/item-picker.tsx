@@ -69,7 +69,7 @@ export function ItemPicker({ recipes = [], onPick, label = "Add food" }: { recip
           <DialogDescription>Nutrients are saved with the item, so later changes to the food won&apos;t alter it.</DialogDescription>
         </DialogHeader>
         {food ? (
-          <QuantityPanel item={food} actionLabel="Add" onBack={() => setFood(null)} onConfirm={(q) => finish(storedItemFromFood(food, q))} />
+          <QuantityPanel item={food} actionLabel="Add" onBack={() => setFood(null)} onConfirm={(q, portion) => finish(storedItemFromFood(food, q, portion))} />
         ) : (
           <Tabs defaultValue="foods" className="gap-4">
             <TabsList>

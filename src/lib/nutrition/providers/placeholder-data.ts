@@ -1,10 +1,12 @@
+import { portionSchema, type Portion } from "../portions";
 import type { ServingUnit } from "../types";
 
 /**
  * DEV/DEMO ONLY. Approximate values for common Australian foods plus a few supplement examples, so the
  * diary can be exercised before a real food database is chosen (TBC, see registry.ts). These are rounded
  * from general nutrition knowledge, are NOT verified, and must never be presented as accurate.
- * Nutrients are per `servingSize` `unit` (mostly 100 g / 100 mL; one `piece` where that's the natural unit).
+ * Nutrients are per `servingSize` `unit`: 100 g or 100 mL (a gram/mL basis for every food), with household
+ * measures as named `portions` ("scoop" = 30 g, "medium banana" = 118 g), never baked into the food's name.
  */
 export interface PlaceholderFood {
   id: string;
@@ -17,13 +19,28 @@ export interface PlaceholderFood {
   fatG: number;
   fibreG?: number;
   sugarG?: number;
+  portions: Portion[];
 }
 
-const f = (id: string, name: string, servingSize: number, unit: ServingUnit, kcal: number, proteinG: number, carbsG: number, fatG: number, extra: { fibreG?: number; sugarG?: number } = {}): PlaceholderFood => ({
+type Extra = { fibreG?: number; sugarG?: number };
+
+const f = (id: string, name: string, servingSize: number, unit: ServingUnit, kcal: number, proteinG: number, carbsG: number, fatG: number, extra: Extra = {}): RawFood => ({
   id, name, servingSize, unit, kcal, proteinG, carbsG, fatG, ...extra,
 });
 
-export const PLACEHOLDER_FOODS: PlaceholderFood[] = [
+type RawFood = Omit<PlaceholderFood, "portions">;
+
+const round1 = (v: number) => Math.round(v * 10) / 10;
+/** Values quoted for one piece weighing `grams`, restated per 100 g so every food shares the gram basis. */
+const perPiece = (id: string, name: string, grams: number, kcal: number, proteinG: number, carbsG: number, fatG: number, extra: Extra = {}): RawFood => {
+  const k = 100 / grams;
+  return f(id, name, 100, "g", Math.round(kcal * k), round1(proteinG * k), round1(carbsG * k), round1(fatG * k), {
+    ...(extra.fibreG !== undefined ? { fibreG: round1(extra.fibreG * k) } : {}),
+    ...(extra.sugarG !== undefined ? { sugarG: round1(extra.sugarG * k) } : {}),
+  });
+};
+
+const RAW_FOODS: RawFood[] = [
   // Meat, fish, eggs, dairy
   f("chicken-breast", "Chicken breast, cooked, skinless", 100, "g", 165, 31, 0, 3.6),
   f("beef-mince-lean", "Beef mince, lean, cooked", 100, "g", 195, 27, 0, 9),
@@ -32,7 +49,7 @@ export const PLACEHOLDER_FOODS: PlaceholderFood[] = [
   f("salmon", "Salmon, Atlantic, cooked", 100, "g", 206, 22, 0, 12),
   f("barramundi", "Barramundi, cooked", 100, "g", 125, 25, 0, 2.5),
   f("tuna-springwater", "Tuna, canned in springwater, drained", 100, "g", 110, 25, 0, 1),
-  f("egg-whole", "Egg, whole, large (about 55 g)", 1, "piece", 78, 6.5, 0.4, 5.3),
+  perPiece("egg-whole", "Egg, whole", 55, 78, 6.5, 0.4, 5.3),
   f("egg-white", "Egg white", 100, "g", 52, 11, 0.7, 0.2),
   f("greek-yoghurt-0", "Greek yoghurt, plain, 0% fat", 100, "g", 55, 10, 3.5, 0.3, { sugarG: 3.5 }),
   f("milk-full-cream", "Milk, full cream", 100, "mL", 66, 3.4, 4.8, 3.7, { sugarG: 4.8 }),
@@ -44,14 +61,14 @@ export const PLACEHOLDER_FOODS: PlaceholderFood[] = [
   f("white-rice-cooked", "White rice, cooked", 100, "g", 130, 2.7, 28, 0.3, { fibreG: 0.4 }),
   f("brown-rice-cooked", "Brown rice, cooked", 100, "g", 123, 2.7, 26, 1, { fibreG: 1.8 }),
   f("rolled-oats", "Rolled oats, dry", 100, "g", 379, 13.2, 67.7, 6.5, { fibreG: 10 }),
-  f("bread-wholemeal-slice", "Bread, wholemeal, 1 slice", 1, "piece", 100, 4, 17, 1.2, { fibreG: 3 }),
-  f("wheat-biscuit-cereal", "Wheat biscuit cereal, 2 biscuits", 2, "piece", 105, 3.5, 20, 0.8, { fibreG: 3.4 }),
+  perPiece("bread-wholemeal-slice", "Bread, wholemeal", 40, 100, 4, 17, 1.2, { fibreG: 3 }),
+  perPiece("wheat-biscuit-cereal", "Wheat biscuit cereal", 30, 105, 3.5, 20, 0.8, { fibreG: 3.4 }),
   f("pasta-cooked", "Pasta, cooked", 100, "g", 158, 5.8, 31, 0.9, { fibreG: 1.8 }),
   f("sweet-potato-baked", "Sweet potato, baked", 100, "g", 90, 2, 20.7, 0.1, { fibreG: 3 }),
   f("potato-boiled", "Potato, boiled", 100, "g", 87, 1.9, 20, 0.1, { fibreG: 1.8 }),
   // Fruit and veg
-  f("banana", "Banana, medium", 1, "piece", 105, 1.3, 27, 0.4, { fibreG: 3.1, sugarG: 14 }),
-  f("apple", "Apple, medium", 1, "piece", 95, 0.5, 25, 0.3, { fibreG: 4.4, sugarG: 19 }),
+  perPiece("banana", "Banana", 118, 105, 1.3, 27, 0.4, { fibreG: 3.1, sugarG: 14 }),
+  perPiece("apple", "Apple", 182, 95, 0.5, 25, 0.3, { fibreG: 4.4, sugarG: 19 }),
   f("blueberries", "Blueberries", 100, "g", 57, 0.7, 14.5, 0.3, { fibreG: 2.4 }),
   f("avocado", "Avocado", 100, "g", 160, 2, 8.5, 14.7, { fibreG: 6.7 }),
   f("broccoli-cooked", "Broccoli, cooked", 100, "g", 35, 2.4, 7.2, 0.4, { fibreG: 3.3 }),
@@ -72,7 +89,49 @@ export const PLACEHOLDER_FOODS: PlaceholderFood[] = [
   f("dark-chocolate-70", "Dark chocolate, 70% cocoa", 100, "g", 598, 7.8, 46, 43, { fibreG: 11, sugarG: 24 }),
   f("sports-drink", "Sports drink", 100, "mL", 26, 0, 6.5, 0, { sugarG: 6 }),
   // Supplement examples (placeholder values; real products vary widely)
-  f("whey-protein-scoop", "Whey protein isolate, 1 scoop (30 g)", 1, "piece", 110, 25, 1.5, 0.5),
-  f("protein-bar", "Protein bar, 1 bar (about 60 g)", 1, "piece", 220, 20, 22, 7),
-  f("creatine-monohydrate", "Creatine monohydrate, 1 serve (5 g)", 5, "g", 0, 0, 0, 0),
+  perPiece("whey-protein-scoop", "Whey protein isolate", 30, 110, 25, 1.5, 0.5),
+  perPiece("protein-bar", "Protein bar", 60, 220, 20, 22, 7),
+  f("creatine-monohydrate", "Creatine monohydrate", 100, "g", 0, 0, 0, 0),
 ];
+
+/** Household measures by food id; `amount` is in the food's own unit (g, or mL for drinks). */
+const PORTIONS: Record<string, [label: string, amount: number][]> = {
+  "chicken-breast": [["small breast", 120], ["large breast", 200]],
+  "egg-whole": [["large egg", 55]],
+  "egg-white": [["egg white", 33]],
+  "greek-yoghurt-0": [["tub", 170], ["tablespoon", 20]],
+  "milk-full-cream": [["cup", 250], ["tablespoon", 20]],
+  "milk-skim": [["cup", 250]],
+  "soy-milk": [["cup", 250]],
+  cheddar: [["slice", 20]],
+  "white-rice-cooked": [["cup", 160]],
+  "brown-rice-cooked": [["cup", 160]],
+  "rolled-oats": [["½ cup", 40]],
+  "bread-wholemeal-slice": [["slice", 40]],
+  "wheat-biscuit-cereal": [["biscuit", 15]],
+  "pasta-cooked": [["cup", 140]],
+  "sweet-potato-baked": [["medium potato", 150]],
+  "potato-boiled": [["medium potato", 135]],
+  banana: [["medium banana", 118], ["small banana", 90], ["large banana", 136]], // the first portion is the default
+  apple: [["medium apple", 182]],
+  blueberries: [["handful", 40], ["punnet", 125]],
+  avocado: [["half avocado", 75]],
+  "carrot-raw": [["medium carrot", 60]],
+  tomato: [["medium tomato", 120]],
+  "orange-juice": [["glass", 250]],
+  almonds: [["handful", 28]],
+  macadamias: [["handful", 30]],
+  "peanut-butter": [["tablespoon", 20]],
+  "olive-oil": [["tablespoon", 18], ["teaspoon", 5]],
+  hummus: [["tablespoon", 20]],
+  "dark-chocolate-70": [["square", 10]],
+  "sports-drink": [["bottle", 600]],
+  "whey-protein-scoop": [["scoop", 30]],
+  "protein-bar": [["bar", 60]],
+  "creatine-monohydrate": [["serve", 5]],
+};
+
+export const PLACEHOLDER_FOODS: PlaceholderFood[] = RAW_FOODS.map((food) => ({
+  ...food,
+  portions: (PORTIONS[food.id] ?? []).map(([label, amount]) => portionSchema.parse({ label, amount })),
+}));

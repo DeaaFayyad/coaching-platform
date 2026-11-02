@@ -6,13 +6,14 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireCoach } from "@/lib/auth/session";
 import { getConversation, listThreads } from "@/lib/data/messages";
+import { isNudgeKey, nudgeDraft } from "@/lib/messaging/nudges";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { uuidField } from "@/lib/validation/common";
 
 export const metadata: Metadata = { title: "Messages" };
 
-export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ client?: string; draft?: string }> }) {
   const ctx = await requireCoach();
   const query = await searchParams;
   const supabase = await createClient();
@@ -20,6 +21,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   const requested = query.client && uuidField.safeParse(query.client).success ? query.client : undefined;
   const selected = requested ? threads.find((t) => t.clientId === requested) : undefined;
   const conversation = selected ? await getConversation(supabase, selected.clientId, "coach") : null;
+  const initialDraft = selected && isNudgeKey(query.draft) ? nudgeDraft(query.draft, selected.clientName) : undefined;
 
   return (
     <>
@@ -73,7 +75,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                   </Link>
                 </div>
               </div>
-              <Conversation key={selected.clientId} side="coach" clientId={selected.clientId} otherName={selected.clientName.split(" ")[0]} initial={conversation.messages} timeZone={ctx.profile.timezone} />
+              <Conversation key={selected.clientId} side="coach" clientId={selected.clientId} otherName={selected.clientName.split(" ")[0]} initial={conversation.messages} timeZone={ctx.profile.timezone} initialDraft={initialDraft} />
             </>
           ) : (
             <p className="m-auto text-sm text-muted-foreground">Choose a conversation.</p>

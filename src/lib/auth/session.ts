@@ -55,7 +55,7 @@ export interface ClientContext {
   user: CurrentUser;
   profile: Tables<"profiles">;
   client: Tables<"clients">;
-  coach: Pick<Tables<"coaches">, "id" | "business_name" | "brand_colour" | "logo_path">;
+  coach: Pick<Tables<"coaches">, "id" | "business_name" | "short_name" | "brand_colour" | "logo_path">;
   coachName: string;
 }
 
@@ -68,7 +68,7 @@ export const requireClient = cache(async (): Promise<ClientContext> => {
   if (!client) redirect("/login");
   const { data: coach } = await supabase
     .from("coaches")
-    .select("id, business_name, brand_colour, logo_path")
+    .select("id, business_name, short_name, brand_colour, logo_path")
     .eq("id", client.coach_id)
     .maybeSingle();
   if (!coach) redirect("/login");

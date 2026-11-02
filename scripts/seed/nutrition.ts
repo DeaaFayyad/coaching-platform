@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 import type { TablesInsert } from "../../src/lib/db/types";
 import { addDays, daysBetween, weekdayMon0, type YMD } from "../../src/lib/format/au";
+import { portionQuantity } from "../../src/lib/nutrition/portions";
 import { PLACEHOLDER_FOODS } from "../../src/lib/nutrition/providers/placeholder-data";
 import { placeholderToItem } from "../../src/lib/nutrition/providers/placeholder";
 import { entryInsertFromStored, storedItemFromFood, type StoredItem } from "../../src/lib/nutrition/stored-item";
@@ -26,7 +27,13 @@ const food = (id: string) => {
   if (!p) throw new Error(`Seed: placeholder food "${id}" not found`);
   return placeholderToItem(p);
 };
-const stored = (id: string, quantity: number): StoredItem => storedItemFromFood(food(id), quantity);
+/** Foods that were once logged as a number of "pieces". Their menu quantity is a COUNT of the first named portion. */
+const COUNTED = new Set(["egg-whole", "bread-wholemeal-slice", "wheat-biscuit-cereal", "banana", "apple", "whey-protein-scoop", "protein-bar"]);
+const stored = (id: string, quantity: number): StoredItem => {
+  const item = food(id);
+  const portion = COUNTED.has(id) ? item.portions[0] : undefined;
+  return portion ? storedItemFromFood(item, portionQuantity(portion, quantity), { label: portion.label, count: quantity }) : storedItemFromFood(item, quantity);
+};
 
 // --- daily menus (placeholder foods), scaled per meal to hit a calorie goal ------------------------------
 type Meal = "breakfast" | "lunch" | "dinner" | "snacks";
@@ -55,10 +62,7 @@ const MENUS: Record<Meal, MenuItem[][]> = {
 };
 const SHARE: Record<Meal, number> = { breakfast: 0.25, lunch: 0.3, dinner: 0.3, snacks: 0.15 };
 
-const roundQty = (id: string, q: number) => {
-  const unit = food(id).servingUnit;
-  return unit === "piece" ? Math.max(0.5, Math.round(q * 2) / 2) : Math.max(5, Math.round(q / 5) * 5);
-};
+const roundQty = (id: string, q: number) => (COUNTED.has(id) ? Math.max(0.5, Math.round(q * 2) / 2) : Math.max(5, Math.round(q / 5) * 5));
 
 function buildMeal(meal: Meal, variant: number, goalKcal: number): StoredItem[] {
   const base = MENUS[meal][variant % MENUS[meal].length];
@@ -147,9 +151,9 @@ export function buildNutritionData(input: NutritionInput): NutritionData {
   // --- coach's own foods, recipe and a plan template --------------------------------------------------------------
   const clientFoodAuthor = input.clients.priya?.profileId;
   const foods: TablesInsert<"foods">[] = [
-    { id: stableId("food", "pancakes"), owner_coach_id: coachId, created_by: coachId, name: "Hayes high-protein pancakes", brand: "Hayes Coaching", serving_size: 1, serving_unit: "piece", kcal: 320, protein_g: 28, carbs_g: 36, fat_g: 7, fibre_g: 4, source: "coach", verified: true },
-    { id: stableId("food", "bowl"), owner_coach_id: coachId, created_by: coachId, name: "Chicken burrito bowl (350 g)", serving_size: 350, serving_unit: "g", kcal: 520, protein_g: 42, carbs_g: 55, fat_g: 14, fibre_g: 9, source: "coach", verified: true },
-    { id: stableId("food", "shake"), owner_coach_id: coachId, created_by: coachId, name: "Recovery shake", serving_size: 400, serving_unit: "mL", kcal: 280, protein_g: 35, carbs_g: 24, fat_g: 4, source: "coach", verified: false },
+    { id: stableId("food", "pancakes"), owner_coach_id: coachId, created_by: coachId, name: "Hayes high-protein pancakes", brand: "Hayes Coaching", serving_size: 60, serving_unit: "g", portions: [{ label: "pancake", amount: 60 }], kcal: 320, protein_g: 28, carbs_g: 36, fat_g: 7, fibre_g: 4, source: "coach", verified: true },
+    { id: stableId("food", "bowl"), owner_coach_id: coachId, created_by: coachId, name: "Chicken burrito bowl (350 g)", serving_size: 350, serving_unit: "g", portions: [{ label: "bowl", amount: 350 }], kcal: 520, protein_g: 42, carbs_g: 55, fat_g: 14, fibre_g: 9, source: "coach", verified: true },
+    { id: stableId("food", "shake"), owner_coach_id: coachId, created_by: coachId, name: "Recovery shake", serving_size: 400, serving_unit: "mL", portions: [{ label: "shake", amount: 400 }], kcal: 280, protein_g: 35, carbs_g: 24, fat_g: 4, source: "coach", verified: false },
   ];
   if (clientFoodAuthor) {
     foods.push({ id: stableId("food", "soup"), owner_coach_id: coachId, created_by: clientFoodAuthor, name: "Mum's lentil soup", serving_size: 300, serving_unit: "mL", kcal: 210, protein_g: 14, carbs_g: 30, fat_g: 4, fibre_g: 11, source: "client", verified: false });
@@ -250,7 +254,7 @@ export function buildNutritionData(input: NutritionInput): NutritionData {
 
     // A few favourites and one saved meal each.
     rows.favourites.push(
-      { client_id: info.clientId, provider: "placeholder", provider_food_id: "banana", name: food("banana").name, quantity: 1, unit: "piece" },
+      { client_id: info.clientId, provider: "placeholder", provider_food_id: "banana", name: food("banana").name, quantity: 118, unit: "g" },
       { client_id: info.clientId, provider: "placeholder", provider_food_id: "greek-yoghurt-0", name: food("greek-yoghurt-0").name, quantity: 170, unit: "g" },
       { client_id: info.clientId, provider: "placeholder", provider_food_id: "chicken-breast", name: food("chicken-breast").name, quantity: 150, unit: "g" },
     );

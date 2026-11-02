@@ -6,6 +6,7 @@ import { formAction, UserError } from "@/lib/actions/safe-action";
 import { hashInviteToken } from "@/lib/auth/invite-token";
 import { requireCoach } from "@/lib/auth/session";
 import { PRIVACY_NOTICE_VERSION } from "@/lib/config";
+import { logoPublicUrl } from "@/lib/brand/logo";
 import { issueInvite } from "@/lib/invites/issue";
 import { log } from "@/lib/logger";
 import { todayIn } from "@/lib/format/au";
@@ -13,6 +14,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { acceptInviteSchema } from "@/lib/validation/auth";
 import { clientIdSchema, createClientSchema } from "@/lib/validation/clients";
+
+/** The coach's logo and colour for the emails their clients get. */
+const emailBrand = (c: { coach: { business_name: string | null; brand_colour: string; logo_path: string | null }; profile: { full_name: string } }) => ({
+  logoUrl: logoPublicUrl(process.env.NEXT_PUBLIC_SUPABASE_URL, c.coach.logo_path),
+  colour: c.coach.brand_colour,
+  name: c.coach.business_name || c.profile.full_name,
+});
 
 const coachDisplayName = (c: { coach: { business_name: string | null }; profile: { full_name: string } }) =>
   c.coach.business_name || c.profile.full_name;
@@ -53,7 +61,7 @@ export const addClient = formAction<typeof createClientSchema, AddClientResult>(
       if (tagError) throw tagError;
     }
 
-    const invite = await issueInvite(supabase, { coachId: ctx.coach.id, coachName: coachDisplayName(ctx), client });
+    const invite = await issueInvite(supabase, { coachId: ctx.coach.id, coachName: coachDisplayName(ctx), brand: emailBrand(ctx), client });
     revalidatePath("/coach/clients");
     revalidatePath("/coach");
     return {
@@ -75,7 +83,7 @@ export const resendInvite = formAction<typeof clientIdSchema, AddClientResult>("
   if (!client) throw new UserError("Client not found.");
   if (client.profile_id) throw new UserError("This client has already joined.");
 
-  const invite = await issueInvite(supabase, { coachId: ctx.coach.id, coachName: coachDisplayName(ctx), client });
+  const invite = await issueInvite(supabase, { coachId: ctx.coach.id, coachName: coachDisplayName(ctx), brand: emailBrand(ctx), client });
   revalidatePath(`/coach/clients/${client_id}`);
   revalidatePath("/coach/clients");
   return {

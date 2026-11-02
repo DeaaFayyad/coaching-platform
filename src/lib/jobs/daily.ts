@@ -15,7 +15,8 @@ import { log } from "@/lib/logger";
 import { notify } from "@/lib/notifications/content";
 import { getEmailProvider } from "@/lib/notifications/email";
 import { createNotification } from "@/lib/notifications/service";
-import { digestEmail, type DigestLine } from "@/lib/notifications/templates";
+import { logoPublicUrl } from "@/lib/brand/logo";
+import { digestEmail, type DigestLine, type EmailBrand } from "@/lib/notifications/templates";
 import { screenAndFlag } from "@/lib/safety/raise";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -307,6 +308,17 @@ async function sendDigests(admin: Db, now: Date): Promise<Pick<DailyJobStats, "d
 
   const { data: profiles, error: profileError } = await admin.from("profiles").select("id, email, full_name, role").in("id", [...byRecipient.keys()]);
   if (profileError) throw profileError;
+  // A client's digest carries their own coach's logo and colour.
+  const brandOf = new Map<string, EmailBrand>();
+  const clientProfileIds = profiles.filter((p) => p.role === "client").map((p) => p.id);
+  if (clientProfileIds.length > 0) {
+    const { data: owners, error: ownersError } = await admin.from("clients").select("profile_id, coaches(logo_path, brand_colour, business_name)").in("profile_id", clientProfileIds);
+    if (ownersError) throw ownersError;
+    for (const o of owners ?? []) {
+      const coach = Array.isArray(o.coaches) ? o.coaches[0] : o.coaches;
+      if (o.profile_id && coach) brandOf.set(o.profile_id, { logoUrl: logoPublicUrl(process.env.NEXT_PUBLIC_SUPABASE_URL, coach.logo_path), colour: coach.brand_colour, name: coach.business_name });
+    }
+  }
   const provider = getEmailProvider();
   let digestsSent = 0;
   let digestsSkipped = 0;
@@ -324,7 +336,7 @@ async function sendDigests(admin: Db, now: Date): Promise<Pick<DailyJobStats, "d
     const lines: DigestLine[] = [...merged].map(([label, count]) => ({ label: count === 1 ? singular(label) : label, count }));
     if (lines.length === 0) continue;
 
-    const res = await provider.send(digestEmail({ to: p.email, appName: appName(), firstName: p.full_name.split(/\s+/)[0] || "there", lines, link: `${appUrl()}/${p.role}` }));
+    const res = await provider.send(digestEmail({ to: p.email, appName: appName(), firstName: p.full_name.split(/\s+/)[0] || "there", lines, link: `${appUrl()}/${p.role}`, brand: brandOf.get(p.id) }));
     if (res.ok) {
       digestsSent += 1;
       await admin.from("notifications").update({ emailed_at: now.toISOString() }).in("id", items.map((i) => i.id));

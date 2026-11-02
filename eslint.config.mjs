@@ -75,6 +75,29 @@ const eslintConfig = defineConfig([
       "jsx-a11y/no-autofocus": "warn",
     },
   },
+  {
+    // Dates reach people as DD/MM/YYYY (or "Tue 27/10"), never the database's ISO form. A value that looks like a date
+    // may not be dropped into the page as it is: it goes through formatDMY and friends in lib/format/au.
+    files: ["src/**/*.tsx"],
+    ignores: ["src/**/*.test.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXElement > JSXExpressionContainer > MemberExpression[property.name=/^(date|dateStr|day|log_date|logDate|measured_on|measuredOn|due_on|dueOn|performed_on|performedOn|taken_on|takenOn|achieved_on|achievedOn|week_start|weekStart|start_date|startDate|renewal_date|renewalDate|scoredOn|scored_on|loggedOn|effective_from|effectiveFrom)$/]",
+          message: "Format dates for display (formatDMY, formatWeekdayDM in lib/format/au) instead of rendering the ISO value.",
+        },
+        {
+          selector: "JSXElement > JSXExpressionContainer > Identifier[name=/^(date|dateStr|logDate|dueOn|takenOn|measuredOn|weekStart|startDate)$/]",
+          message: "Format dates for display (formatDMY, formatWeekdayDM in lib/format/au) instead of rendering the ISO value.",
+        },
+        {
+          selector: "JSXAttribute[name.name=/^(title|aria-label|alt|placeholder)$/] TemplateLiteral > MemberExpression[property.name=/^(date|dateStr|log_date|logDate|measured_on|due_on|dueOn|performed_on|taken_on|achieved_on|week_start|weekStart|start_date|startDate)$/]",
+          message: "Format dates for display (formatDMY, formatWeekdayDM in lib/format/au) instead of putting the ISO value in a label.",
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

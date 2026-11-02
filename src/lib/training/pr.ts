@@ -101,3 +101,48 @@ export function describePr(type: PrType, value: number): string {
   const kg = `${new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 }).format(value)} kg`;
   return type === "est_1rm" ? `Estimated 1RM: ${kg}` : `Heaviest lift: ${kg}`;
 }
+
+export interface RecordRow {
+  exerciseId: string;
+  type: PrType;
+  value: number;
+  achievedOn: string;
+}
+
+/** One exercise's latest records, with every kind it has set shown together. */
+export interface ExerciseRecord {
+  exerciseId: string;
+  /** The most recent date any of these was set. */
+  achievedOn: string;
+  maxWeight: number | null;
+  est1rm: number | null;
+  maxReps: number | null;
+}
+
+/**
+ * Records newest-first in, one row per exercise out (newest exercise first). "Heaviest lift" and "Estimated 1RM"
+ * for the same exercise are one thing to a person, so they share a row instead of listing the lift twice.
+ */
+export function groupRecordsByExercise(rows: RecordRow[]): ExerciseRecord[] {
+  const byExercise = new Map<string, ExerciseRecord>();
+  for (const r of rows) {
+    const g = byExercise.get(r.exerciseId) ?? { exerciseId: r.exerciseId, achievedOn: r.achievedOn, maxWeight: null, est1rm: null, maxReps: null };
+    if (r.achievedOn > g.achievedOn) g.achievedOn = r.achievedOn;
+    // The newest value of each kind wins (the input is newest first).
+    if (r.type === "max_weight" && g.maxWeight === null) g.maxWeight = r.value;
+    if (r.type === "est_1rm" && g.est1rm === null) g.est1rm = r.value;
+    if (r.type === "max_reps" && g.maxReps === null) g.maxReps = r.value;
+    byExercise.set(r.exerciseId, g);
+  }
+  return [...byExercise.values()].sort((a, b) => (a.achievedOn < b.achievedOn ? 1 : a.achievedOn > b.achievedOn ? -1 : 0));
+}
+
+/** "Heaviest 60 kg · Est. 1RM 68 kg" or "Most reps 12". */
+export function describeRecord(r: Pick<ExerciseRecord, "maxWeight" | "est1rm" | "maxReps">): string {
+  const kg = (v: number) => `${new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 }).format(v)} kg`;
+  const parts: string[] = [];
+  if (r.maxWeight !== null) parts.push(`Heaviest ${kg(r.maxWeight)}`);
+  if (r.est1rm !== null) parts.push(`Est. 1RM ${kg(r.est1rm)}`);
+  if (r.maxReps !== null) parts.push(`Most reps ${r.maxReps}`);
+  return parts.join(" · ");
+}

@@ -1,17 +1,22 @@
 import { ScaleIcon } from "lucide-react";
+import Link from "next/link";
 import { WeightChart } from "@/components/charts/weight-chart";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ProgressData } from "@/lib/data/progress";
 import { formatDMY } from "@/lib/format/au";
+import { nudgeHref } from "@/lib/messaging/nudges";
 import { METRIC_META } from "@/lib/progress/measurements";
 import { PhotoGallery } from "./photo-gallery";
 
 const signed = (v: number) => `${v > 0 ? "+" : ""}${new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 }).format(v)}`;
 
+export type ProgressViewer = { role: "client" } | { role: "coach"; clientId: string; clientName: string };
+
 /** Weight chart, measurement changes and photos. Used by the client's Progress tab and the coach's client page. */
-export function ProgressView({ data, canDeletePhotos }: { data: ProgressData; canDeletePhotos: boolean }) {
+export function ProgressView({ data, canDeletePhotos, viewer = { role: "client" } }: { data: ProgressData; canDeletePhotos: boolean; viewer?: ProgressViewer }) {
   const { series, trend, summaries, photos } = data;
   const logged = summaries.filter((s) => s.latest !== null && s.key !== "weight_kg");
 
@@ -27,7 +32,23 @@ export function ProgressView({ data, canDeletePhotos }: { data: ProgressData; ca
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {series.length === 0 ? <EmptyState icon={ScaleIcon} title="Log your first weigh-in" description="Weigh in the same way each time (first thing in the morning is best) and the chart fills in." className="p-6" /> : <WeightChart series={series} />}
+          {series.length > 0 ? (
+            <WeightChart series={series} />
+          ) : viewer.role === "coach" ? (
+            <EmptyState
+              icon={ScaleIcon}
+              title={`${viewer.clientName.split(/\s+/)[0]} hasn't logged a weigh-in yet`}
+              description="Their weight chart appears here once they do."
+              action={
+                <Button asChild variant="outline">
+                  <Link href={nudgeHref(viewer.clientId, "weigh_in")}>Nudge them to weigh in</Link>
+                </Button>
+              }
+              className="p-6"
+            />
+          ) : (
+            <EmptyState icon={ScaleIcon} title="Log your first weigh-in" description="Weigh in the same way each time (first thing in the morning is best) and the chart fills in." className="p-6" />
+          )}
         </CardContent>
       </Card>
 

@@ -88,3 +88,57 @@ describe("progress-photos bucket", () => {
     });
   });
 });
+
+describe("branding bucket and the coach's logo", () => {
+  const logo = (coachId: string, token = "abcdef0123456789") => `${coachId}/logo-${token}.png`;
+
+  it("is public (a logo must load in an email), small, and images only (no SVG)", async () => {
+    const b = (await db.query<{ public: boolean; file_size_limit: string; allowed_mime_types: string[] }>(`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'branding'`)).rows[0];
+    expect(b.public).toBe(true);
+    expect(Number(b.file_size_limit)).toBeLessThanOrEqual(1024 * 1024);
+    expect(b.allowed_mime_types).toEqual(["image/jpeg", "image/png", "image/webp"]);
+    expect(b.allowed_mime_types).not.toContain("image/svg+xml");
+  });
+
+  it("a coach can write only into the folder named after their own id", async () => {
+    await as(db, actorFor("coachA"), async (s) => {
+      expect((await s.attempt(`insert into storage.objects (bucket_id, name) values ('branding', $1)`, [logo(F.coachA)])).ok).toBe(true);
+      for (const name of [logo(F.coachB), `${F.clientA1}/logo.png`, "logo.png", `${F.coachA}x/logo.png`, `../${F.coachB}/logo.png`]) {
+        expect((await s.attempt(`insert into storage.objects (bucket_id, name) values ('branding', $1)`, [name])).ok, `should refuse ${name}`).toBe(false);
+      }
+    });
+  });
+
+  it("clients, strangers and anonymous visitors cannot write at all, even into a folder named after themselves", async () => {
+    for (const who of ["a1", "stranger"] as const) {
+      await as(db, actorFor(who), async (s) => {
+        const userId = who === "a1" ? F.a1 : F.stranger;
+        expect((await s.attempt(`insert into storage.objects (bucket_id, name) values ('branding', $1)`, [logo(userId)])).ok, who).toBe(false);
+      });
+    }
+    await as(db, { kind: "anon" }, async (s) => expect((await s.attempt(`insert into storage.objects (bucket_id, name) values ('branding', $1)`, [logo(F.coachA)])).ok).toBe(false));
+  });
+
+  it("a coach can replace and remove their own logo but not touch another coach's", async () => {
+    await db.exec(`insert into storage.objects (bucket_id, name) values ('branding', '${logo(F.coachA)}'), ('branding', '${logo(F.coachB)}') on conflict do nothing`);
+    await as(db, actorFor("coachA"), async (s) => {
+      expect(await s.count("storage.objects", `bucket_id = 'branding'`)).toBe(1); // sees only their own listing
+      const mine = await s.attempt(`delete from storage.objects where bucket_id = 'branding' and name = $1`, [logo(F.coachA)]);
+      expect(mine.affected).toBe(1);
+      const theirs = await s.attempt(`delete from storage.objects where bucket_id = 'branding' and name = $1`, [logo(F.coachB)]);
+      expect(theirs.affected).toBe(0);
+    });
+    await db.exec(`delete from storage.objects where bucket_id = 'branding'`);
+  });
+
+  it("a coach's logo_path must point inside their own folder, and the short name is short", async () => {
+    await as(db, actorFor("coachA"), async (s) => {
+      expect((await s.attempt(`update public.coaches set logo_path = $1 where id = $2`, [logo(F.coachA), F.coachA])).ok).toBe(true);
+      expect((await s.attempt(`update public.coaches set logo_path = $1 where id = $2`, [logo(F.coachB), F.coachA])).ok).toBe(false);
+      expect((await s.attempt(`update public.coaches set logo_path = $1 where id = $2`, ["https://evil.example/x.png", F.coachA])).ok).toBe(false);
+      expect((await s.attempt(`update public.coaches set short_name = 'Hayes Coaching' where id = $1`, [F.coachA])).ok).toBe(true);
+      expect((await s.attempt(`update public.coaches set short_name = $1 where id = $2`, ["x".repeat(31), F.coachA])).ok).toBe(false);
+      expect((await s.attempt(`update public.coaches set short_name = '' where id = $1`, [F.coachA])).ok).toBe(false);
+    });
+  });
+});

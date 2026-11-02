@@ -9,6 +9,8 @@ export const updateProfileSchema = z.object({
 
 export const updateBrandingSchema = z.object({
   business_name: optionalText(120),
+  /** What a client sees in the app header when the business name is too long for a phone. */
+  short_name: optionalText(30),
   brand_colour: z.string().trim().refine(isHexColour, "Use a colour like #0f766e"),
 });
 
@@ -16,3 +18,5 @@ export const updateBrandingSchema = z.object({
 export const deleteAccountSchema = z.object({
   confirm_email: z.string().trim().min(1, "Type your email address to confirm.").max(254),
 });
+
+export const setLogoSchema = z.object({ path: z.string().trim().min(1).max(200) });

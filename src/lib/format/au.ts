@@ -74,6 +74,15 @@ export function formatDMY(ymd: YMD | null | undefined): string {
   return `${m[3]}/${m[2]}/${m[1]}`;
 }
 
+/** "Tue 27/10" (or "Tuesday 27/10" when `long`): a day within the current stretch, where the year is obvious. */
+export function formatWeekdayDM(ymd: YMD | null | undefined, long = false): string {
+  if (!ymd) return "–";
+  const m = YMD_RE.exec(ymd);
+  if (!m) return "–";
+  const name = WEEKDAY_NAMES[weekdayMon0(ymd)];
+  return `${long ? name : name.slice(0, 3)} ${m[3]}/${m[2]}`;
+}
+
 /** "04/10/2026 9:05 am" in the given timezone. */
 export function formatDateTime(instant: Date | string | number | null | undefined, timeZone: string = DEFAULT_TIMEZONE): string {
   if (instant === null || instant === undefined) return "–";

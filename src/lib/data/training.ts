@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Enums, Tables } from "@/lib/db/types";
 import { pickLastSessions, type LastSessionSets } from "@/lib/training/last-session";
-import type { PrType } from "@/lib/training/pr";
+import { groupRecordsByExercise, type ExerciseRecord, type PrType } from "@/lib/training/pr";
 import { weekStatus, type SessionRef, type WeekStatus } from "@/lib/training/schedule";
 import { assembleTree, planWeeks, type ProgramTree } from "@/lib/training/tree";
 
@@ -127,17 +127,16 @@ export async function listSessions(supabase: Db, clientId: string, limit = 10): 
   const ids = sessions.map((s) => s.id);
   const [sets, prs] = await Promise.all([
     supabase.from("workout_sets").select("session_id").in("session_id", ids).eq("is_warmup", false),
-    supabase.from("personal_records").select("session_id").in("session_id", ids).eq("is_baseline", false),
+    supabase.from("personal_records").select("session_id, exercise_id").in("session_id", ids).eq("is_baseline", false),
   ]);
   if (sets.error) throw sets.error;
   if (prs.error) throw prs.error;
-  const count = (rows: { session_id: string }[]) => {
-    const m = new Map<string, number>();
-    for (const r of rows) m.set(r.session_id, (m.get(r.session_id) ?? 0) + 1);
-    return m;
-  };
-  const setCounts = count(sets.data);
-  const prCounts = count(prs.data);
+  const setCounts = new Map<string, number>();
+  for (const r of sets.data) setCounts.set(r.session_id, (setCounts.get(r.session_id) ?? 0) + 1);
+  // A "PR" to a person is a lift that went up, however many kinds of record (heaviest, estimated 1RM) it set.
+  const liftsWithPr = new Map<string, Set<string>>();
+  for (const r of prs.data) liftsWithPr.set(r.session_id, (liftsWithPr.get(r.session_id) ?? new Set()).add(r.exercise_id));
+  const prCounts = new Map([...liftsWithPr].map(([id, lifts]) => [id, lifts.size]));
   return sessions.map((s) => ({ ...s, setCount: setCounts.get(s.id) ?? 0, prCount: prCounts.get(s.id) ?? 0 }));
 }
 
@@ -339,7 +338,8 @@ export interface ClientTraining {
   tree: ProgramTree | null;
   week: WeekStatus | null;
   recent: SessionListItem[];
-  recentPrs: { id: string; exerciseName: string; type: PrType; value: number; previousValue: number | null; achievedOn: string }[];
+  /** One row per exercise, newest first, with the heaviest lift and estimated 1RM together. */
+  recentPrs: (ExerciseRecord & { exerciseName: string })[];
 }
 
 /** Active program + where the client is in it + recent sessions and PRs. Used by both the client's Train tab and the coach's client page. */
@@ -352,29 +352,23 @@ export async function getClientTraining(supabase: Db, clientId: string, today: s
     listSessions(supabase, clientId, 10),
     supabase
       .from("personal_records")
-      .select("id, exercise_id, type, value, previous_value, achieved_on")
+      .select("exercise_id, type, value, achieved_on")
       .eq("client_id", clientId)
       .eq("is_baseline", false)
       .order("achieved_on", { ascending: false })
       .order("created_at", { ascending: false })
-      .limit(6),
+      .limit(40),
   ]);
   if (prRows.error) throw prRows.error;
 
+  const grouped = groupRecordsByExercise(prRows.data.map((p) => ({ exerciseId: p.exercise_id, type: p.type, value: Number(p.value), achievedOn: p.achieved_on }))).slice(0, 6);
   const names = new Map<string, string>();
-  if (prRows.data.length > 0) {
-    const { data: ex, error: exError } = await supabase.from("exercises").select("id, name").in("id", [...new Set(prRows.data.map((p) => p.exercise_id))]);
+  if (grouped.length > 0) {
+    const { data: ex, error: exError } = await supabase.from("exercises").select("id, name").in("id", grouped.map((g) => g.exerciseId));
     if (exError) throw exError;
     for (const e of ex) names.set(e.id, e.name);
   }
-  const recentPrs = prRows.data.map((p) => ({
-    id: p.id,
-    exerciseName: names.get(p.exercise_id) ?? "Exercise",
-    type: p.type,
-    value: Number(p.value),
-    previousValue: p.previous_value === null ? null : Number(p.previous_value),
-    achievedOn: p.achieved_on,
-  }));
+  const recentPrs = grouped.map((g) => ({ ...g, exerciseName: names.get(g.exerciseId) ?? "Exercise" }));
 
   if (!loaded || !loaded.program.start_date) {
     return { program: null, tree: null, week: null, recent, recentPrs };

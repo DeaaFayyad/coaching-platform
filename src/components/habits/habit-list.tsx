@@ -9,21 +9,28 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { logHabit } from "@/lib/actions/habits";
 import type { HabitView } from "@/lib/data/habits";
+import { formatWeekdayDM, WEEKDAY_NAMES, weekdayMon0 } from "@/lib/format/au";
 import { cn } from "@/lib/utils";
 
 const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 });
 
-/** Seven dots, oldest to newest: filled when the habit was met that day. */
+/** The last seven days, oldest to newest: a tick when the habit was met, a ring when something was logged, with the weekday under each. */
 export function WeekStrip({ grid, name }: { grid: HabitView["grid"]; name: string }) {
   return (
-    <ol className="flex gap-1.5" aria-label={`${name}: last 7 days`}>
-      {grid.map((g) => (
-        <li key={g.date} className={cn("size-3 rounded-full border", g.met ? "border-primary bg-primary" : g.value !== null ? "border-primary/50 bg-primary/20" : "border-muted-foreground/40")} title={`${g.date}: ${g.value ?? "not logged"}`}>
-          <span className="sr-only">
-            {g.date}: {g.met ? "done" : g.value !== null ? "logged, target not reached" : "not logged"}
-          </span>
-        </li>
-      ))}
+    <ol className="flex gap-2" aria-label={`${name}: last 7 days`}>
+      {grid.map((g) => {
+        const state = g.met ? "done" : g.value !== null ? "logged, target not reached" : "not logged";
+        return (
+          <li key={g.date} className="flex flex-col items-center gap-0.5" aria-label={`${formatWeekdayDM(g.date, true)}: ${state}`} title={`${formatWeekdayDM(g.date)}: ${state}`}>
+            <span aria-hidden className={cn("flex size-4 items-center justify-center rounded-full border", g.met ? "border-primary bg-primary text-primary-foreground" : g.value !== null ? "border-primary/60 bg-primary/15" : "border-muted-foreground/40")}>
+              {g.met ? <CheckIcon className="size-3" /> : null}
+            </span>
+            <span aria-hidden className="text-[10px] leading-none text-muted-foreground">
+              {WEEKDAY_NAMES[weekdayMon0(g.date)][0]}
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

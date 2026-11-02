@@ -17,6 +17,7 @@ import type { QuickPick, SavedMealView } from "@/lib/data/nutrition";
 import type { FoodItem } from "@/lib/nutrition/providers/types";
 import { MEAL_LABEL, unitLabel, type MealType } from "@/lib/nutrition/types";
 import { BarcodeScanner } from "./barcode-scanner";
+import { PortionFields } from "./portion-fields";
 import { FoodSearch } from "./food-search";
 import { QuantityPanel } from "./quantity-panel";
 
@@ -121,6 +122,7 @@ function CreateFoodForm({ onCreated }: { onCreated: (item: FoodItem) => void }) 
           </select>
         </div>
       </div>
+      <PortionFields idPrefix="new-food-portion" />
       <p className="-mb-1 text-xs text-muted-foreground">Nutrition per serving size above:</p>
       {field("kcal", "Calories (kcal)", { required: true, inputMode: "decimal" })}
       <div className="grid grid-cols-3 gap-2">
@@ -173,9 +175,9 @@ export function AddFoodSheet({
     router.refresh();
   }
 
-  function addFood(item: Pick<FoodItem, "provider" | "providerFoodId">, quantity: number) {
+  function addFood(item: Pick<FoodItem, "provider" | "providerFoodId">, quantity: number, portion?: { label: string; count: number }) {
     startTransition(async () => {
-      const res = await callAction(addFoodEntry({ date, meal, ref: { provider: item.provider as "custom" | "placeholder", id: item.providerFoodId }, quantity }));
+      const res = await callAction(addFoodEntry({ date, meal, ref: { provider: item.provider as "custom" | "placeholder", id: item.providerFoodId }, quantity, portion }));
       if (res) done(`Added to ${mealName}`);
     });
   }
@@ -230,7 +232,7 @@ export function AddFoodSheet({
               actionLabel={`Add to ${mealName}`}
               pending={pending}
               onBack={() => setView({ kind: "tabs" })}
-              onConfirm={(q) => addFood(view.item, q)}
+              onConfirm={(q, portion) => addFood(view.item, q, portion)}
               favourite={favKeys.has(key(view.item))}
               onToggleFavourite={() => flipFavourite(view.item)}
             />

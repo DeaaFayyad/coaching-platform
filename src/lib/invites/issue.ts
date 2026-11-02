@@ -5,7 +5,7 @@ import type { Database, Tables } from "@/lib/db/types";
 import { appName, getPublicEnv } from "@/lib/env";
 import { log } from "@/lib/logger";
 import { getEmailProvider } from "@/lib/notifications/email";
-import { inviteEmail } from "@/lib/notifications/templates";
+import { inviteEmail, type EmailBrand } from "@/lib/notifications/templates";
 
 export interface IssuedInvite {
   url: string;
@@ -18,9 +18,9 @@ export interface IssuedInvite {
  */
 export async function issueInvite(
   supabase: SupabaseClient<Database>,
-  params: { coachId: string; coachName: string; client: Pick<Tables<"clients">, "id" | "full_name" | "email" | "profile_id"> },
+  params: { coachId: string; coachName: string; brand?: EmailBrand; client: Pick<Tables<"clients">, "id" | "full_name" | "email" | "profile_id"> },
 ): Promise<IssuedInvite> {
-  const { coachId, coachName, client } = params;
+  const { coachId, coachName, client, brand } = params;
   if (client.profile_id) throw new Error("client_already_joined");
 
   const { error: revokeError } = await supabase
@@ -49,6 +49,7 @@ export async function issueInvite(
       coachName,
       clientFirstName: client.full_name.split(/\s+/)[0] ?? client.full_name,
       link: url,
+      brand,
     }),
   );
   if (!result.ok) log.info("invite.email_not_sent", { reason: result.reason });

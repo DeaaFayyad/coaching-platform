@@ -11,15 +11,17 @@ const q = (id: string, partial: Omit<Question, "id" | "help" | "config" | "requi
 /** The starter form every new coach gets. Short on purpose: a weekly check-in should take under 5 minutes. */
 export const DEFAULT_FORM_NAME = "Weekly check-in";
 
+/** The number of questions the builder suggests staying at or under. The starter form is within it. */
+export const SUGGESTED_MAX_QUESTIONS = 8;
+
 export const DEFAULT_QUESTIONS: Question[] = [
   q("weight", { type: "number", label: "Morning weight", help: "Same time and conditions each week if you can.", config: { unit: "kg", linked_metric: "weight_kg" } }),
   q("energy", { type: "scale", label: "Energy levels this week", required: true, config: { min: 1, max: 10, minLabel: "Drained", maxLabel: "Great" } }),
   q("sleep", { type: "scale", label: "Sleep quality", required: true, config: { min: 1, max: 10, minLabel: "Poor", maxLabel: "Great" } }),
   q("stress", { type: "scale", label: "Stress levels", required: true, config: { min: 1, max: 10, minLabel: "Calm", maxLabel: "Overwhelmed" } }),
   q("plan", { type: "scale", label: "How closely did you follow your nutrition plan?", required: true, config: { min: 1, max: 10, minLabel: "Barely", maxLabel: "Spot on" } }),
-  q("sessions", { type: "number", label: "Training sessions completed", help: "Out of the sessions planned.", config: { min: 0, max: 14 } }),
+  // No "sessions completed" and no photo question: the app already knows the first from logged workouts, and photos live in Progress.
   q("pain", { type: "text", label: "Any pain, niggles or injuries?", help: "Tell us even if it seems small." }),
   q("wins", { type: "text", label: "What went well this week?" }),
   q("struggles", { type: "text", label: "What was hard, or where do you want help?" }),
-  q("photo", { type: "photo", label: "Progress photo (optional)" }),
 ];

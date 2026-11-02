@@ -195,3 +195,18 @@ describe("free-typed number fields", () => {
     expect(parseNumberText("0")).toBe(0);
   });
 });
+
+describe("the starter form", () => {
+  it("is within the number of questions the builder itself recommends", async () => {
+    const { DEFAULT_QUESTIONS, SUGGESTED_MAX_QUESTIONS } = await import("./defaults");
+    expect(DEFAULT_QUESTIONS.length).toBeLessThanOrEqual(SUGGESTED_MAX_QUESTIONS);
+    expect(SUGGESTED_MAX_QUESTIONS).toBeLessThan(10);
+  });
+  it("does not ask what the app already knows, and every question has a unique id", async () => {
+    const { DEFAULT_QUESTIONS } = await import("./defaults");
+    const ids = DEFAULT_QUESTIONS.map((q) => q.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).not.toContain("sessions");
+    expect(ids).not.toContain("photo");
+  });
+});

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/lib/db/types";
+import { parsePortions } from "../portions";
 import { tokens } from "./placeholder";
 import type { FoodItem, FoodProvider, SearchOptions } from "./types";
 
@@ -24,6 +25,7 @@ export function rowToItem(row: Tables<"foods">): FoodItem {
       sugarG: n(row.sugar_g),
       sodiumMg: n(row.sodium_mg),
     },
+    portions: parsePortions(row.portions),
     source: row.source,
     verified: row.verified,
   };

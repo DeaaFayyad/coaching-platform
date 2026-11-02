@@ -12,7 +12,7 @@ import type { FoodItem, FoodProvider } from "./types";
 
 const item = (over: Partial<FoodItem>): FoodItem => ({
   provider: "custom", providerFoodId: "x", name: "Food", brand: null, barcode: null, servingSize: 100, servingUnit: "g",
-  nutrients: { kcal: 100, proteinG: 5, carbsG: 10, fatG: 3, fibreG: null, sugarG: null, sodiumMg: null }, source: "coach", verified: false, ...over,
+  nutrients: { kcal: 100, proteinG: 5, carbsG: 10, fatG: 3, fibreG: null, sugarG: null, sodiumMg: null }, portions: [], source: "coach", verified: false, ...over,
 });
 
 describe("placeholder data", () => {
@@ -140,5 +140,43 @@ describe("TBC markers (project requirement)", () => {
   it("the README has a TBC section about the food database", () => {
     const readme = fs.readFileSync(path.resolve(__dirname, "../../../../README.md"), "utf8");
     expect(readme).toMatch(/^##+ .*Food database.*TBC/im);
+  });
+});
+
+describe("placeholder foods use a gram/mL basis with named portions", () => {
+  it("every food is quoted per 100 g or 100 mL (or a fixed serving of a supplement), never per 'piece'", () => {
+    for (const p of PLACEHOLDER_FOODS) expect(p.unit, p.id).not.toBe("piece");
+  });
+
+  it("household measures are portions, not part of the food's name", () => {
+    for (const p of PLACEHOLDER_FOODS) {
+      expect(p.name, p.id).not.toMatch(/\d+\s?(g|mL)\b/);
+      expect(p.name, p.id).not.toMatch(/\b\d+ (scoop|bar|slice|biscuits?)\b/i);
+    }
+  });
+
+  it("offers the portions people actually use, with the right weights", () => {
+    const portion = (id: string, label: string) => PLACEHOLDER_FOODS.find((p) => p.id === id)?.portions.find((x) => x.label === label)?.amount;
+    expect(portion("whey-protein-scoop", "scoop")).toBe(30);
+    expect(portion("banana", "medium banana")).toBe(118);
+    expect(portion("protein-bar", "bar")).toBe(60);
+    expect(portion("egg-whole", "large egg")).toBe(55);
+    expect(portion("milk-full-cream", "cup")).toBe(250);
+  });
+
+  it("restating a per-piece food per 100 g keeps one piece's calories", () => {
+    const whey = PLACEHOLDER_FOODS.find((p) => p.id === "whey-protein-scoop")!;
+    const scoop = whey.portions[0];
+    expect(Math.round((whey.kcal * scoop.amount) / whey.servingSize)).toBe(110);
+    const banana = PLACEHOLDER_FOODS.find((p) => p.id === "banana")!;
+    expect(Math.round((banana.kcal * 118) / 100)).toBe(105);
+  });
+
+  it("portion names are unique per food, the first is the default, and every amount is positive", () => {
+    for (const p of PLACEHOLDER_FOODS) {
+      expect(new Set(p.portions.map((x) => x.label)).size, p.id).toBe(p.portions.length);
+      for (const x of p.portions) expect(x.amount, `${p.id} ${x.label}`).toBeGreaterThan(0);
+    }
+    expect(PLACEHOLDER_FOODS.find((p) => p.id === "banana")!.portions[0].label).toBe("medium banana");
   });
 });

@@ -21,7 +21,7 @@ function readPublic() {
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
     NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME || "FitnessApp",
-    NEXT_PUBLIC_FEATURE_BARCODE: process.env.NEXT_PUBLIC_FEATURE_BARCODE || "0",
+    NEXT_PUBLIC_FEATURE_BARCODE: process.env.NEXT_PUBLIC_FEATURE_BARCODE || "1",
   };
 }
 
@@ -56,7 +56,8 @@ export function appName(): string {
 }
 
 export function barcodeFeatureEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_FEATURE_BARCODE === "1";
+  // On unless explicitly turned off with NEXT_PUBLIC_FEATURE_BARCODE=0 (D-111).
+  return process.env.NEXT_PUBLIC_FEATURE_BARCODE !== "0";
 }
 
 /** Public base URL of the app (no trailing slash), for links in emails. Never throws. */

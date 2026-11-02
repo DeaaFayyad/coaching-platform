@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describePr, detectPrs, estimate1RM, foldBests, type LoggedSet } from "./pr";
+import { describePr, describeRecord, detectPrs, estimate1RM, foldBests, groupRecordsByExercise, type LoggedSet } from "./pr";
 
 const SQUAT = "ex-squat";
 const PULLUP = "ex-pullup";
@@ -115,5 +115,32 @@ describe("describePr", () => {
     expect(describePr("max_weight", 102.5)).toBe("Heaviest lift: 102.5 kg");
     expect(describePr("est_1rm", 119.2)).toBe("Estimated 1RM: 119.2 kg");
     expect(describePr("max_reps", 12)).toBe("Most reps: 12");
+  });
+});
+
+describe("recent records, one row per exercise", () => {
+  const rows = [
+    { exerciseId: "squat", type: "est_1rm" as const, value: 68, achievedOn: "2026-10-27" },
+    { exerciseId: "squat", type: "max_weight" as const, value: 60, achievedOn: "2026-10-27" },
+    { exerciseId: "bench", type: "max_weight" as const, value: 35, achievedOn: "2026-10-20" },
+    { exerciseId: "squat", type: "est_1rm" as const, value: 65, achievedOn: "2026-10-13" },
+    { exerciseId: "pullup", type: "max_reps" as const, value: 9, achievedOn: "2026-10-06" },
+  ];
+
+  it("lists each exercise once, with the heaviest lift and the estimated 1RM together, newest first", () => {
+    const g = groupRecordsByExercise(rows);
+    expect(g.map((x) => x.exerciseId)).toEqual(["squat", "bench", "pullup"]);
+    expect(g[0]).toEqual({ exerciseId: "squat", achievedOn: "2026-10-27", maxWeight: 60, est1rm: 68, maxReps: null });
+    expect(g[1]).toMatchObject({ maxWeight: 35, est1rm: null });
+  });
+
+  it("takes the newest value of each kind when there are several", () => {
+    expect(groupRecordsByExercise(rows)[0].est1rm).toBe(68); // not the older 65
+  });
+
+  it("describes a row in words a person would use", () => {
+    expect(describeRecord({ maxWeight: 60, est1rm: 68, maxReps: null })).toBe("Heaviest 60 kg · Est. 1RM 68 kg");
+    expect(describeRecord({ maxWeight: null, est1rm: null, maxReps: 9 })).toBe("Most reps 9");
+    expect(describeRecord({ maxWeight: 102.5, est1rm: null, maxReps: null })).toBe("Heaviest 102.5 kg");
   });
 });

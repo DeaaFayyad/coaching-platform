@@ -11,7 +11,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { logPlanMeal } from "@/lib/actions/diary";
 import type { PlanDay } from "@/lib/data/nutrition";
 import { mealTypeFromName } from "@/lib/nutrition/meal-name";
-import { MEAL_LABEL, unitLabel } from "@/lib/nutrition/types";
+import { MEAL_LABEL } from "@/lib/nutrition/types";
+import { planDayLabel } from "@/lib/nutrition/day-label";
+import { amountText } from "@/lib/nutrition/portions";
 
 const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 0 });
 
@@ -27,8 +29,7 @@ export function PlanCard({ planId, planName, day, date, readOnly = false }: { pl
           <ClipboardListIcon className="size-5 text-primary" aria-hidden /> {planName}
         </CardTitle>
         <CardDescription>
-          {day.name}
-          {day.day_type ? ` · ${day.day_type === "training" ? "training day" : "rest day"}` : ""}
+          {planDayLabel(day.name, day.day_type)}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -49,7 +50,7 @@ export function PlanCard({ planId, planName, day, date, readOnly = false }: { pl
                 <ul className="grid gap-0.5 text-sm text-muted-foreground">
                   {m.items.map((i) => (
                     <li key={i.id}>
-                      {i.name} · {nf.format(i.quantity)} {unitLabel(i.unit, i.quantity)}
+                      {i.name} · {amountText({ quantity: i.quantity, unit: i.unit, portionLabel: i.portion_label, portionCount: i.portion_count })}
                     </li>
                   ))}
                 </ul>

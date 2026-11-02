@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MEALS } from "@/lib/nutrition/types";
+import { MAX_PORTIONS, portionRowProblems } from "@/lib/nutrition/portions";
 import { storedItemSchema } from "@/lib/nutrition/stored-item";
 import { SERVING_UNITS } from "@/lib/nutrition/types";
 import { emptyToUndefined, optionalNumber, optionalText, optionalYmd, requiredText, uuidField, ymdField } from "./common";
@@ -22,6 +23,8 @@ export const addEntrySchema = z.object({
   meal,
   ref: foodRefSchema,
   quantity: z.number().gt(0, "Enter an amount").max(100000),
+  /** The amount was entered as a count of a named portion. The server looks the portion up on the food and works out the quantity itself. */
+  portion: z.object({ label: z.string().trim().min(1).max(40), count: z.number().gt(0).max(1000) }).optional(),
 });
 
 export const quickEntrySchema = z.object({
@@ -55,7 +58,10 @@ export const deleteSavedMealSchema = z.object({ id: uuidField });
 export const logPlanMealSchema = z.object({ plan_id: uuidField, day_id: uuidField, meal_id: uuidField, date: ymdField, meal });
 
 // --- foods (forms) --------------------------------------------------------------------------------------
-export const foodFormSchema = z.object({
+const toList = (v: unknown) => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
+
+export const foodFormSchema = z
+  .object({
   name: requiredText(120, "Name"),
   brand: optionalText(80),
   barcode: z.preprocess(emptyToUndefined, z.string().trim().regex(/^[0-9]{6,14}$/, "Digits only, 6 to 14 long").optional()),
@@ -68,7 +74,13 @@ export const foodFormSchema = z.object({
   fibre_g: optionalNumber(0, 2000),
   sugar_g: optionalNumber(0, 2000),
   sodium_mg: optionalNumber(0, 200000),
-});
+  // Named portions arrive as two parallel lists of inputs, one pair per row.
+  portion_label: z.preprocess(toList, z.array(z.string().max(40)).max(MAX_PORTIONS)),
+  portion_amount: z.preprocess(toList, z.array(z.string().max(12)).max(MAX_PORTIONS)),
+  })
+  .superRefine((v, ctx) => {
+    for (const [field, message] of portionRowProblems(v.portion_label, v.portion_amount, v.serving_unit)) ctx.addIssue({ code: "custom", path: [field], message });
+  });
 export const updateFoodSchema = foodFormSchema.extend({ id: uuidField });
 export const verifyFoodSchema = z.object({ id: uuidField, verified: z.preprocess((v) => v === "true" || v === true, z.boolean()) });
 export const deleteFoodSchema = z.object({ id: uuidField });

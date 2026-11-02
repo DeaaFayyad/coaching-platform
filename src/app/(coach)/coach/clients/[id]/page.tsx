@@ -137,7 +137,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
 
       {tab === "training" ? <TrainingTab clientId={id} clientName={client.full_name} today={today} /> : null}
       {tab === "nutrition" ? <NutritionTab clientId={id} clientName={client.full_name} today={today} weekParam={query.week} /> : null}
-      {tab === "progress" ? <ProgressTab clientId={id} /> : null}
+      {tab === "progress" ? <ProgressTab clientId={id} clientName={client.full_name} /> : null}
       {tab === "habits" ? <HabitsTab clientId={id} today={today} /> : null}
       {tab === "checkins" ? <CheckInsTab clientId={id} today={today} joined={joined} /> : null}
     </div>
@@ -169,9 +169,9 @@ async function NutritionTab({ clientId, clientName, today, weekParam }: { client
   );
 }
 
-async function ProgressTab({ clientId }: { clientId: string }) {
+async function ProgressTab({ clientId, clientName }: { clientId: string; clientName: string }) {
   const data = await getProgress(await createClient(), clientId);
-  return <ProgressView data={data} canDeletePhotos={false} />;
+  return <ProgressView data={data} canDeletePhotos={false} viewer={{ role: "coach", clientId, clientName }} />;
 }
 
 async function HabitsTab({ clientId, today }: { clientId: string; today: string }) {

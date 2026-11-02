@@ -245,8 +245,6 @@ export function buildCheckInData(input: CheckInInput): CheckInSeedData {
       const weigh = weights.filter((w) => w.measured_on <= plan.dueOn && w.measured_on >= addDays(plan.dueOn, -3) && w.weight_kg != null).sort((a, b) => (a.measured_on < b.measured_on ? 1 : -1))[0];
       if (weigh?.weight_kg != null) answers.push(num("weight", Number(weigh.weight_kg)));
       answers.push(num("energy", scale(m.energy)), num("sleep", scale(m.sleep)), num("stress", scale(m.stress)), num("plan", scale(m.plan)));
-      const planned = c.archetype === "new" ? 3 : 4;
-      answers.push(num("sessions", Math.max(0, Math.min(planned + 1, Math.round(planned * (m.plan / 8.5) + (rand() - 0.5))))));
       const pool = POOLS.pain[c.archetype === "consistent" ? "consistent" : c.archetype === "steady" ? "steady" : "default"];
       const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
       answers.push(text("pain", plan.texts.pain ?? pick(pool)), text("wins", plan.texts.wins ?? pick(POOLS.wins)), text("struggles", plan.texts.struggles ?? pick(POOLS.struggles)));

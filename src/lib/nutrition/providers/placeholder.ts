@@ -11,6 +11,7 @@ export function placeholderToItem(p: PlaceholderFood): FoodItem {
     servingSize: p.servingSize,
     servingUnit: p.unit,
     nutrients: { kcal: p.kcal, proteinG: p.proteinG, carbsG: p.carbsG, fatG: p.fatG, fibreG: p.fibreG ?? null, sugarG: p.sugarG ?? null, sodiumMg: null },
+    portions: p.portions,
     // Every placeholder item is, by rule, unverified placeholder data.
     source: "placeholder",
     verified: false,

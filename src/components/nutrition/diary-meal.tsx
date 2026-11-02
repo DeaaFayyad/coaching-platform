@@ -12,12 +12,12 @@ import { Label } from "@/components/ui/label";
 import { copyDay, deleteEntry, saveMeal, updateEntry } from "@/lib/actions/diary";
 import type { QuickPick, SavedMealView } from "@/lib/data/nutrition";
 import type { DiaryEntry } from "@/lib/nutrition/entries";
+import { amountText } from "@/lib/nutrition/portions";
 import { MEAL_LABEL, MEALS, unitLabel, type MealType, type Nutrients } from "@/lib/nutrition/types";
 import { addDays } from "@/lib/format/au";
 import { AddFoodSheet } from "./add-food-sheet";
 
 const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 0 });
-const nf1 = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 });
 
 function EditEntryDialog({ entry, open, onOpenChange }: { entry: DiaryEntry; open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter();
@@ -101,7 +101,7 @@ function EntryRow({ entry, readOnly }: { entry: DiaryEntry; readOnly?: boolean }
       <span className="min-w-0 flex-1 text-left">
         <span className="block truncate font-medium">{entry.name}</span>
         <span className="block truncate text-xs text-muted-foreground">
-          {entry.isQuickAdd ? "Quick add" : `${nf1.format(entry.quantity)} ${unitLabel(entry.unit, entry.quantity)}`} · P {nf.format(n.proteinG)} · C {nf.format(n.carbsG)} · F {nf.format(n.fatG)}
+          {entry.isQuickAdd ? "Quick add" : amountText(entry)} · P {nf.format(n.proteinG)} · C {nf.format(n.carbsG)} · F {nf.format(n.fatG)}
         </span>
         {entry.flagged ? (
           <span className="mt-1 flex items-start gap-1 text-xs text-amber-700 dark:text-amber-300">

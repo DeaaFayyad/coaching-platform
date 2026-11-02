@@ -9,7 +9,7 @@ import { requireClient } from "@/lib/auth/session";
 import { getClientTraining } from "@/lib/data/training";
 import { formatDMY, WEEKDAY_NAMES, weekdayMon0, todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
-import { describePr } from "@/lib/training/pr";
+import { describeRecord } from "@/lib/training/pr";
 import type { DayState } from "@/lib/training/schedule";
 import { cn } from "@/lib/utils";
 
@@ -98,10 +98,10 @@ export default async function TrainPage() {
           <CardContent>
             <ul className="grid gap-2 text-sm">
               {recentPrs.map((p) => (
-                <li key={p.id} className="flex flex-wrap justify-between gap-x-3">
+                <li key={p.exerciseId} className="flex flex-wrap justify-between gap-x-3">
                   <span className="font-medium">{p.exerciseName}</span>
                   <span className="text-muted-foreground">
-                    {describePr(p.type, p.value)} · {formatDMY(p.achievedOn)}
+                    {describeRecord(p)} · {formatDMY(p.achievedOn)}
                   </span>
                 </li>
               ))}
@@ -127,8 +127,8 @@ export default async function TrainPage() {
                   </span>
                   <span className="flex items-center gap-2">
                     {s.prCount > 0 ? (
-                      <Badge>
-                        <TrophyIcon aria-hidden /> {s.prCount}
+                      <Badge aria-label={`${s.prCount} personal ${s.prCount === 1 ? "record" : "records"}`}>
+                        <TrophyIcon aria-hidden /> {s.prCount} {s.prCount === 1 ? "PR" : "PRs"}
                       </Badge>
                     ) : null}
                     <ChevronRightIcon className="size-5 text-muted-foreground" aria-hidden />

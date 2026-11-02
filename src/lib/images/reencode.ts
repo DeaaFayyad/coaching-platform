@@ -43,3 +43,49 @@ export async function reencodeImage(file: File, quality = 0.85): Promise<Blob> {
   if (!blob) throw new ImageError("We couldn't process that image.");
   return blob;
 }
+
+/**
+ * Re-encode a logo in the browser: scaled to fit 512 px, redrawn onto a fresh canvas (so the file holds pixels and
+ * nothing else: no metadata, no embedded script), and saved as PNG, falling back to WebP then JPEG until it is small
+ * enough. SVG is not accepted: it can carry script. Browser-only.
+ */
+export async function reencodeLogo(file: File, maxEdge = 512, maxBytes = 480_000): Promise<{ blob: Blob; mime: "image/png" | "image/webp" | "image/jpeg" }> {
+  if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) throw new ImageError("Use a PNG, JPEG or WebP image (SVG isn't supported).");
+  if (file.size > MAX_INPUT_BYTES) throw new ImageError("That image is too large. Choose one under 25 MB.");
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new ImageError("We couldn't read that image. Try a PNG or JPEG.");
+  }
+  const { width, height } = fitWithin(bitmap.width, bitmap.height, maxEdge);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    bitmap.close();
+    throw new ImageError("Your browser can't process images.");
+  }
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  const toBlob = (type: string, quality?: number) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+  const png = await toBlob("image/png");
+  if (png && png.size <= maxBytes) return { blob: png, mime: "image/png" };
+  const webp = await toBlob("image/webp", 0.9);
+  if (webp && webp.type === "image/webp" && webp.size <= maxBytes) return { blob: webp, mime: "image/webp" };
+  // JPEG has no transparency: paint white behind it so a see-through logo doesn't turn black.
+  const flat = document.createElement("canvas");
+  flat.width = width;
+  flat.height = height;
+  const flatCtx = flat.getContext("2d");
+  if (flatCtx) {
+    flatCtx.fillStyle = "#ffffff";
+    flatCtx.fillRect(0, 0, width, height);
+    flatCtx.drawImage(canvas, 0, 0);
+  }
+  const jpeg = await new Promise<Blob | null>((resolve) => (flatCtx ? flat : canvas).toBlob(resolve, "image/jpeg", 0.85));
+  if (jpeg && jpeg.size <= maxBytes) return { blob: jpeg, mime: "image/jpeg" };
+  throw new ImageError("That logo is too detailed to shrink enough. Try a simpler image.");
+}
