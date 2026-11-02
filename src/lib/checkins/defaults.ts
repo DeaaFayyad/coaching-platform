@@ -23,5 +23,11 @@ export const DEFAULT_QUESTIONS: Question[] = [
   // No "sessions completed" and no photo question: the app already knows the first from logged workouts, and photos live in Progress.
   q("pain", { type: "text", label: "Any pain, niggles or injuries?", help: "Tell us even if it seems small." }),
   q("wins", { type: "text", label: "What went well this week?" }),
-  q("struggles", { type: "text", label: "What was hard, or where do you want help?" }),
+  // The specific one: a general "how was your week" gets a general answer. Naming meals, days and sessions, and saying
+  // plainly that a slip is useful information, is what gets the real answer.
+  q("struggles", {
+    type: "text",
+    label: "Was there a meal, day or session that didn't go to plan? What happened?",
+    help: "Anything that didn't go to plan is useful to your coach, not a mark against you. Say where you'd like help too.",
+  }),
 ];

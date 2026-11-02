@@ -263,14 +263,19 @@ async function draftWeeklyDigests(admin: Db, coaches: Map<string, CoachInfo>, no
  */
 async function safetySweep(admin: Db, now: Date): Promise<number> {
   const since = new Date(now.getTime() - SWEEP_HOURS * 3600_000).toISOString();
-  const [answers, messages, clients] = await Promise.all([
+  const [answers, messages, clients, journal, quick] = await Promise.all([
     admin.from("check_in_answers").select("check_in_id, client_id, value_text").eq("question_type", "text").gte("created_at", since).limit(20000),
     admin.from("messages").select("id, client_id, body").eq("sender_role", "client").gte("created_at", since).limit(20000),
     admin.from("clients").select("id, coach_id, full_name").limit(10000),
+    // Only what the client chose to share. A note marked "Just for me" is never read here: it can't flag anyone to the coach.
+    admin.from("journal_entries").select("id, client_id, body").eq("visibility", "coach").gte("created_at", since).limit(20000),
+    admin.from("quick_logs").select("id, client_id, note").eq("visibility", "coach").not("note", "is", null).gte("created_at", since).limit(20000),
   ]);
   if (answers.error) throw answers.error;
   if (messages.error) throw messages.error;
   if (clients.error) throw clients.error;
+  if (journal.error) throw journal.error;
+  if (quick.error) throw quick.error;
   const clientById = new Map(clients.data.map((c) => [c.id, c]));
 
   const byCheckIn = new Map<string, { clientId: string; texts: string[] }>();
@@ -294,6 +299,15 @@ async function safetySweep(admin: Db, now: Date): Promise<number> {
       sources += 1;
     }
   }
+  // Shared notes: urgent categories only (an injury waits for the coach to read it at release, see D-126).
+  for (const [rows, sourceType] of [[journal.data.map((j) => ({ id: j.id, clientId: j.client_id, text: j.body })), "journal"], [quick.data.map((q) => ({ id: q.id, clientId: q.client_id, text: q.note })), "quick_log"]] as const) {
+    for (const r of rows) {
+      const c = clientById.get(r.clientId);
+      if (!c) continue;
+      await screenAndFlag({ coachId: c.coach_id, clientId: r.clientId, clientName: c.full_name, sourceType, sourceId: r.id, texts: [r.text], urgentOnly: true });
+      sources += 1;
+    }
+  }
   return sources;
 }
 
@@ -307,6 +321,7 @@ const DIGEST_LABELS: Record<string, [string, string]> = {
   attention_flag: ["client who needs a personal follow-up", "clients who need a personal follow-up"],
   digest_ready: ["weekly summary from your coach", "weekly summaries from your coach"],
   client_left: ["client who deleted their account", "clients who deleted their account"],
+  help_now: ["client who asked for help now", "clients who asked for help now"],
 };
 
 async function sendDigests(admin: Db, now: Date): Promise<Pick<DailyJobStats, "digestsSent" | "digestsSkipped">> {

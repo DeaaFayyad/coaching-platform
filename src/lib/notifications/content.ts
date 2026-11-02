@@ -3,7 +3,7 @@
  * the rule is simple and tested: names and counts only. Never a message's text, a check-in answer, or why a
  * client was flagged. A coach's phone lock screen or a shared mailbox must not show health information.
  */
-export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left"] as const;
+export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left", "quick_log_nudge", "help_now"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export interface NotificationContent {
@@ -72,6 +72,22 @@ export const notify = {
     title: `${firstName(clientName)} deleted their account`,
     body: "Their data has been permanently removed.",
     link: "/coach/clients",
+  }),
+
+  /** The evening nudge. In-app only (it is never part of the summary email). Warm, short, and says nothing that could feel like a mark. */
+  quickLogNudge: (): NotificationContent => ({
+    type: "quick_log_nudge",
+    title: "How did today go?",
+    body: "Ten seconds, and you choose who reads it.",
+    link: "/client/log",
+  }),
+
+  /** The client used "I need help now". Says only that; what they wrote is in the message thread, behind sign-in. */
+  helpNow: (clientName: string, clientId: string): NotificationContent => ({
+    type: "help_now",
+    title: `${firstName(clientName)} asked for help now`,
+    body: "",
+    link: `/coach/messages?client=${clientId}`,
   }),
 
   /** Deliberately says nothing about WHY. The coach sees the reason inside the app, behind sign-in. */

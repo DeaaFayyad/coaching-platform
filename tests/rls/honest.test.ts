@@ -198,3 +198,42 @@ describe("logging an off day changes nothing anywhere else", () => {
     });
   });
 });
+
+describe("a client can learn when their coach reads what they share, and only that", () => {
+  const release = (s: Session) => s.query<{ r: string }>(`select public.my_journal_release() as r`);
+
+  it("tells a client the setting of their own coach, whatever it is", async () => {
+    await as(db, SUPER, async (s) => {
+      await s.query(`update public.coach_settings set journal_release = 'at_check_in' where coach_id = $1`, [F.coachA]);
+      await s.become(actorFor("a1"));
+      expect((await release(s)).rows[0].r).toBe("at_check_in");
+      await s.become(SUPER);
+      await s.query(`update public.coach_settings set journal_release = 'immediately' where coach_id = $1`, [F.coachA]);
+      await s.become(actorFor("a1"));
+      expect((await release(s)).rows[0].r).toBe("immediately");
+      // A client of a different coach is not told A's setting.
+      await s.become(actorFor("b1"));
+      expect((await release(s)).rows[0].r).toBe("at_check_in");
+      await s.become(SUPER);
+      await s.query(`update public.coach_settings set journal_release = 'at_check_in' where coach_id = $1`, [F.coachA]);
+    });
+  });
+
+  it("gives a coach, a stranger or an anonymous visitor nothing to learn from", async () => {
+    await as(db, actorFor("coachA"), async (s) => expect((await release(s)).rows[0].r).toBe("at_check_in"));
+    await as(db, actorFor("stranger"), async (s) => expect((await release(s)).rows[0].r).toBe("at_check_in"));
+    await as(db, { kind: "anon" }, async (s) => expect((await s.attempt(`select public.my_journal_release()`)).ok).toBe(false));
+  });
+});
+
+describe("deleting a client's account removes what they wrote (quick logs, journal, preferences, events)", () => {
+  it("cascades from the client row, private entries included", async () => {
+    await as(db, SUPER, async (s) => {
+      const tables = ["quick_logs", "journal_entries", "hub_preferences", "milestones", "hub_notes", "recaps", "recap_shares", "analytics_events"];
+      const before = await Promise.all(tables.map((t) => s.count(`public.${t}`, `client_id = '${F.clientA1}'`)));
+      expect(before[0] + before[1]).toBeGreaterThan(1); // there is something to remove, a private entry among it
+      await s.query(`delete from public.clients where id = $1`, [F.clientA1]);
+      for (const t of tables) expect(await s.count(`public.${t}`, `client_id = '${F.clientA1}'`), t).toBe(0);
+    });
+  });
+});

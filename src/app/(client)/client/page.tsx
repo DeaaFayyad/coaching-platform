@@ -5,6 +5,7 @@ import { HabitList } from "@/components/habits/habit-list";
 import { StatsRow } from "@/components/ai/digest-card";
 import { InstallPromptLoader } from "@/components/pwa/install-prompt-loader";
 import { StartSessionButton } from "@/components/client/start-session-button";
+import { NewMilestoneCard, QuickLogCard, SupportRow } from "@/components/honest/today-cards";
 import { CalorieRing, MacroBar } from "@/components/nutrition/macro-widgets";
 import { MetricsForm } from "@/components/progress/metrics-form";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,7 @@ import { getDayView } from "@/lib/data/nutrition";
 import { getClientTraining } from "@/lib/data/training";
 import type { DigestStats } from "@/lib/digests/types";
 import { addDays, formatDMY, relativeDayLabel, todayIn } from "@/lib/format/au";
+import type { LogState } from "@/lib/honest/constants";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Today" };
@@ -26,7 +28,7 @@ export default async function ClientTodayPage() {
   const today = todayIn(ctx.profile.timezone);
   const firstName = ctx.client.full_name.split(/\s+/)[0];
 
-  const [training, day, habits, weighedToday, checkIn, digest] = await Promise.all([
+  const [training, day, habits, weighedToday, checkIn, digest, loggedToday, newMilestones] = await Promise.all([
     getClientTraining(supabase, ctx.client.id, today),
     getDayView(supabase, ctx.client.id, today),
     getHabits(supabase, ctx.client.id, today),
@@ -34,6 +36,8 @@ export default async function ClientTodayPage() {
     getPendingCheckIn(supabase, ctx.client.id, today),
     // RLS only ever lets a client read a digest their coach has approved.
     supabase.from("weekly_digests").select("week_start, headline, wins, focus, stats, ai_assisted").eq("client_id", ctx.client.id).eq("status", "approved").gte("week_start", addDays(today, -20)).order("week_start", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("quick_logs").select("training, nutrition").eq("client_id", ctx.client.id).eq("log_date", today).maybeSingle(),
+    supabase.from("milestones").select("title").eq("client_id", ctx.client.id).is("seen_at", null).order("achieved_on", { ascending: false }).limit(3),
   ]);
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
@@ -68,6 +72,8 @@ export default async function ClientTodayPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      <NewMilestoneCard titles={(newMilestones.data ?? []).map((m) => m.title)} />
 
       {digest.data ? (
         <Card>
@@ -111,7 +117,7 @@ export default async function ClientTodayPage() {
             <>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-lg font-semibold">{nextDay.name}</p>
-                <Badge variant={nextDay.state === "missed" ? "destructive" : "secondary"}>{nextDay.state === "due_today" ? "Today" : nextDay.state === "in_progress" ? "In progress" : nextDay.state === "missed" ? "Missed" : "Up next"}</Badge>
+                <Badge variant="secondary">{nextDay.state === "due_today" ? "Today" : nextDay.state === "in_progress" ? "In progress" : nextDay.state === "missed" ? "Still to do" : "Up next"}</Badge>
               </div>
               <StartSessionButton dayId={nextDay.dayId}>{nextDay.state === "in_progress" ? "Resume workout" : "Start workout"}</StartSessionButton>
             </>
@@ -123,6 +129,8 @@ export default async function ClientTodayPage() {
           </Link>
         </CardContent>
       </Card>
+
+      <QuickLogCard today={loggedToday.data ? { training: loggedToday.data.training as LogState | null, nutrition: loggedToday.data.nutrition as LogState | null } : null} coachName={ctx.coachName} />
 
       <Card>
         <CardHeader>
@@ -154,6 +162,8 @@ export default async function ClientTodayPage() {
           <HabitList habits={habits} date={today} />
         </CardContent>
       </Card>
+
+      <SupportRow coachName={ctx.coachName} />
 
       {weighedToday.data?.weight_kg == null ? (
         <Card>

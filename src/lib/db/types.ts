@@ -2565,6 +2565,10 @@ export type Database = {
         };
         Returns: number;
       };
+      my_journal_release: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       nutrition_day_totals: {
         Args: {
           p_client_ids: string[];

@@ -59,6 +59,8 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
               <li>Your coach sees what you log: workouts, food, weight, photos, check-ins and messages. Other clients never do.</li>
               <li>We collect only what coaching needs. Photos and measurements are optional.</li>
               <li>Your data is stored in Australia (Sydney). Emails never contain your health information.</li>
+              <li>You can log how each day went and write notes for your coach. They read what you share once you send your check-in, or sooner if they have chosen that (the app always tells you which). Anything you mark &ldquo;Just for me&rdquo; is never visible to your coach or to any AI tool.</li>
+              <li>If something you write suggests you may be at risk, such as thoughts of harming yourself or punishing yourself over food, we show you support numbers straight away (Lifeline 13 11 14, or 000). If you shared it with your coach, they are told you may need a personal follow-up. If you kept it to yourself, they are not told unless you choose to tell them. This app is a coaching tool, not a crisis service.</li>
               <li>{aiClientSentence}</li>
               <li>You can export or delete all your data at any time from your account page.</li>
             </ul>

@@ -23,6 +23,8 @@ interface Props {
   coachName: string;
   questions: Question[];
   today: string;
+  /** Answers the app already knows (this week's weigh-in), used only when there is no saved draft on this device. */
+  initialAnswers?: Answers;
 }
 
 type Answers = Record<string, AnswerInput>;
@@ -34,7 +36,7 @@ interface Draft {
 const draftKey = (id: string) => `checkin-draft:${id}`;
 
 /** Drafts live only on this device (never on the server), so a coach never sees half-finished answers. */
-function loadDraft(id: string): Draft {
+function loadDraft(id: string, initialAnswers: Answers = {}): Draft {
   try {
     const raw = window.localStorage.getItem(draftKey(id));
     if (raw) {
@@ -44,7 +46,7 @@ function loadDraft(id: string): Draft {
   } catch {
     // storage blocked or corrupt: start fresh
   }
-  return { answers: {}, step: 0 };
+  return { answers: initialAnswers, step: 0 };
 }
 
 function saveDraft(id: string, draft: Draft) {
@@ -78,9 +80,9 @@ function describe(q: Question, a: AnswerInput | undefined): string {
   return answer.value_text ?? "";
 }
 
-export function CheckInWizard({ checkInId, clientId, coachName, questions, today }: Props) {
+export function CheckInWizard({ checkInId, clientId, coachName, questions, today, initialAnswers }: Props) {
   const router = useRouter();
-  const [draft, setDraft] = useState<Draft>(() => loadDraft(checkInId));
+  const [draft, setDraft] = useState<Draft>(() => loadDraft(checkInId, initialAnswers));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, startSubmit] = useTransition();
   const heading = useRef<HTMLHeadingElement>(null);

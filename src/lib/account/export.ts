@@ -18,6 +18,8 @@ const LIMIT = 20000;
 const BY_CLIENT = [
   "body_metrics", "progress_photos", "habits", "habit_logs", "daily_logs", "food_log_entries", "favourite_foods", "saved_meals",
   "nutrition_targets", "workout_sessions", "workout_sets", "personal_records", "check_ins", "check_in_answers", "threads", "messages", "weekly_digests",
+  // The progress hub and honest check-ins: everything the client wrote, including notes marked "Just for me" (theirs to take with them).
+  "quick_logs", "journal_entries", "hub_preferences", "milestones", "hub_notes", "recaps", "recap_shares",
 ] as const;
 
 export interface ExportResult {
@@ -82,6 +84,7 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
     "- data.json: everything below in one file.",
     "- csv/*.csv: one spreadsheet per kind of data (open them in Excel, Numbers or Sheets).",
     "- photos/ and message-photos/: your progress photos and the photos you and your coach sent each other.",
+    "- Your quick logs and journal notes are in there too, including any you marked \"Just for me\". They are yours.",
     "",
     "What is not in this file",
     "- Your coach's own private notes, planning and records about you, and any summaries or scores they generated. Those belong to your coach's records; ask them if you'd like a copy.",

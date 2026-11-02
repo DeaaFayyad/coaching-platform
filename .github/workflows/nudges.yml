@@ -1,0 +1,27 @@
+name: Evening nudge
+
+# The evening "How did today go?" reminder needs something that runs every hour (Vercel's free plan only schedules daily
+# jobs). Add the same two repository secrets as the daily job:
+#   APP_URL      the address of your deployed app, e.g. https://coach.example.com.au
+#   CRON_SECRET  the same value as the app's CRON_SECRET
+# Safe to run twice: each client is nudged at most once a day. Without this workflow the rest of the app works as normal
+# and only the reminder is missing.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the nudge job
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::notice::APP_URL and CRON_SECRET are not set as repository secrets, so there is nothing to call. See the README."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 55 -X POST -H "Authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/cron/nudges"

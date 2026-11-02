@@ -4,7 +4,12 @@ import { DeleteAccountForm } from "@/components/client/delete-account-form";
 import { ChangePasswordForm, ProfileForm } from "@/components/shared/account-forms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ReminderForm } from "@/components/honest/reminder-form";
 import { aiClientSentence } from "@/lib/ai/disclosure";
+import { getReleaseView } from "@/lib/data/honest";
+import { sealingExplanation, SUPPORT } from "@/lib/honest/constants";
+import { createClient } from "@/lib/supabase/server";
+import { todayIn } from "@/lib/format/au";
 import { logout } from "@/lib/actions/auth";
 import { requireClient } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/format/au";
@@ -16,6 +21,11 @@ export const maxDuration = 60;
 export default async function ClientAccountPage() {
   const ctx = await requireClient();
   const { profile, user } = ctx;
+  const db = await createClient();
+  const [release, prefs] = await Promise.all([
+    getReleaseView(db, ctx.client.id, { today: todayIn(profile.timezone), timeZone: profile.timezone }),
+    db.from("hub_preferences").select("quick_log_time, quick_log_nudges").eq("client_id", ctx.client.id).maybeSingle(),
+  ]);
 
   return (
     <div className="grid gap-5">
@@ -37,6 +47,26 @@ export default async function ClientAccountPage() {
         </CardHeader>
         <CardContent>
           <ChangePasswordForm />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Notes, logs and support</CardTitle>
+          <CardDescription>How what you write is shared, and what happens if you tell us something hard.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 text-sm">
+          <ul className="list-disc space-y-1.5 pl-5 text-muted-foreground">
+            <li>{sealingExplanation(release.mode)}</li>
+            <li>Anything you mark &ldquo;Just for me&rdquo; can&apos;t be read by your coach or by any AI tool.</li>
+            <li>
+              If what you write suggests you may be at risk, we show you support numbers right away ({SUPPORT.lifeline.name} {SUPPORT.lifeline.phone}, or {SUPPORT.emergency.phone}). If you shared it, your coach is told you may need a personal follow-up. If you kept it to yourself, they&apos;re not told unless you choose to tell them.
+            </li>
+            <li>&ldquo;I need help now&rdquo; goes to your coach straight away.</li>
+            <li>This app is a coaching tool, not a crisis service.</li>
+            <li>Your notes and logs are included when you download your data, and deleted when you delete your account.</li>
+          </ul>
+          <ReminderForm time={prefs.data?.quick_log_time ?? "19:30"} enabled={prefs.data?.quick_log_nudges ?? true} />
         </CardContent>
       </Card>
 

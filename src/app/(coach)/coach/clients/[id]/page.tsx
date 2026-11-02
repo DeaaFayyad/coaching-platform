@@ -10,6 +10,8 @@ import { ClientSummary } from "@/components/coach/client-summary";
 import { getClientOverview } from "@/lib/data/overview";
 import { getHub } from "@/lib/data/hub";
 import { Hub } from "@/components/hub/hub";
+import { ClientNotes } from "@/components/coach/client-notes";
+import { listSharedNotes, quickLogActivity } from "@/lib/data/honest";
 import { parseRange } from "@/lib/stats/range";
 import { ReviewBadge } from "@/components/coach/review-badge";
 import { ClientNutrition } from "@/components/coach/client-nutrition";
@@ -30,7 +32,7 @@ import { getHabits } from "@/lib/data/habits";
 import { getActivePlan, getWeekView, loadTargetRows } from "@/lib/data/nutrition";
 import { getProgress } from "@/lib/data/progress";
 import { getClientTraining } from "@/lib/data/training";
-import { formatDMY, isYmd, todayIn, weekStart } from "@/lib/format/au";
+import { addDays, formatDMY, isYmd, todayIn, weekStart } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { uuidField } from "@/lib/validation/common";
@@ -76,6 +78,16 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       ? await getHub(supabase, { clientId: id, viewer: "coach", firstName: client.full_name.split(/\s+/)[0], coachName: ctx.coach.business_name || ctx.profile.full_name, startDate: client.start_date, today, range: parseRange(query.range) })
       : null;
 
+  // What the client has shared and the seal has let through. RLS decides; nothing sealed or private comes back.
+  const notes =
+    tab === "overview" && joined
+      ? await Promise.all([
+          listSharedNotes(supabase, id, `${addDays(today, -21)}T00:00:00Z`),
+          quickLogActivity(supabase, [id], addDays(today, -6)),
+          supabase.from("coach_settings").select("journal_release").eq("coach_id", ctx.coach.id).maybeSingle(),
+        ])
+      : null;
+
   return (
     <div className="grid gap-6">
       <div>
@@ -116,6 +128,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       {tab === "overview" ? (
         <>
           {overview ? <ClientSummary o={overview} today={today} firstName={client.full_name.split(/\s+/)[0]} /> : null}
+          {notes ? <ClientNotes firstName={client.full_name.split(/\s+/)[0]} journal={notes[0].journal} quickLogs={notes[0].quickLogs} activity={notes[1].get(id)} release={notes[2].data?.journal_release === "immediately" ? "immediately" : "at_check_in"} /> : null}
           {hub ? <Hub d={hub} basePath={`/coach/clients/${id}`} /> : null}
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>

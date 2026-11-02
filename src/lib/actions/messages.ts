@@ -3,7 +3,7 @@
 import { rethrowDb } from "@/lib/actions/db-errors";
 import { jsonAction, UserError } from "@/lib/actions/safe-action";
 import { requireUser, requireClient, requireCoach } from "@/lib/auth/session";
-import { ATTACHMENT_BUCKET, toViews } from "@/lib/data/messages";
+import { ATTACHMENT_BUCKET, ensureThread, toViews } from "@/lib/data/messages";
 import { notify } from "@/lib/notifications/content";
 import { createNotification } from "@/lib/notifications/service";
 import { screenAndFlag } from "@/lib/safety/raise";
@@ -34,19 +34,11 @@ export const sendMessage = jsonAction("sendMessage", sendMessageSchema, async ({
   if (attachment_path && !attachment_path.toLowerCase().startsWith(`${p.clientId.toLowerCase()}/`)) throw new UserError("That attachment isn't yours.");
 
   // One thread per client, created on the first message.
-  let threadId: string | undefined;
-  const existing = await supabase.from("threads").select("id").eq("client_id", p.clientId).maybeSingle();
-  if (existing.error) rethrowDb(existing.error);
-  threadId = existing.data?.id;
-  if (!threadId) {
-    const created = await supabase.from("threads").insert({ coach_id: p.coachId, client_id: p.clientId }).select("id").single();
-    if (created.error?.code === "23505") {
-      threadId = (await supabase.from("threads").select("id").eq("client_id", p.clientId).single()).data?.id;
-    } else if (created.error) {
-      rethrowDb(created.error, "You can't message this person.");
-    } else {
-      threadId = created.data.id;
-    }
+  let threadId: string | null;
+  try {
+    threadId = await ensureThread(supabase, p.coachId, p.clientId);
+  } catch (e) {
+    rethrowDb(e as { code?: string }, "You can't message this person.");
   }
   if (!threadId) throw new UserError("You can't message this person.");
 

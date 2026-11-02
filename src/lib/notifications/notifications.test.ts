@@ -12,6 +12,8 @@ const all = (): NotificationContent[] => [
   notify.newMessageToClient("Sam Coach"),
   notify.attentionFlag("Olivia Brown", ID),
   notify.clientLeft("Jo Citizen"),
+  notify.quickLogNudge(),
+  notify.helpNow("Mia Thompson", ID),
 ];
 
 describe("notification content", () => {
@@ -40,6 +42,21 @@ describe("notification content", () => {
     expect(notify.checkInDue.length).toBe(0);
     expect(notify.newMessageToCoach.length).toBe(2);
     expect(notify.attentionFlag.length).toBe(2);
+    expect(notify.quickLogNudge.length).toBe(0);
+    expect(notify.helpNow.length).toBe(2);
+  });
+
+  it("the evening nudge is warm and never names a streak, a miss or a number", () => {
+    const n = notify.quickLogNudge();
+    expect(`${n.title} ${n.body}`).not.toMatch(/streak|miss|behind|lose|lost|broke|\d{2,}|don't forget|haven't/i);
+    expect(n.link).toBe("/client/log");
+  });
+
+  it("help-now says who, and nothing about what they wrote", () => {
+    const n = notify.helpNow("Mia Thompson", ID);
+    expect(n.title).toBe("Mia asked for help now");
+    expect(n.body).toBe("");
+    expect(n.link).toBe(`/coach/messages?client=${ID}`);
   });
 });
 

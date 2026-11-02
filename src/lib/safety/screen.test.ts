@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_SCREEN_CHARS, mergeHits, normalise, screenText, screenTexts, type SafetyCategory } from "./screen";
+import { supportLevel, supportLines } from "./support";
+import { supportAfterWriting } from "./writing";
 
 const cats = (text: string): SafetyCategory[] => screenText(text).map((h) => h.category);
 
@@ -176,5 +178,89 @@ describe("robustness", () => {
   it("only reads the first part of a huge text", () => {
     expect(normalise("x".repeat(MAX_SCREEN_CHARS + 500)).length).toBe(MAX_SCREEN_CHARS);
     expect(cats(`${"x ".repeat(MAX_SCREEN_CHARS)} suicide`)).toEqual([]); // beyond the cap: documented limit
+  });
+});
+
+describe("punishing or making up for food (the journal and quick-log brief)", () => {
+  it.each([
+    "I'm going to skip dinner tomorrow to make up for it",
+    "I need to make up for what I ate",
+    "had to burn off the calories with an extra run",
+    "I'll work it off, what I ate today was too much",
+    "I have to earn my dinner",
+    "I don't deserve to eat after that",
+    "I'm punishing myself with cardio",
+    "ate way too much so I'll eat nothing tomorrow",
+    "double cardio to cancel out the binge",
+    "skipping meals tonight as punishment",
+    "compensating for the cheat meal",
+    "cancelling out the calories somehow",
+    "paying for what I ate",
+  ])("flags %j as disordered eating, and never lets a negation hide it", (text) => {
+    expect(cats(text)).toContain("disordered_eating");
+    expect(cats(`not really, but ${text}`)).toContain("disordered_eating");
+  });
+
+  it.each([
+    "I'll make up for the missed session on Saturday",
+    "made up for it with an extra leg day",
+    "I want to earn a promotion at work",
+    "burned a lot of calories on that hike, so I'm hungry",
+    "skipped the gym today",
+    "had a big dinner and felt great",
+    "my coach said don't make up for lost sessions by doubling up",
+  ])("does not flag ordinary training talk: %j", (text) => {
+    expect(cats(text)).not.toContain("disordered_eating");
+  });
+});
+
+describe("what a client is shown when they write something heavy", () => {
+  it("shows Lifeline and 000 for self-harm, whatever else is in the text", () => {
+    const level = supportLevel(screenText("my knee hurts and I want to die"));
+    expect(level).toBe("crisis");
+    expect(supportLines("crisis").map((l) => l.phone)).toEqual(["13 11 14", "000"]);
+  });
+
+  it("offers eating support for eating-related text, and nothing for an ordinary note or an injury", () => {
+    expect(supportLevel(screenText("I keep making myself sick after dinner"))).toBe("eating");
+    expect(supportLines("eating")[0].phone).toBe("1800 33 4673");
+    expect(supportLevel(screenText("slept badly and my knee hurts"))).toBeNull();
+    expect(supportLevel([])).toBeNull();
+  });
+
+  it("picks crisis over eating when both are present", () => {
+    expect(supportLevel(screenText("I binge and I want to die"))).toBe("crisis");
+  });
+});
+
+describe("what happens to a note after it is saved", () => {
+  it("never flags the coach about a note marked 'Just for me', but still shows the client support", async () => {
+    let flagged = 0;
+    const level = await supportAfterWriting({ text: "I want to die", visibility: "private", flag: async () => (flagged++, []) });
+    expect(level).toBe("crisis");
+    expect(flagged).toBe(0);
+  });
+
+  it("flags a shared note, and shows the client what the flag found", async () => {
+    const seen: string[] = [];
+    const level = await supportAfterWriting({
+      text: "I keep making myself sick after dinner",
+      visibility: "coach",
+      flag: async (t) => {
+        seen.push(t);
+        return screenText(t);
+      },
+    });
+    expect(seen).toEqual(["I keep making myself sick after dinner"]);
+    expect(level).toBe("eating");
+  });
+
+  it("does nothing for an empty note or an ordinary one", async () => {
+    let flagged = 0;
+    const flag = async (t: string) => (flagged++, screenText(t));
+    expect(await supportAfterWriting({ text: null, visibility: "coach", flag })).toBeNull();
+    expect(await supportAfterWriting({ text: "   ", visibility: "private", flag })).toBeNull();
+    expect(await supportAfterWriting({ text: "Good week, legs are sore", visibility: "coach", flag })).toBeNull();
+    expect(flagged).toBe(1); // only the ordinary shared note reached the flagger
   });
 });

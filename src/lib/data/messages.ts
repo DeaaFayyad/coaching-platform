@@ -10,6 +10,17 @@ export { ATTACHMENT_BUCKET };
 const SIGNED_URL_SECONDS = 600;
 const RECENT_FOR_PREVIEW = 400;
 
+/** The one thread for a coach and client pair, created on the first message. Returns null if the caller may not create it. */
+export async function ensureThread(db: Db, coachId: string, clientId: string): Promise<string | null> {
+  const existing = await db.from("threads").select("id").eq("client_id", clientId).maybeSingle();
+  if (existing.error) throw existing.error;
+  if (existing.data) return existing.data.id;
+  const created = await db.from("threads").insert({ coach_id: coachId, client_id: clientId }).select("id").single();
+  if (created.error?.code === "23505") return (await db.from("threads").select("id").eq("client_id", clientId).single()).data?.id ?? null;
+  if (created.error) throw created.error;
+  return created.data.id;
+}
+
 export interface ThreadSummary {
   clientId: string;
   clientName: string;

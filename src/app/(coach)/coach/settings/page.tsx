@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AiSettingsForm } from "@/components/ai/ai-settings-form";
 import { BrandingForm, ChangePasswordForm, ProfileForm } from "@/components/shared/account-forms";
+import { JournalReleaseForm } from "@/components/coach/journal-release-form";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { aiConfig } from "@/lib/ai/config";
@@ -19,6 +20,7 @@ export default async function CoachSettingsPage() {
   const db = await createClient();
   const [ai, usage] = await Promise.all([getAiSettings(db, coach.id), usageSummary(db, coach.id)]);
   const config = aiConfig();
+  const { data: release } = await db.from("coach_settings").select("journal_release").eq("coach_id", coach.id).maybeSingle();
   return (
     <>
       <PageHeader title="Settings" />
@@ -48,6 +50,26 @@ export default async function CoachSettingsPage() {
           </CardHeader>
           <CardContent>
             <BrandingForm businessName={coach.business_name} shortName={coach.short_name} brandColour={coach.brand_colour} logoUrl={logoPublicUrl(process.env.NEXT_PUBLIC_SUPABASE_URL, coach.logo_path)} coachId={coach.id} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Honest check-ins</CardTitle>
+            <CardDescription>Clients can log how each day went and write notes for you. Here is how that works, and what they are told.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-5">
+            <JournalReleaseForm current={release?.journal_release === "immediately" ? "immediately" : "at_check_in"} />
+            <div className="grid gap-2 rounded-xl bg-muted/50 p-3 text-sm">
+              <p className="font-medium">What your clients are told</p>
+              <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                <li>Anything marked &ldquo;Just for me&rdquo; can&apos;t be read by you or by any AI tool, whichever option you choose.</li>
+                <li>If what they write suggests they may be at risk (self-harm, an eating disorder, or punishing themselves over food), they are shown support numbers straight away: Lifeline 13 11 14 and 000.</li>
+                <li>If they shared it with you, you get a &ldquo;needs a personal follow-up&rdquo; alert, with no detail in the alert itself. If they kept it to themselves, you aren&apos;t told, but they are offered a one-tap way to let you know they could use a conversation.</li>
+                <li>&ldquo;I need help now&rdquo; goes to you straight away and doesn&apos;t wait for a check-in.</li>
+                <li>This app is a coaching tool, not a crisis service, and says so.</li>
+              </ul>
+            </div>
           </CardContent>
         </Card>
 

@@ -86,6 +86,8 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/c
 
 The Today dashboard calculates any missing risk scores itself (in a few requests, not one set per client), so the demo works before the first run.
 
+**The evening reminder needs an hourly job (optional).** The daily job above is enough for everything except the evening "How did today go?" nudge, which has to run every hour so it can arrive at each client's own chosen time. Vercel's free plan only schedules daily jobs, so the repo includes `.github/workflows/nudges.yml` (hourly, same two secrets as above) that calls `/api/cron/nudges` with the same `CRON_SECRET`. Without it nothing breaks; clients just don't get the reminder. To try it by hand: `curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/nudges` (it only sends during the hour from each client's chosen time, so `sent: 0` outside the evening is normal).
+
 ### 6. AI assistant (optional)
 
 The app works fully without AI. To try it:

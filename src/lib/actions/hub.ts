@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { rethrowDb } from "@/lib/actions/db-errors";
 import { jsonAction, UserError } from "@/lib/actions/safe-action";
+import { recordEvent } from "@/lib/analytics/record";
 import { requireClient, requireCoach, requireUser } from "@/lib/auth/session";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { celebrateSchema, markSeenSchema, pinNoteSchema, savePreferencesSchema, trackEventSchema } from "@/lib/validation/hub";
@@ -60,12 +61,6 @@ export const celebrateMilestone = jsonAction("celebrateMilestone", celebrateSche
   if (sent) await recordEvent("coach_congrats_sent", client_id);
   revalidatePath("/coach");
 });
-
-async function recordEvent(name: (typeof import("@/lib/validation/hub"))["EVENT_NAMES"][number], clientId: string | undefined, props: Record<string, string | number | boolean> = {}) {
-  const supabase = await supabaseServer();
-  // Best effort: a missed event must never get in anyone's way.
-  await supabase.from("analytics_events").insert({ client_id: clientId ?? null, name, props });
-}
 
 /** Our own usage events (no third party). The details are small flat values the schema limits; never text anyone wrote. */
 export const trackEvent = jsonAction("trackEvent", trackEventSchema, async ({ name, client_id, props }) => {

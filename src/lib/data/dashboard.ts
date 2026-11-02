@@ -23,7 +23,7 @@ export interface FlagRow {
   clientId: string;
   clientName: string;
   category: SafetyCategory;
-  sourceType: "check_in" | "message";
+  sourceType: "check_in" | "message" | "journal" | "quick_log";
   sourceId: string;
   createdAt: string;
 }
@@ -188,7 +188,7 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
   return {
     counts,
     attention: flags.data
-      .map((f) => ({ id: f.id, clientId: f.client_id, clientName: nameOf.get(f.client_id) ?? "Client", category: f.category as SafetyCategory, sourceType: f.source_type as "check_in" | "message", sourceId: f.source_id, createdAt: f.created_at }))
+      .map((f) => ({ id: f.id, clientId: f.client_id, clientName: nameOf.get(f.client_id) ?? "Client", category: f.category as SafetyCategory, sourceType: f.source_type as FlagRow["sourceType"], sourceId: f.source_id, createdAt: f.created_at }))
       .sort((a, b) => rank(a.category) - rank(b.category)),
     atRisk,
     riskCoverage: {

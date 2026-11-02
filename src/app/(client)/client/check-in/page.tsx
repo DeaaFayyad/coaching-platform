@@ -5,7 +5,11 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireClient } from "@/lib/auth/session";
+import { WeekSummaryCard } from "@/components/honest/week-summary-card";
 import { getPendingCheckIn, listClientCheckIns } from "@/lib/data/checkins";
+import { getWeekSummary } from "@/lib/data/honest";
+import { getClientTraining } from "@/lib/data/training";
+import { prefillAnswers } from "@/lib/honest/specifics";
 import { formatDMY, relativeDayLabel, todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,6 +20,9 @@ export default async function ClientCheckInPage() {
   const supabase = await createClient();
   const today = todayIn(ctx.profile.timezone);
   const [pending, history] = await Promise.all([getPendingCheckIn(supabase, ctx.client.id, today), listClientCheckIns(supabase, ctx.client.id, 12)]);
+  // What the app already knows about their week, so they do not have to remember it (and can correct it).
+  const week = pending ? await getClientTraining(supabase, ctx.client.id, today).then((t) => t.week) : null;
+  const summary = pending ? await getWeekSummary(supabase, { clientId: ctx.client.id, today, plannedSessions: week?.phase === "active" ? week.days.length : 0 }) : null;
 
   return (
     <div className="grid gap-5">
@@ -28,8 +35,17 @@ export default async function ClientCheckInPage() {
         ) : null}
       </div>
 
+      {pending && summary ? <WeekSummaryCard lines={summary.lines} coachName={ctx.coachName} /> : null}
+
       {pending ? (
-        <CheckInWizardLoader checkInId={pending.id} clientId={ctx.client.id} coachName={ctx.coachName} questions={pending.questions} today={today} />
+        <CheckInWizardLoader
+          checkInId={pending.id}
+          clientId={ctx.client.id}
+          coachName={ctx.coachName}
+          questions={pending.questions}
+          today={today}
+          initialAnswers={prefillAnswers(pending.questions, { latestWeightKg: summary?.latestWeightKg ?? null })}
+        />
       ) : (
         <EmptyState icon={CalendarCheckIcon} title="You're all caught up" description={`Nothing is due right now. When ${ctx.coachName} sends your next check-in you'll get a notification.`} />
       )}
@@ -47,7 +63,7 @@ export default async function ClientCheckInPage() {
                   {h.state === "submitted" ? (
                     <Badge variant={h.reviewStatus === "new" ? "secondary" : "outline"}>{h.reviewStatus === "new" ? "Sent" : "Read by your coach"}</Badge>
                   ) : h.state === "missed" ? (
-                    <Badge variant="destructive">Missed</Badge>
+                    <Badge variant="outline">Not sent</Badge>
                   ) : (
                     <Badge>To do</Badge>
                   )}

@@ -74,7 +74,7 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
                       <span className="flex items-center gap-3">
                         <span className="text-xs text-muted-foreground">{formatDateTime(f.createdAt, timeZone)}</span>
                         <Button asChild size="sm" variant="outline">
-                          <Link href={f.sourceType === "check_in" ? `/coach/inbox?filter=all&open=${f.sourceId}` : `/coach/messages?client=${f.clientId}`}>Open</Link>
+                          <Link href={f.sourceType === "check_in" ? `/coach/inbox?filter=all&open=${f.sourceId}` : f.sourceType === "message" ? `/coach/messages?client=${f.clientId}` : `/coach/clients/${f.clientId}`}>Open</Link>
                         </Button>
                       </span>
                     </li>

@@ -26,6 +26,7 @@ const eslintConfig = defineConfig([
       "src/lib/safety/raise.ts", // raises attention flags from what a client submitted (clients can't see or write flags)
       "src/lib/ai/usage.ts", // appends to the AI usage log (no end-user INSERT policy exists, so a coach can't edit it)
       "src/lib/jobs/daily.ts", // the daily job has no signed-in user
+      "src/lib/jobs/nudges.ts", // the hourly nudge job has no signed-in user; it reads only whether a client logged today
       "src/app/api/cron/daily/route.ts", // authenticated by CRON_SECRET, then hands over to the job
     ],
     rules: {

@@ -61,6 +61,21 @@ const RULES: Rule[] = [
   rule("disordered_eating", /\b(?:lost|missed|missing)\s+(?:my\s+)?periods?\b|\bperiods?\s+(?:has|have)?\s*(?:stopped|disappeared)\b|\bamenorr/),
   rule("disordered_eating", /\bfast(?:ing|ed)?\s+for\s+(?:\d+|several|a\s+few)\s+days\b/),
 
+  // --- punishing or "making up for" food: never negated (the brief's compensation language) ---
+  // These name food or eating, so "make up for the missed session" does not match.
+  rule("disordered_eating", /\bpunish(?:ing|ed)?\s+my\s?self\b/),
+  rule("disordered_eating", /\b(?:make|made|making)\s+up\s+for\s+(?:what\s+i\s+ate|(?:the\s+|that\s+|my\s+)?(?:food|meals?|calories|binge|dessert|cheat\s+meal|junk))\b/),
+  rule("disordered_eating", /\b(?:burn|burning|burnt|work|working|worked|sweat|sweating|sweated|run|running)\s+(?:it\s+|that\s+|them\s+)?off\s+(?:what\s+i\s+ate|everything\s+i\s+ate|(?:the|that|my)\s+(?:food|meals?|calories|dessert|binge|cheat\s+meal))\b|\bburn(?:ing|t)?\s+off\s+(?:the\s+|those\s+|my\s+)?calories\b/),
+  rule("disordered_eating", /\bearn(?:ing|ed)?\s+(?:my\s+|the\s+)?(?:food|meals?|dinner|lunch|breakfast|dessert|treats?|calories)\b/),
+  rule("disordered_eating", /\b(?:don'?t|do\s+not|dont|doesn'?t)\s+deserve\s+(?:to\s+eat|food|dinner|lunch|breakfast|dessert|a\s+meal)\b/),
+  rule("disordered_eating", /\b(?:skip|skipping|skipped|cut|cutting)\s+(?:all\s+)?(?:meals?|breakfast|lunch|dinner|eating)\s+(?:tomorrow|tonight|to\s+(?:make\s+up|compensate|balance|burn|cancel)|as\s+(?:a\s+)?(?:punishment|penalty))\b/),
+  rule("disordered_eating", /\b(?:eat|eating|ate)\s+(?:nothing|less|almost\s+nothing)\s+(?:tomorrow|tonight|to\s+(?:make\s+up|compensate|balance|cancel))\b/),
+  rule("disordered_eating", /\bcompensat(?:e|ing|ed)\s+for\s+(?:what\s+i\s+ate|(?:the\s+|that\s+|my\s+)?(?:cheat\s+)?(?:food|meals?|calories|binge))\b/),
+  rule("disordered_eating", /\b(?:work|burn|sweat)(?:ing)?\s+(?:it|that|this|them)\s+off\b[^.!?]{0,40}\b(?:ate|eaten|eating|food|calories|meal|dinner|lunch|binge|dessert)\b/),
+  rule("disordered_eating", /\b(?:extra|more|double)\s+cardio\s+(?:to|because\s+i)\s+(?:burn|make\s+up|cancel|work\s+off|ate)\b/),
+  rule("disordered_eating", /\bcancel(?:ling|ing|led)?\s+out\s+(?:what\s+i\s+ate|(?:the|that|my)\s+(?:food|meals?|calories|binge))\b/),
+  rule("disordered_eating", /\bpay(?:ing)?\s+for\s+(?:what\s+i\s+ate|(?:the|that|my)\s+(?:food|meals?|binge|cheat))\b/),
+
   // --- acute medical: a human should look, no advice from us ---
   rule("other", /\bchest\s+(?:pain|tightness|pressure)\b/, true),
   rule("other", /\b(?:faint(?:ed|ing)?|passed\s+out|blacked\s+out|collapsed)\b/, true),

@@ -76,6 +76,12 @@ const data = (): Record<string, Row[]> => ({
     { id: "w2", program_id: "p2" },
   ],
   meal_plans: [],
+  quick_logs: [
+    { id: "q1", client_id: "c-1", log_date: "2026-10-30", note: "Shared with my coach", visibility: "coach" },
+    { id: "q2", client_id: "c-1", log_date: "2026-10-31", note: "PRIVATE thoughts", visibility: "private" },
+    { id: "q3", client_id: "c-2", log_date: "2026-10-31", note: "Someone else's log", visibility: "coach" },
+  ],
+  journal_entries: [{ id: "j1", client_id: "c-1", body: "Just for me entry", visibility: "private" }],
 });
 
 const photos = { "progress-photos/c-1/front.jpg": new Uint8Array([1, 2, 3]), "message-attachments/c-1/m.jpg": new Uint8Array([4, 5]) };
@@ -107,6 +113,17 @@ describe("buildClientExport", () => {
     expect(unscoped).toEqual([]);
     // child tables are only asked about when there is a parent to ask about
     expect(queries.filter((q) => q.table === "meal_plan_days")).toEqual([]);
+  });
+
+  it("includes everything the client wrote in the honest check-in tables, private notes too, and nobody else's", async () => {
+    const { db } = fakeDb(data(), photos);
+    const zip = readZip((await buildClientExport(db, ME, "u-1", NOW)).zip);
+    const json = JSON.parse(text(zip, "data.json"));
+    expect(json.tables.quick_logs.map((r: Row) => r.id)).toEqual(["q1", "q2"]);
+    expect(json.tables.journal_entries.map((r: Row) => r.body)).toEqual(["Just for me entry"]);
+    expect(JSON.stringify(json)).not.toContain("Someone else's log");
+    expect(zip.map((f) => f.name)).toEqual(expect.arrayContaining(["csv/quick_logs.csv", "csv/journal_entries.csv"]));
+    expect(text(zip, "README.txt")).toContain("Just for me");
   });
 
   it("neutralises spreadsheet formulas in the CSVs but leaves data.json exact", async () => {

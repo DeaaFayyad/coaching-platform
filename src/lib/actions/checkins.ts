@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { rethrowDb } from "@/lib/actions/db-errors";
 import { formAction, jsonAction, UserError } from "@/lib/actions/safe-action";
+import { recordEvent } from "@/lib/analytics/record";
 import { requireClient, requireCoach } from "@/lib/auth/session";
 import { questionsFromSnapshot, saveFormSchema, submitCheckInSchema, validateAnswers } from "@/lib/checkins/validate";
 import { ensureDefaultForm } from "@/lib/data/checkins";
@@ -11,6 +12,7 @@ import { toJson } from "@/lib/db/json";
 import { todayIn } from "@/lib/format/au";
 import { notify } from "@/lib/notifications/content";
 import { createNotification } from "@/lib/notifications/service";
+import { gaveSpecifics } from "@/lib/honest/specifics";
 import { screenAndFlag } from "@/lib/safety/raise";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { formIdSchema, resolveFlagSchema, reviewCheckInSchema, sendCheckInNowSchema, setScheduleSchema } from "@/lib/validation/checkins";
@@ -123,6 +125,8 @@ export const submitCheckIn = jsonAction("submitCheckIn", submitCheckInSchema, as
     texts: checked.answers.map((a) => a.value_text),
   });
   await createNotification(ctx.client.coach_id, notify.checkInSubmitted(ctx.client.full_name, ci.id), { check_in_id: ci.id, client_id: ctx.client.id });
+  // Only whether they gave specifics (a yes/no), never what they wrote.
+  await recordEvent("checkin_submitted", ctx.client.id, { specifics: gaveSpecifics(checked.answers) });
 
   revalidatePath("/client", "layout");
   revalidatePath("/coach", "layout");
