@@ -4,13 +4,13 @@ import { useActionState, useState } from "react";
 import { FormMessage, SelectField, SubmitButton, TextField } from "@/components/shared/form-fields";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { updateBranding, updateProfile } from "@/lib/actions/account";
+import { changePassword, updateBranding, updateProfile } from "@/lib/actions/account";
 import { LogoUploader } from "@/components/shared/logo-uploader";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
 import { contrastRatio, readableOn } from "@/lib/brand/contrast";
 import { TIMEZONE_OPTIONS } from "@/lib/format/au";
 
-export function ProfileForm({ fullName, timezone, email }: { fullName: string; timezone: string; email: string }) {
+export function ProfileForm({ fullName, timezone, email, emailSummary }: { fullName: string; timezone: string; email: string; emailSummary: boolean }) {
   const [state, action] = useActionState<ActionState, FormData>(updateProfile, idle);
   const options: { value: string; label: string }[] = TIMEZONE_OPTIONS.map((o) => ({ ...o }));
   if (!options.some((o) => o.value === timezone)) options.push({ value: timezone, label: timezone });
@@ -19,9 +19,30 @@ export function ProfileForm({ fullName, timezone, email }: { fullName: string; t
       <TextField label="Name" name="full_name" required autoComplete="name" defaultValue={fullName} state={state} />
       <TextField label="Email" name="email_readonly" value={email} readOnly disabled hint="Your sign-in email can't be changed here." />
       <SelectField label="Timezone" name="timezone" defaultValue={timezone} options={options} state={state} hint="Used for your check-in days and daily logs." />
+      <label className="flex items-start gap-3 rounded-lg border p-3 text-sm">
+        <input type="checkbox" name="email_summary" defaultChecked={emailSummary} className="mt-0.5 size-5" />
+        <span>
+          Email me a daily summary when something is waiting
+          <span className="block text-xs text-muted-foreground">One short email with counts only (never what a message says). You&apos;ll still see everything in the app.</span>
+        </span>
+      </label>
       <FormMessage state={state} />
       <div>
         <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+export function ChangePasswordForm() {
+  const [state, action] = useActionState<ActionState, FormData>(changePassword, idle);
+  return (
+    <form action={action} className="grid gap-4" noValidate key={state.status === "success" ? "done" : "form"}>
+      <TextField label="New password" name="password" type="password" autoComplete="new-password" required state={state} hint="At least 10 characters." />
+      <TextField label="Confirm new password" name="confirm" type="password" autoComplete="new-password" required state={state} />
+      <FormMessage state={state} />
+      <div>
+        <SubmitButton pendingLabel="Changing…">Change password</SubmitButton>
       </div>
     </form>
   );

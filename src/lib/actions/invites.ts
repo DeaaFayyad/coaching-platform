@@ -29,6 +29,8 @@ export interface AddClientResult {
   clientId: string;
   inviteUrl: string;
   emailSent: boolean;
+  /** What happened to the email, in words the coach can act on. */
+  deliveryMessage: string;
 }
 
 export const addClient = formAction<typeof createClientSchema, AddClientResult>(
@@ -65,31 +67,45 @@ export const addClient = formAction<typeof createClientSchema, AddClientResult>(
     revalidatePath("/coach/clients");
     revalidatePath("/coach");
     return {
-      message: invite.emailSent ? "Invite emailed." : "Client added. Copy the invite link below to send it yourself.",
-      data: { clientId: client.id, inviteUrl: invite.url, emailSent: invite.emailSent },
+      message: invite.emailSent ? "Client added and invite emailed." : "Client added. The invite wasn't emailed: copy the link below and send it yourself.",
+      data: { clientId: client.id, inviteUrl: invite.url, emailSent: invite.emailSent, deliveryMessage: invite.message },
     };
   },
 );
 
-export const resendInvite = formAction<typeof clientIdSchema, AddClientResult>("resendInvite", clientIdSchema, async ({ client_id }) => {
-  const ctx = await requireCoach();
-  const supabase = await supabaseServer();
-  const { data: client, error } = await supabase
-    .from("clients")
-    .select("id, full_name, email, profile_id")
-    .eq("id", client_id)
-    .maybeSingle();
+async function pendingClient(supabase: Awaited<ReturnType<typeof supabaseServer>>, clientId: string) {
+  const { data: client, error } = await supabase.from("clients").select("id, full_name, email, profile_id").eq("id", clientId).maybeSingle();
   if (error) throw error;
   if (!client) throw new UserError("Client not found.");
   if (client.profile_id) throw new UserError("This client has already joined.");
+  return client;
+}
 
+/** A new link, emailed. The old link stops working. */
+export const resendInvite = formAction<typeof clientIdSchema, AddClientResult>("resendInvite", clientIdSchema, async ({ client_id }) => {
+  const ctx = await requireCoach();
+  const supabase = await supabaseServer();
+  const client = await pendingClient(supabase, client_id);
   const invite = await issueInvite(supabase, { coachId: ctx.coach.id, coachName: coachDisplayName(ctx), brand: emailBrand(ctx), client });
   revalidatePath(`/coach/clients/${client_id}`);
   revalidatePath("/coach/clients");
   return {
-    message: invite.emailSent ? "New invite emailed." : "New invite created. Copy the link below to send it yourself.",
-    data: { clientId: client.id, inviteUrl: invite.url, emailSent: invite.emailSent },
+    message: invite.emailSent ? "New invite emailed." : "New invite created, but not emailed.",
+    data: { clientId: client.id, inviteUrl: invite.url, emailSent: invite.emailSent, deliveryMessage: invite.message },
   };
+});
+
+/**
+ * A new link and NO email: for sending through your own message, or when email isn't set up. The link can only be shown now
+ * (only its hash is kept), so this is how a coach gets one for a client who is already waiting. The old link stops working.
+ */
+export const createInviteLink = formAction<typeof clientIdSchema, AddClientResult>("createInviteLink", clientIdSchema, async ({ client_id }) => {
+  const ctx = await requireCoach();
+  const supabase = await supabaseServer();
+  const client = await pendingClient(supabase, client_id);
+  const invite = await issueInvite(supabase, { coachId: ctx.coach.id, coachName: coachDisplayName(ctx), brand: emailBrand(ctx), sendEmail: false, client });
+  revalidatePath(`/coach/clients/${client_id}`);
+  return { message: "New link ready.", data: { clientId: client.id, inviteUrl: invite.url, emailSent: false, deliveryMessage: invite.message } };
 });
 
 export const revokeInvite = formAction("revokeInvite", clientIdSchema, async ({ client_id }) => {

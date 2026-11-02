@@ -1134,6 +1134,9 @@ export type Database = {
           accepted_at: string | null;
           revoked_at: string | null;
           created_at: string;
+          delivery: string | null;
+          delivery_detail: string | null;
+          delivered_at: string | null;
         };
         Insert: {
           id?: string;
@@ -1145,6 +1148,9 @@ export type Database = {
           accepted_at?: string | null;
           revoked_at?: string | null;
           created_at?: string;
+          delivery?: string | null;
+          delivery_detail?: string | null;
+          delivered_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1156,6 +1162,9 @@ export type Database = {
           accepted_at?: string | null;
           revoked_at?: string | null;
           created_at?: string;
+          delivery?: string | null;
+          delivery_detail?: string | null;
+          delivered_at?: string | null;
         };
         Relationships: [
           {
@@ -1514,6 +1523,7 @@ export type Database = {
           consented_at: string | null;
           created_at: string;
           updated_at: string;
+          email_summary: boolean;
         };
         Insert: {
           id: string;
@@ -1526,6 +1536,7 @@ export type Database = {
           consented_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          email_summary?: boolean;
         };
         Update: {
           id?: string;
@@ -1538,6 +1549,7 @@ export type Database = {
           consented_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          email_summary?: boolean;
         };
         Relationships: [
           {

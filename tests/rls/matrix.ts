@@ -111,6 +111,7 @@ export const matrix: Record<string, TableSpec> = {
       { actor: "a1", sql: `update public.profiles set role = 'coach' where id = ${q(F.a1)}`, note: "client cannot promote themselves to coach" },
       { actor: "a1", sql: `update public.profiles set email = 'evil@test.local' where id = ${q(F.a1)}`, note: "email is immutable to users" },
       { actor: "a1", sql: `update public.profiles set consented_at = null where id = ${q(F.a1)}`, note: "consent record is immutable to users" },
+      { actor: "a1", sql: `update public.profiles set email_summary = false where id = ${q(F.a2)}`, note: "cannot change another person's email preference" },
       { actor: "a1", sql: `update public.profiles set full_name = 'Hacked' where id = ${q(F.a2)}`, note: "cannot edit another client's profile" },
       { actor: "a1", sql: `update public.profiles set full_name = 'Hacked' where id = ${q(F.coachA)}`, note: "cannot edit my coach's profile" },
       { actor: "coachA", sql: `update public.profiles set full_name = 'Hacked' where id = ${q(F.a1)}`, note: "coach cannot edit a client's profile" },
@@ -128,6 +129,7 @@ export const matrix: Record<string, TableSpec> = {
     ],
     allowed: [
       { actor: "a1", sql: `update public.profiles set full_name = 'Client A1 (edited)', timezone = 'Australia/Perth' where id = ${q(F.a1)}`, note: "edit own display name and timezone" },
+      { actor: "a1", sql: `update public.profiles set email_summary = false where id = ${q(F.a1)}`, note: "turn off my own daily summary email" },
     ],
   },
 
@@ -237,6 +239,10 @@ export const matrix: Record<string, TableSpec> = {
       { actor: "a1", sql: `update public.invites set revoked_at = now() where id = ${q(F.inviteA3)}`, note: "client cannot revoke invites" },
       { actor: "coachA", sql: `update public.invites set accepted_at = now() where id = ${q(F.inviteA3)}`, note: "acceptance can only be recorded by the server" },
       { actor: "coachA", sql: `update public.invites set token_hash = 'known-hash' where id = ${q(F.inviteA3)}`, note: "token hash is immutable" },
+      { actor: "a1", sql: `update public.invites set delivery = 'sent' where id = ${q(F.inviteA3)}`, note: "client cannot write delivery details" },
+      { actor: "coachB", sql: `update public.invites set delivery = 'failed', delivery_detail = 'x' where id = ${q(F.inviteA3)}`, note: "another coach cannot write delivery details" },
+      { actor: "coachA", sql: `update public.invites set delivery = 'delivered' where id = ${q(F.inviteA3)}`, note: "delivery must be one of the known states" },
+      { actor: "coachA", sql: `update public.invites set delivery_detail = ${q("x".repeat(81))} where id = ${q(F.inviteA3)}`, note: "delivery detail is short" },
       { actor: "coachA", sql: `update public.invites set revoked_at = now() where id = ${q(F.inviteB1)}`, note: "coach cannot touch another coach's invite" },
       {
         actor: "coachA",
@@ -256,6 +262,7 @@ export const matrix: Record<string, TableSpec> = {
     ],
     allowed: [
       { actor: "coachA", sql: `update public.invites set revoked_at = now() where id = ${q(F.inviteA3)}`, note: "coach revokes their invite" },
+      { actor: "coachA", sql: `update public.invites set delivery = 'failed', delivery_detail = 'rate_limit_exceeded', delivered_at = now() where id = ${q(F.inviteA3)}`, note: "coach records how their invite was delivered" },
       {
         actor: "coachA",
         sql: `insert into public.invites (client_id, coach_id, email, token_hash, expires_at) values (${q(F.clientA2)}, ${q(F.coachA)}, 'a2@test.local', 'fresh-hash', now() + interval '14 days')`,

@@ -14,6 +14,7 @@ import { localDate } from "../../src/lib/format/au";
 import { seedAi } from "./ai";
 import { seedCheckIns } from "./checkins";
 import { seedIdentity, DEMO_DOMAIN } from "./identity";
+import { seedInvited } from "./invited";
 import { seedNutrition } from "./nutrition";
 import { seedPhotos } from "./photos";
 import { seedTraining } from "./training";
@@ -63,6 +64,7 @@ async function main() {
   await step("Progress photos", () => seedPhotos(ctx, result, today));
   await step("Check-ins, messages and safety flags", () => seedCheckIns(ctx, result, today));
   await step("AI settings", () => seedAi(ctx, result));
+  const invited = await step("An invited client who has not joined", () => seedInvited(ctx, result.coachId, today));
 
   const { counts, empty } = await step("Checking what was written", () => verifySeed(ctx, result));
   for (const [what, n] of Object.entries(counts)) console.log(`    ${what.padEnd(18)} ${n}`);
@@ -75,6 +77,7 @@ async function main() {
   console.log(`  Coach login:   ${result.coachEmail}`);
   console.log(`  Client logins: ${result.clientEmails.join(", ")}`);
   console.log("  Password:      the SEED_PASSWORD you set");
+  console.log(`  Invite link for Sam Rivera (invited, not joined; works once): ${invited.inviteUrl}`);
 }
 
 async function resetDemoUsers({ admin }: SeedContext) {

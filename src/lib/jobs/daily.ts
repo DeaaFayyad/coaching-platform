@@ -306,7 +306,7 @@ async function sendDigests(admin: Db, now: Date): Promise<Pick<DailyJobStats, "d
   for (const n of data) byRecipient.set(n.recipient_id, [...(byRecipient.get(n.recipient_id) ?? []), n]);
   if (byRecipient.size === 0) return { digestsSent: 0, digestsSkipped: 0 };
 
-  const { data: profiles, error: profileError } = await admin.from("profiles").select("id, email, full_name, role").in("id", [...byRecipient.keys()]);
+  const { data: profiles, error: profileError } = await admin.from("profiles").select("id, email, full_name, role, email_summary").in("id", [...byRecipient.keys()]);
   if (profileError) throw profileError;
   // A client's digest carries their own coach's logo and colour.
   const brandOf = new Map<string, EmailBrand>();
@@ -335,6 +335,12 @@ async function sendDigests(admin: Db, now: Date): Promise<Pick<DailyJobStats, "d
     }
     const lines: DigestLine[] = [...merged].map(([label, count]) => ({ label: count === 1 ? singular(label) : label, count }));
     if (lines.length === 0) continue;
+    if (!p.email_summary) {
+      // They turned the summary email off. Mark these as handled so switching it on later doesn't send a stale one.
+      digestsSkipped += 1;
+      await admin.from("notifications").update({ emailed_at: now.toISOString() }).in("id", items.map((i) => i.id));
+      continue;
+    }
 
     const res = await provider.send(digestEmail({ to: p.email, appName: appName(), firstName: p.full_name.split(/\s+/)[0] || "there", lines, link: `${appUrl()}/${p.role}`, brand: brandOf.get(p.id) }));
     if (res.ok) {

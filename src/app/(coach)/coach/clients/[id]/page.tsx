@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 import { ArrowLeftIcon, MessageSquareIcon } from "lucide-react";
 import { InviteBadge, StatusBadge } from "@/components/coach/client-badges";
 import { CheckInScheduleForm } from "@/components/coach/checkin-schedule-form";
-import { ClientPrivateForm, ClientProfileForm, InvitePanel } from "@/components/coach/client-forms";
+import { ClientPrivateForm, ClientProfileForm, InvitePanel, type LastInvite } from "@/components/coach/client-forms";
+import { deliveryMessage } from "@/lib/invites/delivery";
+import { ClientSummary } from "@/components/coach/client-summary";
+import { getClientOverview } from "@/lib/data/overview";
 import { ReviewBadge } from "@/components/coach/review-badge";
 import { ClientNutrition } from "@/components/coach/client-nutrition";
 import { ClientTrainingCard } from "@/components/coach/client-training";
@@ -57,11 +60,14 @@ export default async function ClientDetailPage({ params, searchParams }: { param
   const today = todayIn(ctx.profile.timezone);
 
   let invite: ReturnType<typeof inviteState> | null = null;
+  let lastInvite: LastInvite | null = null;
   if (!joined) {
-    const { data: latest } = await supabase.from("invites").select("accepted_at, revoked_at, expires_at").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data: latest } = await supabase.from("invites").select("accepted_at, revoked_at, expires_at, created_at, delivery, delivery_detail, email").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
     invite = latest ? inviteState(latest) : null;
+    if (latest) lastInvite = { createdAt: latest.created_at, delivery: latest.delivery as LastInvite["delivery"], message: deliveryMessage(latest.delivery as LastInvite["delivery"], latest.delivery_detail, latest.email) };
   }
   const priv = client.client_private;
+  const overview = tab === "overview" && joined ? await getClientOverview(supabase, id, today, ctx.profile.timezone) : null;
 
   return (
     <div className="grid gap-6">
@@ -102,6 +108,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
 
       {tab === "overview" ? (
         <>
+          {overview ? <ClientSummary o={overview} today={today} firstName={client.full_name.split(/\s+/)[0]} /> : null}
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader>
@@ -128,7 +135,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
                 <CardTitle>Invitation</CardTitle>
               </CardHeader>
               <CardContent>
-                <InvitePanel clientId={client.id} state={invite === "pending" || invite === "expired" || invite === "revoked" ? invite : null} />
+                <InvitePanel clientId={client.id} state={invite === "pending" || invite === "expired" || invite === "revoked" ? invite : null} last={lastInvite} />
               </CardContent>
             </Card>
           ) : null}

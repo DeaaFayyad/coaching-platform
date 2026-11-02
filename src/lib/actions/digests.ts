@@ -7,12 +7,12 @@ import { createRuntime, getAiSettings } from "@/lib/ai/runtime";
 import { requireCoach } from "@/lib/auth/session";
 import { toJson } from "@/lib/db/json";
 import { createDigestDrafts } from "@/lib/digests/draft";
-import { digestWeekFor } from "@/lib/digests/types";
+import { digestSendWarnings, digestWeekFor, type DigestStats } from "@/lib/digests/types";
 import { todayIn } from "@/lib/format/au";
 import { notify } from "@/lib/notifications/content";
 import { createNotification } from "@/lib/notifications/service";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
-import { digestIdSchema, rateSchema, saveDigestSchema } from "@/lib/validation/ai";
+import { approveDigestSchema, digestIdSchema, rateSchema, saveDigestSchema } from "@/lib/validation/ai";
 import { emptySchema } from "@/lib/validation/checkins";
 
 /**
@@ -36,9 +36,17 @@ export const saveDigest = jsonAction("saveDigest", saveDigestSchema, async ({ id
   revalidatePath("/coach/digests");
 });
 
-export const approveDigest = jsonAction("approveDigest", digestIdSchema, async ({ id }) => {
+export const approveDigest = jsonAction("approveDigest", approveDigestSchema, async ({ id, confirm_send }) => {
   const ctx = await requireCoach();
   const db = await supabaseServer();
+  const { data: draft, error: readError } = await db.from("weekly_digests").select("headline, wins, focus, stats, status").eq("id", id).maybeSingle();
+  if (readError) rethrowDb(readError, "That digest wasn't found.");
+  if (!draft || draft.status !== "draft") throw new UserError("Only a draft can be approved.");
+  if (draft.headline.trim() === "") throw new UserError("Add a headline before sending.");
+  // An empty or all-zeros summary is a decision, not an accident: the page asks first and says so here.
+  const warnings = digestSendWarnings({ headline: draft.headline, wins: strings(draft.wins), focus: strings(draft.focus) }, (draft.stats ?? {}) as Partial<DigestStats>);
+  if (warnings.length > 0 && !confirm_send) throw new UserError(`Check before sending: ${warnings.join(" ")}`);
+
   const { data, error } = await db.from("weekly_digests").update({ status: "approved" }).eq("id", id).eq("status", "draft").select("id, client_id").maybeSingle();
   if (error) rethrowDb(error, "That digest wasn't found.");
   if (!data) throw new UserError("Only a draft can be approved.");
@@ -47,6 +55,8 @@ export const approveDigest = jsonAction("approveDigest", digestIdSchema, async (
   revalidatePath("/coach/digests");
   revalidatePath("/client", "layout");
 });
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 /** Discard a draft, or retract one that was already sent (it disappears from the client's app). */
 export const discardDigest = jsonAction("discardDigest", digestIdSchema, async ({ id }) => {

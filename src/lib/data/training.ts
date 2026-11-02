@@ -207,6 +207,9 @@ export interface LoggerExercise {
   targetRpe: number | null;
   restSeconds: number | null;
   notes: string;
+  /** The coach's coaching cues for the exercise (empty if none), and a link to a demo video. */
+  cues: string;
+  videoUrl: string | null;
   last: LastSessionSets | null;
 }
 
@@ -227,7 +230,7 @@ export interface LoggerData {
   notes: string;
   exercises: LoggerExercise[];
   saved: SavedSet[];
-  catalog: { id: string; name: string; muscle_group: Enums<"muscle_group">; equipment: Enums<"equipment_type"> }[];
+  catalog: { id: string; name: string; muscle_group: Enums<"muscle_group">; equipment: Enums<"equipment_type">; cues: string; videoUrl: string | null }[];
 }
 
 export async function getLoggerData(supabase: Db, sessionId: string, clientId: string): Promise<LoggerData | null> {
@@ -278,6 +281,8 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
       targetRpe: p.target_rpe === null ? null : Number(p.target_rpe),
       restSeconds: p.rest_seconds,
       notes: p.notes,
+      cues: e?.instructions ?? "",
+      videoUrl: e?.video_url ?? null,
       last: last[p.exercise_id] ?? null,
     };
   });
@@ -298,6 +303,8 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
       targetRpe: null,
       restSeconds: 90,
       notes: "",
+      cues: e?.instructions ?? "",
+      videoUrl: e?.video_url ?? null,
       last: last[s.exerciseId] ?? null,
     });
   }
@@ -309,7 +316,7 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
     notes: session.notes,
     exercises,
     saved: savedSets,
-    catalog: catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment })),
+    catalog: catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, cues: e.instructions ?? "", videoUrl: e.video_url })),
   };
 }
 

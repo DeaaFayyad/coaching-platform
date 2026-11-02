@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, ChevronDownIcon, Loader2Icon, MinusIcon, PlusIcon, TimerIcon, TrophyIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, Loader2Icon, MinusIcon, PlayCircleIcon, PlusIcon, TimerIcon, TrophyIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -363,6 +363,8 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
         targetRpe: null,
         restSeconds: 90,
         notes: "",
+        cues: info.cues,
+        videoUrl: info.videoUrl,
         last: null,
         sets: [blankSet(), blankSet(), blankSet()],
       });
@@ -422,6 +424,18 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
               {open ? (
                 <div className="grid gap-3 border-t px-4 pb-4 pt-3">
                   {ex.notes ? <p className="rounded-lg bg-muted p-3 text-sm">{ex.notes}</p> : null}
+                  {ex.cues || ex.videoUrl ? (
+                    <div className="grid gap-1.5 rounded-lg border p-3 text-sm">
+                      <p className="text-xs font-medium text-muted-foreground">How to</p>
+                      {ex.cues ? <p className="whitespace-pre-line">{ex.cues}</p> : null}
+                      {ex.videoUrl ? (
+                        <a href={ex.videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1.5 font-medium underline underline-offset-4">
+                          <PlayCircleIcon className="size-4" aria-hidden /> Watch a demo
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {lastSummary ? (
                     <p className="text-sm text-muted-foreground">
                       <span className="font-medium text-foreground">Last time:</span> {lastSummary}
@@ -450,6 +464,13 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
                       );
                     })}
                   </ul>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>A rest timer starts when you tick a set ({ex.restSeconds ?? 90}s for this one).</span>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setRest({ endsAt: nowMs() + (ex.restSeconds ?? 90) * 1000 })}>
+                      <TimerIcon aria-hidden /> Start rest now
+                    </Button>
+                  </div>
 
                   <div className="flex flex-wrap gap-2">
                     <Button

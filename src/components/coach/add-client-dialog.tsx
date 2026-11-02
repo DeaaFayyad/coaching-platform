@@ -14,11 +14,11 @@ import { GOAL_LABEL } from "./client-badges";
 
 const GOAL_OPTIONS = Object.entries(GOAL_LABEL).map(([value, label]) => ({ value, label }));
 
-export function InviteLink({ url, emailSent }: { url: string; emailSent: boolean }) {
+export function InviteLink({ url, message }: { url: string; message: string }) {
   return (
     <div className="grid gap-3 rounded-lg bg-muted p-3">
-      <p className="text-sm">
-        {emailSent ? "We've emailed the invite. You can also share this link yourself:" : "Email isn't set up, so share this link with your client yourself:"}
+      <p className="text-sm" role="status">
+        {message}
       </p>
       <div className="flex flex-wrap gap-2">
         <Input readOnly value={url} aria-label="Invite link" className="min-w-0 flex-1 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
@@ -36,7 +36,7 @@ function AddClientForm() {
     return (
       <div className="grid gap-4">
         <FormMessage state={state} />
-        <InviteLink url={state.data.inviteUrl} emailSent={state.data.emailSent} />
+        <InviteLink url={state.data.inviteUrl} message={state.data.deliveryMessage} />
         <Button asChild>
           <Link href={`/coach/clients/${state.data.clientId}`}>Open client</Link>
         </Button>

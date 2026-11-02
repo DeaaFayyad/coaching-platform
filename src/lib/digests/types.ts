@@ -41,3 +41,15 @@ export function fallbackDigestText(stats: DigestStats): DigestText {
 
 /** True when there is nothing worth sending. */
 export const isQuietWeek = (s: DigestStats) => s.sessionsCompleted === 0 && s.daysLogged === 0 && s.checkIn !== "submitted";
+
+/**
+ * Things worth a second look before a summary reaches a client. Empty means fine to send. Kind about quiet weeks on
+ * purpose: a row of zeros under a headline can read as a telling-off, and a quiet week is when a client most needs a person.
+ */
+export function digestSendWarnings(text: { headline: string; wins: string[]; focus: string[] }, stats: Partial<DigestStats>): string[] {
+  const warnings: string[] = [];
+  if (text.wins.length === 0 && text.focus.length === 0) warnings.push("It has no written message, so your client would see only the numbers.");
+  const quiet = (stats.sessionsCompleted ?? 0) === 0 && (stats.daysLogged ?? 0) === 0 && stats.checkIn !== "submitted";
+  if (quiet) warnings.push("It was a quiet week (no sessions, no food logged, no check-in), so the numbers would be zeros. A personal message from you may land better than a row of zeros.");
+  return warnings;
+}

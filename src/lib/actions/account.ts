@@ -4,19 +4,20 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { deleteClientAccount, LoginNotClosedError } from "@/lib/account/delete";
 import { rethrowDb } from "@/lib/actions/db-errors";
+import { log } from "@/lib/logger";
 import { formAction, jsonAction, UserError } from "@/lib/actions/safe-action";
 import { requireClient, requireCoach, requireUser } from "@/lib/auth/session";
 import { isLogoPathFor, LOGO_BUCKET } from "@/lib/brand/logo";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { z } from "zod";
-import { deleteAccountSchema, setLogoSchema, updateBrandingSchema, updateProfileSchema } from "@/lib/validation/account";
+import { changePasswordSchema, deleteAccountSchema, setLogoSchema, updateBrandingSchema, updateProfileSchema } from "@/lib/validation/account";
 
 /** Display name and timezone. Role, email and consent are immutable to users (database triggers). */
-export const updateProfile = formAction("updateProfile", updateProfileSchema, async ({ full_name, timezone }) => {
+export const updateProfile = formAction("updateProfile", updateProfileSchema, async ({ full_name, timezone, email_summary }) => {
   const user = await requireUser();
   if (!user.profile) throw new UserError("Finish setting up your account first.");
   const supabase = await supabaseServer();
-  const { error } = await supabase.from("profiles").update({ full_name, timezone }).eq("id", user.id);
+  const { error } = await supabase.from("profiles").update({ full_name, timezone, email_summary }).eq("id", user.id);
   if (error) throw error;
   revalidatePath("/", "layout");
   return { message: "Saved." };
@@ -89,4 +90,16 @@ export const removeLogo = jsonAction("removeLogo", z.object({}), async () => {
   if (error) rethrowDb(error);
   if (previous) await supabase.storage.from(LOGO_BUCKET).remove([previous]);
   revalidatePath("/", "layout");
+});
+
+/** Change the password while signed in. Stays on the page (the reset-link flow is for people who are locked out). */
+export const changePassword = formAction("changePassword", changePasswordSchema, async ({ password }) => {
+  await requireUser();
+  const supabase = await supabaseServer();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    log.warn("password_change.failed", { code: error.code ?? "unknown" });
+    throw new UserError("We couldn't change your password. If you've been signed in a while, log out, log in again and retry.");
+  }
+  return { message: "Password changed." };
 });

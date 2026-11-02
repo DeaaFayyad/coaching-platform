@@ -4,8 +4,9 @@ import { useActionState } from "react";
 import { FormMessage, SelectField, SubmitButton, TextAreaField, TextField } from "@/components/shared/form-fields";
 import { Button } from "@/components/ui/button";
 import { updateClient, updateClientPrivate } from "@/lib/actions/clients";
-import { resendInvite, revokeInvite, type AddClientResult } from "@/lib/actions/invites";
+import { createInviteLink, resendInvite, revokeInvite, type AddClientResult } from "@/lib/actions/invites";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { formatDMY } from "@/lib/format/au";
 import type { Enums } from "@/lib/db/types";
 import { GOAL_LABEL } from "./client-badges";
 import { InviteLink } from "./add-client-dialog";
@@ -71,29 +72,48 @@ export function ClientPrivateForm(props: { clientId: string; notes: string; tags
   );
 }
 
-export function InvitePanel({ clientId, state: inviteState }: { clientId: string; state: "pending" | "expired" | "revoked" | null }) {
+export interface LastInvite {
+  createdAt: string;
+  delivery: "sent" | "not_configured" | "failed" | "link_only" | null;
+  message: string;
+}
+
+export function InvitePanel({ clientId, state: inviteState, last }: { clientId: string; state: "pending" | "expired" | "revoked" | null; last: LastInvite | null }) {
   const [resendState, resendAction] = useActionState<ActionState<AddClientResult>, FormData>(resendInvite, idle);
+  const [linkState, linkAction] = useActionState<ActionState<AddClientResult>, FormData>(createInviteLink, idle);
   const [revokeState, revokeAction] = useActionState<ActionState, FormData>(revokeInvite, idle);
-  const link = resendState.status === "success" ? resendState.data : undefined;
+  // Whichever was done last is what is on screen: the link in it is the only working one.
+  const fresh = linkState.status === "success" ? linkState.data : resendState.status === "success" ? resendState.data : undefined;
 
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">
         {inviteState === "pending"
-          ? "An invitation is waiting. Resending creates a new link and cancels the old one."
+          ? "An invitation is waiting. The link itself can't be shown again, so make a new one if you need to copy it (that cancels the old link)."
           : inviteState === "expired"
             ? "The last invitation expired. Send a new one."
             : inviteState === "revoked"
               ? "The last invitation was revoked. Send a new one if you'd like them to join."
               : "No invitation has been sent yet."}
       </p>
-      {link ? <InviteLink url={link.inviteUrl} emailSent={link.emailSent} /> : null}
-      <FormMessage state={link ? undefined : resendState} />
+      {last && !fresh ? (
+        <p className="rounded-lg border p-3 text-sm" role="status">
+          <span className="font-medium">Last invite, {formatDMY(last.createdAt.slice(0, 10))}: </span>
+          {last.message || "no delivery details were recorded."}
+        </p>
+      ) : null}
+      {fresh ? <InviteLink url={fresh.inviteUrl} message={fresh.deliveryMessage} /> : null}
+      <FormMessage state={fresh ? undefined : resendState} />
+      <FormMessage state={fresh ? undefined : linkState} />
       <FormMessage state={revokeState} />
       <div className="flex flex-wrap gap-2">
+        <form action={linkAction}>
+          <input type="hidden" name="client_id" value={clientId} />
+          <SubmitButton pendingLabel="Making a link…">Copy a new invite link</SubmitButton>
+        </form>
         <form action={resendAction}>
           <input type="hidden" name="client_id" value={clientId} />
-          <SubmitButton pendingLabel="Sending…">{inviteState === "pending" ? "Resend invite" : "Send new invite"}</SubmitButton>
+          <SubmitButton variant="outline" pendingLabel="Sending…">{inviteState === "pending" ? "Resend invite email" : "Email a new invite"}</SubmitButton>
         </form>
         {inviteState === "pending" ? (
           <form action={revokeAction}>

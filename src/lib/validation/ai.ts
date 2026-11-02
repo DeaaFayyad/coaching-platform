@@ -20,3 +20,5 @@ export const aiSettingsSchema = z.object({
 const line = z.string().trim().min(1).max(200);
 export const saveDigestSchema = z.object({ id: uuidField, headline: z.string().trim().min(1, "Add a headline").max(200), wins: z.array(line).max(5), focus: z.array(line).max(5) });
 export const digestIdSchema = z.object({ id: uuidField });
+/** `confirm_send` says the coach has seen the warnings about this summary (empty wording, a quiet week) and wants it sent anyway. */
+export const approveDigestSchema = digestIdSchema.extend({ confirm_send: z.boolean().optional() });

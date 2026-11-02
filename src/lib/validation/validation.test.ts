@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { acceptInviteSchema, loginSchema, resetPasswordSchema, signupSchema } from "./auth";
+import { changePasswordSchema, updateProfileSchema } from "./account";
 import { createClientSchema, clientPrivateSchema } from "./clients";
 import { isPlausibleLogDate, parseTags, safeNextPath } from "./common";
 
@@ -100,5 +101,21 @@ describe("isPlausibleLogDate", () => {
   it("rejects the future and the distant past", () => {
     expect(isPlausibleLogDate("2026-11-04", "2026-11-02")).toBe(false);
     expect(isPlausibleLogDate("2025-11-01", "2026-11-02")).toBe(false);
+  });
+});
+
+describe("account forms", () => {
+  const profile = { full_name: "Mia Thompson", timezone: "Australia/Sydney" };
+
+  it("reads the email-summary checkbox: ticked is 'on', unticked sends nothing", () => {
+    expect(updateProfileSchema.parse({ ...profile, email_summary: "on" }).email_summary).toBe(true);
+    expect(updateProfileSchema.parse(profile).email_summary).toBe(false);
+    expect(updateProfileSchema.parse({ ...profile, email_summary: "off" }).email_summary).toBe(false);
+  });
+
+  it("changes a password only when the two entries match and it is long enough", () => {
+    expect(changePasswordSchema.safeParse({ password: "correct horse battery", confirm: "correct horse battery" }).success).toBe(true);
+    expect(changePasswordSchema.safeParse({ password: "correct horse battery", confirm: "something else" }).success).toBe(false);
+    expect(changePasswordSchema.safeParse({ password: "short", confirm: "short" }).success).toBe(false);
   });
 });

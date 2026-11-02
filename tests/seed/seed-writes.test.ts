@@ -145,6 +145,7 @@ describe("how the seed writes to the database", () => {
       "db.ts": [/\.insert\(/],
       "identity.ts": [/from\("clients"\)\.insert\(row\)/], // one row, no uneven keys
       "training.ts": [/from\("exercises"\)\.insert\(\{/], // one row
+      "invited.ts": [/from\("clients"\)\.insert\(row\)/, /from\("invites"\)\.insert\(\{/], // one row each
     };
     const offenders: string[] = [];
     for (const file of readdirSync(dir).filter((f) => f.endsWith(".ts"))) {

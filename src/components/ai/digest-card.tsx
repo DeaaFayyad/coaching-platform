@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { approveDigest, discardDigest, rateDigest, saveDigest } from "@/lib/actions/digests";
-import type { DigestStats } from "@/lib/digests/types";
+import { digestSendWarnings, type DigestStats } from "@/lib/digests/types";
 import { formatDMY } from "@/lib/format/au";
 
 export interface DigestView {
@@ -50,6 +50,26 @@ export function StatsRow({ stats }: { stats: Partial<DigestStats> }) {
   );
 }
 
+/** What the client will see, drawn from the fields as they are right now (not from the last save). */
+function DigestPreview({ headline, wins, focus, stats }: { headline: string; wins: string[]; focus: string[]; stats: Partial<DigestStats> }) {
+  const empty = headline.trim() === "" && wins.length === 0 && focus.length === 0;
+  return (
+    <section aria-label="What your client will see" className="grid gap-2 rounded-lg border bg-muted/40 p-3 text-sm">
+      <p className="text-xs font-medium text-muted-foreground">What your client will see</p>
+      <StatsRow stats={stats} />
+      {empty ? (
+        <p className="text-muted-foreground">Nothing written yet, so they would see only the numbers above.</p>
+      ) : (
+        <>
+          {headline.trim() ? <p className="font-medium">{headline}</p> : null}
+          {wins.length > 0 ? <ul className="list-disc pl-5">{wins.map((w) => <li key={w}>{w}</li>)}</ul> : null}
+          {focus.length > 0 ? <p className="text-muted-foreground">Focus: {focus.join(" · ")}</p> : null}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function DigestCard({ d }: { d: DigestView }) {
   const router = useRouter();
   const [headline, setHeadline] = useState(d.headline);
@@ -57,6 +77,9 @@ export function DigestCard({ d }: { d: DigestView }) {
   const [focus, setFocus] = useState(d.focus.join("\n"));
   const [pending, start] = useTransition();
   const draft = d.status === "draft";
+  const winLines = lines(wins);
+  const focusLines = lines(focus);
+  const warnings = digestSendWarnings({ headline, wins: winLines, focus: focusLines }, d.stats);
 
   const run = (fn: () => Promise<unknown>, done?: string) =>
     start(async () => {
@@ -77,7 +100,7 @@ export function DigestCard({ d }: { d: DigestView }) {
         </span>
       </CardHeader>
       <CardContent className="grid gap-3">
-        <StatsRow stats={d.stats} />
+        {draft ? null : <StatsRow stats={d.stats} />}
         {draft ? (
           <div className="grid gap-3">
             <div className="grid gap-1.5">
@@ -94,17 +117,26 @@ export function DigestCard({ d }: { d: DigestView }) {
                 <Textarea id={`f-${d.id}`} value={focus} onChange={(e) => setFocus(e.target.value)} rows={3} />
               </div>
             </div>
+            <DigestPreview headline={headline} wins={winLines} focus={focusLines} stats={d.stats} />
+            {warnings.length > 0 ? (
+              <p role="note" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">Before you send: </span>
+                {warnings.join(" ")}
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 disabled={pending || headline.trim() === ""}
-                onClick={() =>
+                onClick={() => {
+                  // An empty or all-zeros summary is allowed, but never by accident.
+                  if (warnings.length > 0 && !window.confirm(`${warnings.join("\n\n")}\n\nSend it anyway?`)) return;
                   run(async () => {
-                    const saved = await callAction(saveDigest({ id: d.id, headline, wins: lines(wins), focus: lines(focus) }));
+                    const saved = await callAction(saveDigest({ id: d.id, headline, wins: winLines, focus: focusLines }));
                     if (!saved) return false;
-                    return callAction(approveDigest({ id: d.id }), { success: "Sent to the client" });
-                  }, "done")
-                }
+                    return callAction(approveDigest({ id: d.id, confirm_send: warnings.length > 0 }), { success: "Sent to the client" });
+                  }, "done");
+                }}
               >
                 {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : <CheckIcon aria-hidden />} Approve and send
               </Button>

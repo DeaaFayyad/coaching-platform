@@ -17,7 +17,8 @@
     "seed": "tsx --env-file=.env.local scripts/seed/index.ts",
     "seed:reset": "tsx --env-file=.env.local scripts/seed/index.ts --reset",
     "check": "npm run lint && npm run typecheck && npm test",
-    "jobs:daily": "tsx --env-file=.env.local scripts/run-daily-job.ts",
+    "job:daily": "tsx --env-file=.env.local scripts/run-daily-job.ts",
+    "jobs:daily": "npm run job:daily",
     "check:bundle": "tsx scripts/check-bundle-secrets.ts"
   },
   "dependencies": {

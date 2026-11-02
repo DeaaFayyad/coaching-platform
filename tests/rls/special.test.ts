@@ -92,3 +92,25 @@ describe("derived rows", () => {
     });
   });
 });
+
+describe("the daily job can be run twice because the database refuses duplicates", () => {
+  // runDailyJob upserts with ignoreDuplicates / onConflict on exactly these columns. If one of these unique keys is ever
+  // dropped, a second run would quietly double-create check-ins, scores or weekly drafts.
+  const uniqueOn = async (table: string, columns: string[]) => {
+    const r = await db.query<{ cols: string[] }>(
+      `select array(select a.attname::text from unnest(i.indkey) with ordinality k(attnum, ord) join pg_attribute a on a.attrelid = i.indrelid and a.attnum = k.attnum order by k.ord) as cols
+       from pg_index i where i.indrelid = $1::regclass and i.indisunique and i.indpred is null`,
+      [`public.${table}`],
+    );
+    return r.rows.some((x) => x.cols.length === columns.length && columns.every((c, i) => x.cols[i] === c));
+  };
+
+  it.each([
+    ["check_ins", ["client_id", "due_on"]],
+    ["risk_scores", ["client_id", "scored_on"]],
+    ["weekly_digests", ["client_id", "week_start"]],
+    ["attention_flags", ["source_type", "source_id", "category"]],
+  ])("%s is unique on %j", async (table, columns) => {
+    expect(await uniqueOn(table, columns)).toBe(true);
+  });
+});

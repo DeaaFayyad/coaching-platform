@@ -1,3 +1,4 @@
+import { aiClientSentence } from "@/lib/ai/disclosure";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AcceptInviteForm } from "@/components/auth/auth-forms";
@@ -58,9 +59,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
               <li>Your coach sees what you log: workouts, food, weight, photos, check-ins and messages. Other clients never do.</li>
               <li>We collect only what coaching needs. Photos and measurements are optional.</li>
               <li>Your data is stored in Australia (Sydney). Emails never contain your health information.</li>
-              <li>
-                Your coach may use AI tools to summarise your check-ins and draft replies for <em>them</em> to review. To do that, your first name, your numbers and the text you write may be sent to Anthropic, which processes it outside Australia. Never your email, photos or surname. AI never messages you by itself or gives medical advice, and you can ask your coach to switch it off for you.
-              </li>
+              <li>{aiClientSentence}</li>
               <li>You can export or delete all your data at any time from your account page.</li>
             </ul>
           </section>

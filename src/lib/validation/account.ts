@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { isHexColour } from "@/lib/brand/contrast";
-import { optionalText, requiredText, timezoneField } from "./common";
+import { optionalText, passwordField, requiredText, timezoneField } from "./common";
 
 export const updateProfileSchema = z.object({
   full_name: requiredText(120, "Name"),
   timezone: timezoneField,
+  /** A checkbox: ticked sends "on", unticked sends nothing. */
+  email_summary: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
 });
 
 export const updateBrandingSchema = z.object({
@@ -20,3 +22,7 @@ export const deleteAccountSchema = z.object({
 });
 
 export const setLogoSchema = z.object({ path: z.string().trim().min(1).max(200) });
+
+export const changePasswordSchema = z
+  .object({ password: passwordField, confirm: z.string() })
+  .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Passwords do not match" });

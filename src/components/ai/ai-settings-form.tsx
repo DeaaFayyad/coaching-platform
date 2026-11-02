@@ -1,5 +1,6 @@
 "use client";
 
+import { aiCoachSentence } from "@/lib/ai/disclosure";
 import { useActionState, useEffect } from "react";
 import { toast } from "sonner";
 import { FormMessage, SubmitButton, TextField, fieldErrors } from "@/components/shared/form-fields";
@@ -51,7 +52,7 @@ export function AiSettingsForm({ view }: { view: AiSettingsView }) {
         <div className="grid gap-1.5 rounded-lg border p-3 text-sm">
           <p className="font-medium">Before you switch AI on</p>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>For each request your clients&apos; first names, numbers and the text they write are sent to Anthropic, which processes it outside Australia. Never emails, photos or surnames.</li>
+            <li>{aiCoachSentence}</li>
             <li>Check-ins that mention pain, injury, eating or self-harm are flagged for you and get no AI advice or draft.</li>
             <li>You can switch AI off for any one client, and clients are told in their invite.</li>
           </ul>

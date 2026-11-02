@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { weekdayMon0 } from "@/lib/format/au";
-import { digestWeekFor, fallbackDigestText, isQuietWeek, type DigestStats } from "./types";
+import { digestSendWarnings, digestWeekFor, fallbackDigestText, isQuietWeek, type DigestStats } from "./types";
 
 const stats = (over: Partial<DigestStats> = {}): DigestStats => ({ weekStart: "2026-10-26", sessionsCompleted: 3, sessionsPlanned: 4, daysLogged: 6, adherencePct: 82, weightChangeKg: -0.4, checkIn: "submitted", ...over });
 
@@ -38,5 +38,34 @@ describe("isQuietWeek", () => {
     expect(isQuietWeek(stats({ sessionsCompleted: 0, daysLogged: 0, checkIn: "missed" }))).toBe(true);
     expect(isQuietWeek(stats({ sessionsCompleted: 0, daysLogged: 0, checkIn: "submitted" }))).toBe(false);
     expect(isQuietWeek(stats({ sessionsCompleted: 1, daysLogged: 0, checkIn: "none" }))).toBe(false);
+  });
+});
+
+describe("digestSendWarnings", () => {
+  const busy = { sessionsCompleted: 3, sessionsPlanned: 4, daysLogged: 6, adherencePct: 88, weightChangeKg: -0.4, checkIn: "submitted" as const };
+  const quiet = { sessionsCompleted: 0, sessionsPlanned: 4, daysLogged: 0, adherencePct: null, weightChangeKg: null, checkIn: "none" as const };
+
+  it("has nothing to say about a summary with words and a normal week", () => {
+    expect(digestSendWarnings({ headline: "Solid week", wins: ["3 sessions"], focus: [] }, busy)).toEqual([]);
+    expect(digestSendWarnings({ headline: "Solid week", wins: [], focus: ["Sleep"] }, busy)).toEqual([]);
+  });
+
+  it("flags a summary with no message, even in a good week", () => {
+    const w = digestSendWarnings({ headline: "Your week at a glance", wins: [], focus: [] }, busy);
+    expect(w).toHaveLength(1);
+    expect(w[0]).toMatch(/only the numbers/);
+  });
+
+  it("flags a quiet week of zeros, kindly, and says both things when the summary is also empty", () => {
+    const w = digestSendWarnings({ headline: "x", wins: [], focus: [] }, quiet);
+    expect(w).toHaveLength(2);
+    expect(w[1]).toMatch(/personal message/);
+    expect(w.join(" ")).not.toMatch(/failed|poor|bad|lazy|disappoint/i);
+  });
+
+  it("treats a quiet week with a written message as worth a second look, but not as empty", () => {
+    const w = digestSendWarnings({ headline: "Thinking of you", wins: ["Great to hear from you"], focus: [] }, quiet);
+    expect(w).toHaveLength(1);
+    expect(w[0]).toMatch(/quiet week/);
   });
 });

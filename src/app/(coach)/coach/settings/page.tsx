@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AiSettingsForm } from "@/components/ai/ai-settings-form";
-import { BrandingForm, ProfileForm } from "@/components/shared/account-forms";
+import { BrandingForm, ChangePasswordForm, ProfileForm } from "@/components/shared/account-forms";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { aiConfig } from "@/lib/ai/config";
@@ -28,7 +28,16 @@ export default async function CoachSettingsPage() {
             <CardTitle>Your profile</CardTitle>
           </CardHeader>
           <CardContent>
-            <ProfileForm fullName={profile.full_name} timezone={profile.timezone} email={user.email ?? profile.email} />
+            <ProfileForm fullName={profile.full_name} timezone={profile.timezone} email={user.email ?? profile.email} emailSummary={profile.email_summary} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Password</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ChangePasswordForm />
           </CardContent>
         </Card>
 

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { DownloadIcon, LogOutIcon } from "lucide-react";
 import { DeleteAccountForm } from "@/components/client/delete-account-form";
-import { ProfileForm } from "@/components/shared/account-forms";
+import { ChangePasswordForm, ProfileForm } from "@/components/shared/account-forms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { aiClientSentence } from "@/lib/ai/disclosure";
 import { logout } from "@/lib/actions/auth";
 import { requireClient } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/format/au";
@@ -25,7 +26,27 @@ export default async function ClientAccountPage() {
           <CardTitle>Your details</CardTitle>
         </CardHeader>
         <CardContent>
-          <ProfileForm fullName={profile.full_name} timezone={profile.timezone} email={user.email ?? profile.email} />
+          <ProfileForm fullName={profile.full_name} timezone={profile.timezone} email={user.email ?? profile.email} emailSummary={profile.email_summary} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Password</CardTitle>
+          <CardDescription>Choose a new password for signing in. If you&apos;ve forgotten it, log out and use &ldquo;Forgot password?&rdquo; on the login page.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ChangePasswordForm />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>How AI is used</CardTitle>
+          <CardDescription>Your coach decides whether to use it. This is what it means for your information.</CardDescription>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          <p>{aiClientSentence}</p>
         </CardContent>
       </Card>
 
