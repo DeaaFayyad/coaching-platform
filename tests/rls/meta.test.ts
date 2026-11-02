@@ -31,6 +31,8 @@ const REVIEWED_DEFINER_FUNCTIONS = new Set([
   "app.can_read_meal_plan",
   "app.check_in_is_pending", // reads check_ins for the caller's own client id only; returns a boolean
   "app.touch_thread", // trigger: bumps threads.last_message_at; participants have no UPDATE policy on threads
+  "app.journal_released", // the sealing rule: returns only a boolean from check-ins, coach settings and the coach's timezone
+  "app.quick_log_activity", // counts of days a client logged for the caller's own clients; never content, never private entries
 ]);
 
 /** Tables that intentionally have no end-user policies (service role only). */

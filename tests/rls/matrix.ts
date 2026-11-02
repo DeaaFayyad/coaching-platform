@@ -1142,4 +1142,245 @@ export const matrix: Record<string, TableSpec> = {
       { actor: "coachA", sql: `delete from public.weekly_digests where id = ${q(F.digA2)}`, note: "coach deletes a draft" },
     ],
   },
+
+  // ------------------------------------------------------------------------------------------
+  // Progress hub
+  hub_preferences: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "a1", where: `client_id = ${q(F.clientA1)}`, expect: "some" },
+      { actor: "coachA", where: `client_id = ${q(F.clientA1)}`, expect: "some" },
+      { actor: "a2", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+      { actor: "b1", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+      { actor: "coachB", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+      { actor: "stranger", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+      { actor: "anon", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `update public.hub_preferences set main_goal = 'Hijack' where client_id = ${q(F.clientB1)}`, note: "cannot change another client's preferences" },
+      { actor: "coachB", sql: `update public.hub_preferences set main_goal = 'Hijack' where client_id = ${q(F.clientA1)}`, note: "another coach cannot change them" },
+      { actor: "a2", sql: `insert into public.hub_preferences (client_id) values (${q(F.clientA1)})`, note: "cannot create preferences for someone else" },
+      { actor: "a1", sql: `delete from public.hub_preferences where client_id = ${q(F.clientA1)}`, note: "preferences are not deletable by users" },
+      { actor: "a1", sql: `update public.hub_preferences set headline_metrics = array['strength','consistency','body','nutrition']::text[] where client_id = ${q(F.clientA1)}`, note: "three headline metrics at most" },
+      { actor: "a1", sql: `update public.hub_preferences set headline_metrics = array['weight']::text[] where client_id = ${q(F.clientA1)}`, note: "only the known metrics" },
+      { actor: "a1", sql: `update public.hub_preferences set client_id = ${q(F.clientA2)} where client_id = ${q(F.clientA1)}`, note: "preferences cannot move to another client" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `update public.hub_preferences set main_goal = 'Squat 100 kg', headline_metrics = array['strength','body','habits']::text[] where client_id = ${q(F.clientA1)}`, note: "the client chooses their own goal and metrics" },
+      { actor: "coachA", sql: `update public.hub_preferences set headline_metrics = array['consistency']::text[] where client_id = ${q(F.clientA1)}`, note: "the coach can set defaults and override" },
+      { actor: "a1", sql: `update public.hub_preferences set quick_log_time = '20:15', quick_log_nudges = false where client_id = ${q(F.clientA1)}`, note: "the client sets their own reminder time" },
+      { actor: "a2", sql: `insert into public.hub_preferences (client_id, main_goal) values (${q(F.clientA2)}, 'Feel stronger')`, note: "a client sets up their own preferences" },
+    ],
+  },
+
+  milestones: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "a1", where: `id = ${q(F.milA1)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.milA1)}`, expect: "some" },
+      { actor: "a2", where: `id = ${q(F.milA1)}`, expect: "none" },
+      { actor: "b1", where: `id = ${q(F.milA1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.milA1)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.milA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.milA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.milestones (client_id, key, kind, title, achieved_on) values (${q(F.clientA1)}, 'pr:fake', 'pr', 'New PR: invented', current_date)`, note: "a client cannot award themselves a milestone" },
+      { actor: "coachA", sql: `insert into public.milestones (client_id, key, kind, title, achieved_on) values (${q(F.clientA1)}, 'pr:fake', 'pr', 'New PR: invented', current_date)`, note: "nor can a coach: milestones are found by code" },
+      { actor: "a1", sql: `update public.milestones set title = 'Your 1000th workout' where id = ${q(F.milA1)}`, note: "a milestone's content is fixed" },
+      { actor: "a1", sql: `update public.milestones set celebrated_at = now() where id = ${q(F.milA1)}`, note: "only the coach can mark it celebrated" },
+      { actor: "coachA", sql: `update public.milestones set seen_at = now() where id = ${q(F.milA1)}`, note: "only the client can mark it seen" },
+      { actor: "coachA", sql: `update public.milestones set achieved_on = current_date where id = ${q(F.milA1)}`, note: "its date is fixed" },
+      { actor: "coachB", sql: `update public.milestones set celebrated_at = now() where id = ${q(F.milA1)}`, note: "another coach cannot celebrate it" },
+      { actor: "a1", sql: `delete from public.milestones where id = ${q(F.milA1)}`, note: "a milestone cannot be deleted by the client" },
+      { actor: "coachA", sql: `delete from public.milestones where id = ${q(F.milA1)}`, note: "nor by the coach" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `update public.milestones set seen_at = now() where id = ${q(F.milA1)}`, note: "the client marks it seen" },
+      { actor: "coachA", sql: `update public.milestones set celebrated_at = now() where id = ${q(F.milA1)}`, note: "the coach marks it celebrated" },
+    ],
+  },
+
+  hub_notes: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "a1", where: `id = ${q(F.noteA1)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.noteA1)}`, expect: "some" },
+      { actor: "a2", where: `id = ${q(F.noteA1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.noteA1)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.noteA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.noteA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.hub_notes (client_id, coach_id, body) values (${q(F.clientA1)}, ${q(F.coachA)}, 'I wrote this')`, note: "a client cannot write the coach's note" },
+      { actor: "coachA", sql: `insert into public.hub_notes (client_id, coach_id, body) values (${q(F.clientB1)}, ${q(F.coachA)}, 'Not my client')`, note: "cannot write to another coach's client" },
+      { actor: "coachA", sql: `insert into public.hub_notes (client_id, coach_id, body) values (${q(F.clientA1)}, ${q(F.coachB)}, 'Not me')`, note: "cannot attribute a note to another coach" },
+      { actor: "coachA", sql: `insert into public.hub_notes (client_id, coach_id, body) values (${q(F.clientA1)}, ${q(F.coachA)}, ${q("x".repeat(281))})`, note: "a note is short" },
+      { actor: "a1", sql: `delete from public.hub_notes where id = ${q(F.noteA1)}`, note: "a client cannot delete the coach's note" },
+      { actor: "coachB", sql: `delete from public.hub_notes where id = ${q(F.noteA1)}`, note: "another coach cannot either" },
+      { actor: "coachA", sql: `update public.hub_notes set body = 'Edited' where id = ${q(F.noteA1)}`, note: "notes are replaced, not edited" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.hub_notes (client_id, coach_id, body, milestone_key) values (${q(F.clientA1)}, ${q(F.coachA)}, 'Brilliant 10th session!', 'sessions:10')`, note: "the coach pins a note" },
+      { actor: "coachA", sql: `delete from public.hub_notes where id = ${q(F.noteA1)}`, note: "the coach removes their note" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  // Honest check-ins (see tests/rls/honest.test.ts for the release rule itself)
+  quick_logs: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "a1", where: `id = ${q(F.qlA1)}`, expect: "some" },
+      { actor: "a1", where: `id = ${q(F.qlA1p)}`, expect: "some" }, // my own private one
+      { actor: "coachA", where: `id = ${q(F.qlA1)}`, expect: "some" }, // shared and released
+      { actor: "coachA", where: `id = ${q(F.qlA1p)}`, expect: "none" }, // "Just for me": never
+      { actor: "coachA", where: `id = ${q(F.qlA2)}`, expect: "none" }, // shared but still sealed
+      { actor: "a2", where: `id = ${q(F.qlA2)}`, expect: "some" },
+      { actor: "a2", where: `id = ${q(F.qlA1)}`, expect: "none" },
+      { actor: "b1", where: `id = ${q(F.qlA1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.qlA1)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.qlA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.qlA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "coachA", sql: `insert into public.quick_logs (client_id, log_date, training) values (${q(F.clientA1)}, current_date, 'on_plan')`, note: "a coach cannot write a client's quick log" },
+      { actor: "coachA", sql: `update public.quick_logs set note = 'Edited' where id = ${q(F.qlA1)}`, note: "a coach cannot edit one" },
+      { actor: "coachA", sql: `delete from public.quick_logs where id = ${q(F.qlA1)}`, note: "or delete one" },
+      { actor: "a1", sql: `insert into public.quick_logs (client_id, log_date, training) values (${q(F.clientA2)}, current_date, 'on_plan')`, note: "cannot log for someone else" },
+      { actor: "a1", sql: `update public.quick_logs set note = 'Rewritten after the coach could read it' where id = ${q(F.qlA1)}`, note: "a released entry is a record: it can't be rewritten" },
+      { actor: "a1", sql: `delete from public.quick_logs where id = ${q(F.qlA1)}`, note: "or deleted, once the coach could have read it" },
+      { actor: "a1", sql: `insert into public.quick_logs (client_id, log_date, training) values (${q(F.clientA1)}, current_date - 2, 'on_plan')`, note: "one quick log per day" },
+      { actor: "a1", sql: `insert into public.quick_logs (client_id, log_date) values (${q(F.clientA1)}, current_date)`, note: "a quick log needs at least one answer" },
+      { actor: "a1", sql: `insert into public.quick_logs (client_id, log_date, training, reasons) values (${q(F.clientA1)}, current_date, 'off', array['laziness']::text[])`, note: "reasons come from the fixed list" },
+      { actor: "a1", sql: `insert into public.quick_logs (client_id, log_date, training) values (${q(F.clientA1)}, current_date, 'terrible')`, note: "states come from the fixed list" },
+      { actor: "a1", sql: `update public.quick_logs set client_id = ${q(F.clientA2)} where id = ${q(F.qlA1p)}`, note: "an entry cannot move to another client" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.quick_logs (client_id, log_date, training, nutrition, reasons, note) values (${q(F.clientA1)}, current_date, 'off', 'off', array['stress','social_event']::text[], 'Dinner out')`, note: "log an off day, with reasons" },
+      { actor: "a1", sql: `update public.quick_logs set note = 'Changed my mind about this', visibility = 'coach' where id = ${q(F.qlA1p)}`, note: "a private entry can be edited, and shared later" },
+      { actor: "a2", sql: `update public.quick_logs set note = 'Edited while still sealed' where id = ${q(F.qlA2)}`, note: "a sealed entry can still be edited" },
+      { actor: "a2", sql: `delete from public.quick_logs where id = ${q(F.qlA2)}`, note: "or deleted, while sealed" },
+    ],
+  },
+
+  journal_entries: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "a1", where: `id = ${q(F.jrA1)}`, expect: "some" },
+      { actor: "a1", where: `id = ${q(F.jrA1p)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.jrA1)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.jrA1p)}`, expect: "none" },
+      { actor: "coachA", where: `id = ${q(F.jrA2)}`, expect: "none" },
+      { actor: "a2", where: `id = ${q(F.jrA2)}`, expect: "some" },
+      { actor: "a2", where: `id = ${q(F.jrA1)}`, expect: "none" },
+      { actor: "b1", where: `id = ${q(F.jrA1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.jrA1)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.jrA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.jrA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "coachA", sql: `insert into public.journal_entries (client_id, body) values (${q(F.clientA1)}, 'Written by the coach')`, note: "a coach cannot write in a client's journal" },
+      { actor: "coachA", sql: `update public.journal_entries set body = 'Edited' where id = ${q(F.jrA1)}`, note: "or edit it" },
+      { actor: "coachA", sql: `delete from public.journal_entries where id = ${q(F.jrA1)}`, note: "or delete it" },
+      { actor: "a1", sql: `insert into public.journal_entries (client_id, body) values (${q(F.clientA2)}, 'Not mine')`, note: "cannot write in someone else's journal" },
+      { actor: "a1", sql: `update public.journal_entries set body = 'Rewritten after the coach read it' where id = ${q(F.jrA1)}`, note: "a released entry cannot be rewritten" },
+      { actor: "a1", sql: `delete from public.journal_entries where id = ${q(F.jrA1)}`, note: "or deleted" },
+      { actor: "a1", sql: `insert into public.journal_entries (client_id, body) values (${q(F.clientA1)}, '')`, note: "an entry needs words" },
+      { actor: "a1", sql: `insert into public.journal_entries (client_id, body) values (${q(F.clientA1)}, ${q("x".repeat(4001))})`, note: "an entry has a length limit" },
+      { actor: "a1", sql: `insert into public.journal_entries (client_id, body, visibility) values (${q(F.clientA1)}, 'x', 'everyone')`, note: "visibility is coach or private" },
+      { actor: "a1", sql: `insert into public.journal_entries (client_id, body, themes) values (${q(F.clientA1)}, 'x', array['gossip']::text[])`, note: "themes come from the fixed list" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.journal_entries (client_id, body, visibility) values (${q(F.clientA1)}, 'Felt strong today', 'coach')`, note: "write a note for my coach" },
+      { actor: "a1", sql: `insert into public.journal_entries (client_id, body, visibility) values (${q(F.clientA1)}, 'Just for me', 'private')`, note: "write one just for me" },
+      { actor: "a1", sql: `update public.journal_entries set body = 'Edited my private note' where id = ${q(F.jrA1p)}`, note: "edit a private entry" },
+      { actor: "a1", sql: `delete from public.journal_entries where id = ${q(F.jrA1p)}`, note: "delete a private entry" },
+      { actor: "a2", sql: `update public.journal_entries set body = 'Edited while sealed' where id = ${q(F.jrA2)}`, note: "edit a sealed entry" },
+    ],
+  },
+
+  recaps: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.recapA1r)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.recapA1d)}`, expect: "some" },
+      { actor: "coachB", where: `id = ${q(F.recapA1r)}`, expect: "none" },
+      { actor: "a1", where: `id = ${q(F.recapA1r)}`, expect: "some" }, // released
+      { actor: "a1", where: `id = ${q(F.recapA1d)}`, expect: "none" }, // a draft is never visible to the client
+      { actor: "a2", where: `id = ${q(F.recapA1r)}`, expect: "none" },
+      { actor: "b1", where: `id = ${q(F.recapB1)}`, expect: "some" },
+      { actor: "stranger", where: `id = ${q(F.recapA1r)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.recapA1r)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `update public.recaps set caption = 'Mine' where id = ${q(F.recapA1r)}`, note: "a client cannot edit a recap" },
+      { actor: "a1", sql: `update public.recaps set status = 'released' where id = ${q(F.recapA1d)}`, note: "a client cannot release a draft (and cannot see it)" },
+      { actor: "a1", sql: `insert into public.recaps (client_id, coach_id, day_number, period_start, period_end) values (${q(F.clientA1)}, ${q(F.coachA)}, 90, current_date - 90, current_date)`, note: "a client cannot create a recap" },
+      { actor: "a1", sql: `delete from public.recaps where id = ${q(F.recapA1r)}`, note: "or delete one" },
+      { actor: "coachA", sql: `insert into public.recaps (client_id, coach_id, day_number, period_start, period_end, status, released_at) values (${q(F.clientA2)}, ${q(F.coachA)}, 30, current_date - 30, current_date, 'released', now())`, note: "a recap cannot be created already released" },
+      { actor: "coachA", sql: `insert into public.recaps (client_id, coach_id, day_number, period_start, period_end) values (${q(F.clientB1)}, ${q(F.coachA)}, 60, current_date - 60, current_date)`, note: "cannot write a recap for another coach's client" },
+      { actor: "coachA", sql: `insert into public.recaps (client_id, coach_id, day_number, period_start, period_end) values (${q(F.clientA2)}, ${q(F.coachB)}, 60, current_date - 60, current_date)`, note: "cannot attribute a recap to another coach" },
+      { actor: "coachA", sql: `insert into public.recaps (client_id, coach_id, day_number, period_start, period_end) values (${q(F.clientA2)}, ${q(F.coachA)}, 45, current_date - 45, current_date)`, note: "recaps are at multiples of 30 days" },
+      { actor: "coachA", sql: `insert into public.recaps (client_id, coach_id, day_number, period_start, period_end) values (${q(F.clientA1)}, ${q(F.coachA)}, 30, current_date - 30, current_date)`, note: "one recap per client per milestone day" },
+      { actor: "coachA", sql: `update public.recaps set stats = '{"sessions":99}' where id = ${q(F.recapA1d)}`, note: "the numbers are computed by code" },
+      { actor: "coachA", sql: `update public.recaps set caption = 'Changed after release' where id = ${q(F.recapA1r)}`, note: "a released recap's words cannot change under the client" },
+      { actor: "coachA", sql: `update public.recaps set status = 'draft' where id = ${q(F.recapA1r)}`, note: "a released recap cannot go back to a draft" },
+      { actor: "coachA", sql: `delete from public.recaps where id = ${q(F.recapA1r)}`, note: "a released recap cannot be deleted (discard it)" },
+      { actor: "coachB", sql: `update public.recaps set status = 'released' where id = ${q(F.recapA1d)}`, note: "another coach cannot release it" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `update public.recaps set caption = 'A strong two months' where id = ${q(F.recapA1d)}`, note: "the coach edits a draft's words" },
+      { actor: "coachA", sql: `update public.recaps set status = 'released' where id = ${q(F.recapA1d)}`, note: "the coach releases a draft (stamped by the database)" },
+      { actor: "coachA", sql: `update public.recaps set status = 'discarded' where id = ${q(F.recapA1r)}`, note: "the coach retracts a released recap" },
+      { actor: "coachA", sql: `insert into public.recaps (client_id, coach_id, day_number, period_start, period_end, stats) values (${q(F.clientA2)}, ${q(F.coachA)}, 30, current_date - 30, current_date, '{"sessions":8}')`, note: "a recap is created as a draft" },
+      { actor: "coachA", sql: `delete from public.recaps where id = ${q(F.recapA1d)}`, note: "the coach deletes a draft" },
+    ],
+  },
+
+  recap_shares: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.shareA1)}`, expect: "some" }, // the coach can count shares
+      { actor: "a1", where: `id = ${q(F.shareA1)}`, expect: "some" },
+      { actor: "a2", where: `id = ${q(F.shareA1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.shareA1)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.shareA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.shareA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.recap_shares (recap_id, client_id) values (${q(F.recapA1d)}, ${q(F.clientA1)})`, note: "cannot share a draft" },
+      { actor: "a1", sql: `insert into public.recap_shares (recap_id, client_id) values (${q(F.recapB1)}, ${q(F.clientA1)})`, note: "cannot share someone else's recap" },
+      { actor: "a1", sql: `insert into public.recap_shares (recap_id, client_id) values (${q(F.recapA1r)}, ${q(F.clientA2)})`, note: "cannot record a share for another client" },
+      { actor: "coachA", sql: `insert into public.recap_shares (recap_id, client_id) values (${q(F.recapA1r)}, ${q(F.clientA1)})`, note: "a coach cannot record shares" },
+      { actor: "a1", sql: `update public.recap_shares set created_at = now() - interval '1 year' where id = ${q(F.shareA1)}`, note: "shares are a log, not editable" },
+      { actor: "a1", sql: `delete from public.recap_shares where id = ${q(F.shareA1)}`, note: "or deletable" },
+    ],
+    allowed: [{ actor: "a1", sql: `insert into public.recap_shares (recap_id, client_id) values (${q(F.recapA1r)}, ${q(F.clientA1)})`, note: "a client records sharing a released recap" }],
+  },
+
+  analytics_events: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.evA1)}`, expect: "some" },
+      { actor: "a1", where: `id = ${q(F.evA1)}`, expect: "none" }, // events are for the coach's engagement view, not shown back to people
+      { actor: "coachB", where: `id = ${q(F.evA1)}`, expect: "none" },
+      { actor: "a2", where: `id = ${q(F.evA1)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.evA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.evA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.analytics_events (user_id, client_id, name) values (${q(F.coachA)}, ${q(F.clientA1)}, 'hub_viewed')`, note: "cannot record an event as someone else" },
+      { actor: "a1", sql: `insert into public.analytics_events (client_id, name) values (${q(F.clientA2)}, 'hub_viewed')`, note: "cannot record an event about another client" },
+      { actor: "coachA", sql: `insert into public.analytics_events (client_id, name) values (${q(F.clientB1)}, 'coach_congrats_sent')`, note: "a coach cannot record events about another coach's client" },
+      { actor: "a1", sql: `insert into public.analytics_events (client_id, name) values (${q(F.clientA1)}, 'read_the_diary')`, note: "event names are a fixed list" },
+      { actor: "a1", sql: `insert into public.analytics_events (client_id, name, props) values (${q(F.clientA1)}, 'hub_viewed', ${q(JSON.stringify({ note: "x".repeat(500) }))}::jsonb)`, note: "details stay small, so free text can't be stored" },
+      { actor: "a1", sql: `update public.analytics_events set name = 'recap_shared' where id = ${q(F.evA1)}`, note: "events are never edited" },
+      { actor: "coachA", sql: `delete from public.analytics_events where id = ${q(F.evA1)}`, note: "or deleted" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.analytics_events (client_id, name, props) values (${q(F.clientA1)}, 'quick_log_completed', '{"off_day":true}'::jsonb)`, note: "a client records their own event" },
+      { actor: "coachA", sql: `insert into public.analytics_events (client_id, name) values (${q(F.clientA1)}, 'coach_congrats_sent')`, note: "a coach records an event about their own client" },
+    ],
+  },
 };

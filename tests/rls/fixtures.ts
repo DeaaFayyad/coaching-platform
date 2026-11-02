@@ -137,6 +137,25 @@ export const F = {
   digA1d: id(1022), // draft, an earlier week
   digA2: id(1023), // draft
   digB1: id(1024), // approved
+  // Progress hub and honest check-ins
+  milA1: id(1031),
+  milB1: id(1032),
+  noteA1: id(1041),
+  noteB1: id(1042),
+  qlA1: id(1051), // A1, shared with coach, old enough to be released (A1 has a check-in due today)
+  qlA1p: id(1052), // A1, "Just for me"
+  qlA2: id(1053), // A2, shared with coach but still SEALED (A2's only check-in was due a week ago)
+  qlB1: id(1054),
+  jrA1: id(1061), // released
+  jrA1p: id(1062), // "Just for me"
+  jrA2: id(1063), // sealed
+  jrB1: id(1064),
+  recapA1r: id(1071), // released
+  recapA1d: id(1072), // draft
+  recapB1: id(1073), // released
+  shareA1: id(1081),
+  evA1: id(1091),
+  evB1: id(1092),
 } as const;
 
 /** What a form looks like once frozen into a check-in. */
@@ -402,5 +421,42 @@ async function seedAi(db: PGlite): Promise<void> {
       ('${F.digA1d}', '${F.coachA}', '${F.clientA1}', '2026-10-19', 'draft', 'Draft headline', '{"sessions":2}', null, null),
       ('${F.digA2}', '${F.coachA}', '${F.clientA2}', '2026-10-26', 'draft', 'Another draft', '{"sessions":1}', null, null),
       ('${F.digB1}', '${F.coachB}', '${F.clientB1}', '2026-10-26', 'approved', 'Great work', '{"sessions":4}', now(), '${F.coachB}');
+
+    insert into public.hub_preferences (client_id, main_goal, headline_metrics) values
+      ('${F.clientA1}', 'Squat my bodyweight', array['strength', 'consistency']::text[]),
+      ('${F.clientB1}', 'Run a 10k', array['consistency']::text[]);
+
+    insert into public.milestones (id, client_id, key, kind, title, achieved_on) values
+      ('${F.milA1}', '${F.clientA1}', 'sessions:10', 'sessions', 'Your 10th workout', current_date - 3),
+      ('${F.milB1}', '${F.clientB1}', 'sessions:10', 'sessions', 'Your 10th workout', current_date - 3);
+
+    insert into public.hub_notes (id, client_id, coach_id, body) values
+      ('${F.noteA1}', '${F.clientA1}', '${F.coachA}', 'Proud of your consistency this month.'),
+      ('${F.noteB1}', '${F.clientB1}', '${F.coachB}', 'Great start.');
+
+    -- Entries are dated explicitly. A1 has a check-in due today and entries two days old, so those are released; A2's only
+    -- check-in was due a week ago, so an entry made today is still sealed.
+    insert into public.quick_logs (id, client_id, log_date, training, nutrition, reasons, note, visibility, created_at) values
+      ('${F.qlA1}', '${F.clientA1}', current_date - 2, 'off', 'mostly', array['stress']::text[], 'Long week at work', 'coach', now() - interval '2 days'),
+      ('${F.qlA1p}', '${F.clientA1}', current_date - 3, 'off', 'off', array['low_motivation']::text[], 'PRIVATE: only for me', 'private', now() - interval '3 days'),
+      ('${F.qlA2}', '${F.clientA2}', current_date, 'on_plan', 'on_plan', '{}', 'SEALED: not yet', 'coach', now()),
+      ('${F.qlB1}', '${F.clientB1}', current_date - 2, 'mostly', 'on_plan', '{}', null, 'coach', now() - interval '2 days');
+
+    insert into public.journal_entries (id, client_id, body, visibility, created_at) values
+      ('${F.jrA1}', '${F.clientA1}', 'Struggled with snacking at night', 'coach', now() - interval '2 days'),
+      ('${F.jrA1p}', '${F.clientA1}', 'PRIVATE: something I do not want to share', 'private', now() - interval '2 days'),
+      ('${F.jrA2}', '${F.clientA2}', 'SEALED: I skipped Thursday', 'coach', now()),
+      ('${F.jrB1}', '${F.clientB1}', 'B1 shared entry', 'coach', now() - interval '2 days');
+
+    insert into public.recaps (id, client_id, coach_id, day_number, period_start, period_end, stats, caption, status, released_at) values
+      ('${F.recapA1r}', '${F.clientA1}', '${F.coachA}', 30, current_date - 30, current_date, '{"sessions":12}', 'A great first month', 'released', now()),
+      ('${F.recapA1d}', '${F.clientA1}', '${F.coachA}', 60, current_date - 60, current_date, '{"sessions":25}', 'draft caption', 'draft', null),
+      ('${F.recapB1}', '${F.clientB1}', '${F.coachB}', 30, current_date - 30, current_date, '{"sessions":9}', '', 'released', now());
+
+    insert into public.recap_shares (id, recap_id, client_id) values ('${F.shareA1}', '${F.recapA1r}', '${F.clientA1}');
+
+    insert into public.analytics_events (id, user_id, client_id, name) values
+      ('${F.evA1}', '${F.a1}', '${F.clientA1}', 'hub_viewed'),
+      ('${F.evB1}', '${F.b1}', '${F.clientB1}', 'hub_viewed');
   `);
 }

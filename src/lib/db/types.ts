@@ -128,6 +128,41 @@ export type Database = {
           },
         ];
       };
+      analytics_events: {
+        Row: {
+          id: string;
+          user_id: string;
+          client_id: string | null;
+          name: string;
+          props: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          client_id?: string | null;
+          name: string;
+          props?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          client_id?: string | null;
+          name?: string;
+          props?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "analytics_events_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       attention_flags: {
         Row: {
           id: string;
@@ -632,6 +667,7 @@ export type Database = {
           digests_enabled: boolean;
           created_at: string;
           updated_at: string;
+          journal_release: string;
         };
         Insert: {
           coach_id: string;
@@ -643,6 +679,7 @@ export type Database = {
           digests_enabled?: boolean;
           created_at?: string;
           updated_at?: string;
+          journal_release?: string;
         };
         Update: {
           coach_id?: string;
@@ -654,6 +691,7 @@ export type Database = {
           digests_enabled?: boolean;
           created_at?: string;
           updated_at?: string;
+          journal_release?: string;
         };
         Relationships: [
           {
@@ -1123,6 +1161,89 @@ export type Database = {
           },
         ];
       };
+      hub_notes: {
+        Row: {
+          id: string;
+          client_id: string;
+          coach_id: string;
+          body: string;
+          milestone_key: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          coach_id: string;
+          body: string;
+          milestone_key?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          coach_id?: string;
+          body?: string;
+          milestone_key?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hub_notes_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hub_notes_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      hub_preferences: {
+        Row: {
+          client_id: string;
+          main_goal: string | null;
+          headline_metrics: string[];
+          chosen_by: string;
+          quick_log_time: string;
+          quick_log_nudges: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          client_id: string;
+          main_goal?: string | null;
+          headline_metrics?: string[];
+          chosen_by?: string;
+          quick_log_time?: string;
+          quick_log_nudges?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          client_id?: string;
+          main_goal?: string | null;
+          headline_metrics?: string[];
+          chosen_by?: string;
+          quick_log_time?: string;
+          quick_log_nudges?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hub_preferences_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: true;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       invites: {
         Row: {
           id: string;
@@ -1209,6 +1330,44 @@ export type Database = {
           stats?: Json;
         };
         Relationships: [];
+      };
+      journal_entries: {
+        Row: {
+          id: string;
+          client_id: string;
+          body: string;
+          visibility: string;
+          themes: string[];
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          body: string;
+          visibility?: string;
+          themes?: string[];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          body?: string;
+          visibility?: string;
+          themes?: string[];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "journal_entries_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       meal_plan_days: {
         Row: {
@@ -1357,6 +1516,53 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "threads";
             referencedColumns: ["id", "client_id"];
+          },
+        ];
+      };
+      milestones: {
+        Row: {
+          id: string;
+          client_id: string;
+          key: string;
+          kind: string;
+          title: string;
+          detail: string;
+          achieved_on: string;
+          seen_at: string | null;
+          celebrated_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          key: string;
+          kind: string;
+          title: string;
+          detail?: string;
+          achieved_on: string;
+          seen_at?: string | null;
+          celebrated_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          key?: string;
+          kind?: string;
+          title?: string;
+          detail?: string;
+          achieved_on?: string;
+          seen_at?: string | null;
+          celebrated_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "milestones_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -1790,6 +1996,152 @@ export type Database = {
           },
         ];
       };
+      quick_logs: {
+        Row: {
+          id: string;
+          client_id: string;
+          log_date: string;
+          training: string | null;
+          nutrition: string | null;
+          reasons: string[];
+          note: string | null;
+          visibility: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          log_date: string;
+          training?: string | null;
+          nutrition?: string | null;
+          reasons?: string[];
+          note?: string | null;
+          visibility?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          log_date?: string;
+          training?: string | null;
+          nutrition?: string | null;
+          reasons?: string[];
+          note?: string | null;
+          visibility?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quick_logs_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      recap_shares: {
+        Row: {
+          id: string;
+          recap_id: string;
+          client_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          recap_id: string;
+          client_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          recap_id?: string;
+          client_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "recap_shares_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "recap_shares_recap_id_fkey";
+            columns: ["recap_id"];
+            isOneToOne: false;
+            referencedRelation: "recaps";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      recaps: {
+        Row: {
+          id: string;
+          client_id: string;
+          coach_id: string;
+          day_number: number;
+          period_start: string;
+          period_end: string;
+          stats: Json;
+          caption: string;
+          caption_ai: boolean;
+          status: string;
+          released_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          coach_id: string;
+          day_number: number;
+          period_start: string;
+          period_end: string;
+          stats?: Json;
+          caption?: string;
+          caption_ai?: boolean;
+          status?: string;
+          released_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          coach_id?: string;
+          day_number?: number;
+          period_start?: string;
+          period_end?: string;
+          stats?: Json;
+          caption?: string;
+          caption_ai?: boolean;
+          status?: string;
+          released_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "recaps_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "recaps_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       recipes: {
         Row: {
           id: string;
@@ -2211,6 +2563,13 @@ export type Database = {
           p_client_ids: string[];
           p_from: string;
           p_to: string;
+        };
+        Returns: Json;
+      };
+      quick_log_activity: {
+        Args: {
+          p_client_ids: string[];
+          p_from: string;
         };
         Returns: Json;
       };
