@@ -13,6 +13,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/db/types";
 import { localDate } from "../../src/lib/format/au";
+import { seedCheckIns } from "./checkins";
 import { seedIdentity, DEMO_DOMAIN } from "./identity";
 import { seedNutrition } from "./nutrition";
 import { seedTraining } from "./training";
@@ -44,7 +45,10 @@ async function main() {
   console.log("Training:");
   await seedTraining(ctx, result);
   console.log("Nutrition, progress and habits:");
-  await seedNutrition(ctx, result, localDate(new Date(), "Australia/Sydney"));
+  const today = localDate(new Date(), "Australia/Sydney");
+  await seedNutrition(ctx, result, today);
+  console.log("Check-ins, messages and safety flags:");
+  await seedCheckIns(ctx, result, today);
 
   console.log("\nDone.");
   console.log(`  Coach login:   ${result.coachEmail}`);

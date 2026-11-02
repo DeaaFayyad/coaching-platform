@@ -731,4 +731,244 @@ export const matrix: Record<string, TableSpec> = {
       { actor: "a1", sql: `update public.habit_logs set value = 9500 where id = ${q(F.habitLogA1)}`, note: "client updates a log" },
     ],
   },
+
+  // ------------------------------------------------------------------------------------------
+  check_in_forms: {
+    cls: "P3",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.formA)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.formB)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.formA)}`, expect: "none" },
+      { actor: "a1", where: `id = ${q(F.formA)}`, expect: "none" }, // clients see a frozen copy on their check-in, never the form
+      { actor: "stranger", where: `id = ${q(F.formA)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.formA)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `update public.check_in_forms set name = 'Hacked' where id = ${q(F.formA)}`, note: "clients cannot edit forms" },
+      { actor: "a1", sql: `insert into public.check_in_forms (coach_id, name) values (${q(F.coachA)}, 'Client form')`, note: "clients cannot create forms" },
+      { actor: "coachB", sql: `update public.check_in_forms set name = 'Hijack' where id = ${q(F.formA)}`, note: "another coach cannot edit" },
+      { actor: "coachB", sql: `delete from public.check_in_forms where id = ${q(F.formA)}`, note: "another coach cannot delete" },
+      { actor: "coachA", sql: `insert into public.check_in_forms (coach_id, name) values (${q(F.coachB)}, 'Planted')`, note: "cannot create a form for another coach" },
+      { actor: "coachA", sql: `update public.check_in_forms set coach_id = ${q(F.coachB)} where id = ${q(F.formA)}`, note: "forms cannot change owner" },
+      { actor: "coachA", sql: `insert into public.check_in_forms (coach_id, name, is_default) values (${q(F.coachA)}, 'Second default', true)`, note: "only one default form per coach" },
+      { actor: "coachA", sql: `insert into public.check_in_forms (coach_id, name, questions) values (${q(F.coachA)}, 'Bad', '{"a":1}'::jsonb)`, note: "questions must be an array" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.check_in_forms (coach_id, name, questions) values (${q(F.coachA)}, 'Fortnightly', '[{"id":"q1","type":"text","label":"How are you?"}]')`, note: "coach creates a form" },
+      { actor: "coachA", sql: `update public.check_in_forms set name = 'Renamed', description = 'New text' where id = ${q(F.formA)}`, note: "coach edits a form" },
+      { actor: "coachA", sql: `delete from public.check_in_forms where id = ${q(F.formA)}`, note: "coach deletes a form" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  check_in_schedules: {
+    cls: "P2",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a1", sql: `update public.check_in_schedules set weekday = 3 where id = ${q(F.schedA1)}`, note: "client cannot change their check-in schedule" },
+      { actor: "a1", sql: `delete from public.check_in_schedules where id = ${q(F.schedA1)}`, note: "client cannot delete their schedule" },
+      { actor: "a1", sql: `insert into public.check_in_schedules (client_id, form_id, weekday) values (${q(F.clientA1)}, ${q(F.formA)}, 2)`, note: "client cannot create schedules" },
+      { actor: "coachA", sql: `insert into public.check_in_schedules (client_id, form_id, weekday) values (${q(F.clientB1)}, ${q(F.formA)}, 2)`, note: "coach cannot schedule another coach's client" },
+      { actor: "coachA", sql: `insert into public.check_in_schedules (client_id, form_id, weekday) values (${q(F.clientA3)}, ${q(F.formB)}, 2)`, note: "a schedule cannot use another coach's form" },
+      { actor: "coachA", sql: `update public.check_in_schedules set form_id = ${q(F.formB)} where id = ${q(F.schedA1)}`, note: "cannot switch a schedule to another coach's form" },
+      { actor: "coachA", sql: `insert into public.check_in_schedules (client_id, form_id, weekday) values (${q(F.clientA3)}, ${q(F.formA)}, 9)`, note: "weekday must be 0-6" },
+      { actor: "coachA", sql: `update public.check_in_schedules set client_id = ${q(F.clientA2)} where id = ${q(F.schedA1)}`, note: "a schedule cannot move clients" },
+      { actor: "coachB", sql: `update public.check_in_schedules set weekday = 4 where id = ${q(F.schedA1)}`, note: "another coach cannot edit" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `update public.check_in_schedules set weekday = 4, active = false where id = ${q(F.schedA1)}`, note: "coach changes the schedule" },
+      { actor: "coachA", sql: `insert into public.check_in_schedules (client_id, form_id, weekday) values (${q(F.clientA3)}, ${q(F.formA)}, 6)`, note: "coach schedules a client with their own form" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  check_ins: {
+    cls: "SPECIAL",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a1", sql: `insert into public.check_ins (client_id, coach_id, due_on, form_snapshot) values (${q(F.clientA1)}, ${q(F.coachA)}, current_date + 3, '{"questions":[]}')`, note: "clients cannot create check-ins" },
+      { actor: "a1", sql: `update public.check_ins set coach_notes = 'mine' where id = ${q(F.ciA1p)}`, note: "client cannot write coach notes" },
+      { actor: "a1", sql: `update public.check_ins set state = 'missed' where id = ${q(F.ciA1p)}`, note: "client cannot mark their check-in missed" },
+      { actor: "a1", sql: `update public.check_ins set state = 'submitted', submitted_at = now(), review_status = 'reviewed' where id = ${q(F.ciA1p)}`, note: "client cannot submit it as already reviewed" },
+      { actor: "a1", sql: `update public.check_ins set form_snapshot = '{"questions":[]}' where id = ${q(F.ciA1p)}`, note: "client cannot rewrite the questions" },
+      { actor: "a1", sql: `update public.check_ins set due_on = current_date + 30 where id = ${q(F.ciA1p)}`, note: "client cannot move the due date" },
+      { actor: "a1", sql: `update public.check_ins set state = 'submitted', submitted_at = now(), review_status = 'new' where id = ${q(F.ciB1p)}`, note: "client cannot submit another client's check-in" },
+      { actor: "a1", sql: `update public.check_ins set coach_notes = 'edit after submit' where id = ${q(F.ciA1s)}`, note: "a submitted check-in is locked for the client" },
+      { actor: "a1", sql: `delete from public.check_ins where id = ${q(F.ciA1p)}`, note: "client cannot delete check-ins" },
+      { actor: "coachA", sql: `update public.check_ins set state = 'pending', review_status = null, submitted_at = null where id = ${q(F.ciA1s)}`, note: "coach cannot reopen a submitted check-in" },
+      { actor: "coachA", sql: `update public.check_ins set form_snapshot = '{"questions":[]}' where id = ${q(F.ciA1s)}`, note: "coach cannot rewrite what was asked" },
+      { actor: "coachA", sql: `update public.check_ins set client_id = ${q(F.clientA2)} where id = ${q(F.ciA1s)}`, note: "a check-in cannot move clients" },
+      { actor: "coachA", sql: `delete from public.check_ins where id = ${q(F.ciA1s)}`, note: "a submitted check-in cannot be deleted" },
+      { actor: "coachA", sql: `insert into public.check_ins (client_id, coach_id, due_on, form_snapshot) values (${q(F.clientB1)}, ${q(F.coachA)}, current_date + 3, '{"questions":[]}')`, note: "coach cannot create for another coach's client" },
+      { actor: "coachA", sql: `insert into public.check_ins (client_id, coach_id, due_on, form_snapshot) values (${q(F.clientA2)}, ${q(F.coachB)}, current_date + 3, '{"questions":[]}')`, note: "coach cannot attribute a check-in to another coach" },
+      { actor: "coachA", sql: `insert into public.check_ins (client_id, coach_id, due_on, state, form_snapshot) values (${q(F.clientA2)}, ${q(F.coachA)}, current_date + 3, 'submitted', '{"questions":[]}')`, note: "a check-in cannot be created already submitted" },
+      { actor: "coachB", sql: `update public.check_ins set review_status = 'reviewed' where id = ${q(F.ciA1s)}`, note: "another coach cannot review" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `update public.check_ins set state = 'submitted', submitted_at = now(), review_status = 'new' where id = ${q(F.ciA1p)}`, note: "client submits their pending check-in" },
+      { actor: "coachA", sql: `update public.check_ins set review_status = 'reviewed', coach_notes = 'Great week' where id = ${q(F.ciA1s)}`, note: "coach reviews a check-in" },
+      { actor: "coachA", sql: `update public.check_ins set review_status = 'needs_follow_up' where id = ${q(F.ciA2s)}`, note: "coach marks it needs follow-up" },
+      { actor: "coachA", sql: `insert into public.check_ins (client_id, coach_id, due_on, form_snapshot) values (${q(F.clientA2)}, ${q(F.coachA)}, current_date + 3, '{"questions":[]}')`, note: "coach sends an ad hoc check-in" },
+      { actor: "coachA", sql: `delete from public.check_ins where id = ${q(F.ciA1p)}`, note: "coach cancels a pending check-in" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  check_in_answers: {
+    cls: "P1",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a1", sql: `insert into public.check_in_answers (check_in_id, client_id, question_id, question_label, question_type, value_number) values (${q(F.ciA1s)}, ${q(F.clientA1)}, 'q_weight', 'Weight', 'number', 80)`, note: "cannot add answers after submitting" },
+      { actor: "a1", sql: `insert into public.check_in_answers (check_in_id, client_id, question_id, question_label, question_type, value_number) values (${q(F.ciA2s)}, ${q(F.clientA2)}, 'q_weight', 'Weight', 'number', 80)`, note: "cannot answer for another client" },
+      { actor: "a1", sql: `insert into public.check_in_answers (check_in_id, client_id, question_id, question_label, question_type, value_number) values (${q(F.ciA2s)}, ${q(F.clientA1)}, 'q_weight', 'Weight', 'number', 80)`, note: "an answer's client must match its check-in's client" },
+      { actor: "a1", sql: `insert into public.check_in_answers (check_in_id, client_id, question_id, question_label, question_type, value_number, value_text) values (${q(F.ciA1p)}, ${q(F.clientA1)}, 'q_weight', 'Weight', 'number', 80, 'also text')`, note: "an answer holds exactly one value" },
+      { actor: "a1", sql: `update public.check_in_answers set value_number = 10 where id = ${q(F.ansA1p)}`, note: "answers are replaced, never edited in place" },
+      { actor: "a1", sql: `delete from public.check_in_answers where id = ${q(F.ansA1)}`, note: "answers on a submitted check-in cannot be deleted" },
+      { actor: "a1", sql: `delete from public.check_in_answers where id = ${q(F.ansA2)}`, note: "cannot delete another client's answers" },
+      { actor: "coachA", sql: `insert into public.check_in_answers (check_in_id, client_id, question_id, question_label, question_type, value_number) values (${q(F.ciA1p)}, ${q(F.clientA1)}, 'q_weight', 'Weight', 'number', 80)`, note: "coach cannot answer for a client" },
+      { actor: "coachA", sql: `update public.check_in_answers set value_number = 10 where id = ${q(F.ansA1)}`, note: "coach cannot edit answers" },
+      { actor: "coachA", sql: `delete from public.check_in_answers where id = ${q(F.ansA1)}`, note: "coach cannot delete answers" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.check_in_answers (check_in_id, client_id, question_id, question_label, question_type, value_number) values (${q(F.ciA1p)}, ${q(F.clientA1)}, 'q_energy', 'Energy', 'scale', 7)`, note: "client answers a pending check-in" },
+      { actor: "a1", sql: `delete from public.check_in_answers where id = ${q(F.ansA1p)}`, note: "client clears an answer before submitting" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  attention_flags: {
+    cls: "P3",
+    reads: clientScopedReads("client_id", false), // clients never see that they were flagged
+    denied: [
+      { actor: "a1", sql: `update public.attention_flags set status = 'resolved' where id = ${q(F.flagA1)}`, note: "client cannot resolve their own flag" },
+      { actor: "a1", sql: `delete from public.attention_flags where id = ${q(F.flagA1)}`, note: "client cannot delete a flag about themselves" },
+      { actor: "a1", sql: `insert into public.attention_flags (coach_id, client_id, source_type, source_id, category) values (${q(F.coachA)}, ${q(F.clientA1)}, 'message', ${q(F.msgA1c)}, 'other')`, note: "client cannot create flags" },
+      { actor: "coachA", sql: `insert into public.attention_flags (coach_id, client_id, source_type, source_id, category) values (${q(F.coachB)}, ${q(F.clientB1)}, 'message', ${q(F.msgB1)}, 'other')`, note: "coach cannot flag another coach's client" },
+      { actor: "coachA", sql: `update public.attention_flags set category = 'self_harm' where id = ${q(F.flagA1)}`, note: "the category a flag was raised for is immutable" },
+      { actor: "coachA", sql: `update public.attention_flags set client_id = ${q(F.clientA2)} where id = ${q(F.flagA1)}`, note: "a flag cannot move clients" },
+      { actor: "coachA", sql: `update public.attention_flags set detected_by = 'llm' where id = ${q(F.flagA1)}`, note: "who detected it is immutable" },
+      { actor: "coachB", sql: `update public.attention_flags set status = 'resolved' where id = ${q(F.flagA1)}`, note: "another coach cannot resolve" },
+      { actor: "coachA", sql: `insert into public.attention_flags (coach_id, client_id, source_type, source_id, category) values (${q(F.coachA)}, ${q(F.clientA1)}, 'forum', ${q(F.msgA1c)}, 'other')`, note: "source type is constrained" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `update public.attention_flags set status = 'resolved', resolved_at = now() where id = ${q(F.flagA1)}`, note: "coach resolves a flag" },
+      { actor: "coachA", sql: `insert into public.attention_flags (coach_id, client_id, source_type, source_id, category, detected_by) values (${q(F.coachA)}, ${q(F.clientA1)}, 'message', ${q(F.msgA1c)}, 'other', 'rules')`, note: "coach raises a flag by hand" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  threads: {
+    cls: "SPECIAL",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a1", sql: `update public.threads set last_message_at = null where id = ${q(F.thrA1)}`, note: "participants cannot edit threads" },
+      { actor: "coachA", sql: `update public.threads set client_id = ${q(F.clientA3)} where id = ${q(F.thrA1)}`, note: "a thread cannot move clients" },
+      { actor: "a1", sql: `delete from public.threads where id = ${q(F.thrA1)}`, note: "client cannot delete a thread" },
+      { actor: "coachA", sql: `delete from public.threads where id = ${q(F.thrA1)}`, note: "coach cannot delete a thread" },
+      { actor: "a1", sql: `insert into public.threads (coach_id, client_id) values (${q(F.coachA)}, ${q(F.clientA3)})`, note: "a client cannot open a thread for someone else" },
+      { actor: "coachB", sql: `insert into public.threads (coach_id, client_id) values (${q(F.coachB)}, ${q(F.clientA3)})`, note: "a coach cannot open a thread with another coach's client" },
+      { actor: "coachA", sql: `insert into public.threads (coach_id, client_id) values (${q(F.coachB)}, ${q(F.clientA3)})`, note: "a thread cannot be attributed to another coach" },
+      { actor: "stranger", sql: `insert into public.threads (coach_id, client_id) values (${q(F.coachA)}, ${q(F.clientA3)})`, note: "no profile, no thread" },
+    ],
+    allowed: [{ actor: "coachA", sql: `insert into public.threads (coach_id, client_id) values (${q(F.coachA)}, ${q(F.clientA3)})`, note: "coach opens a thread with their client" }],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  messages: {
+    cls: "SPECIAL",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a1", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body) values (${q(F.thrA2)}, ${q(F.clientA2)}, ${q(F.a1)}, 'client', 'sneaky')`, note: "client cannot post into another client's thread" },
+      { actor: "a1", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body) values (${q(F.thrA1)}, ${q(F.clientA1)}, ${q(F.a1)}, 'coach', 'pretending')`, note: "client cannot send as the coach" },
+      { actor: "a1", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body) values (${q(F.thrA1)}, ${q(F.clientA1)}, ${q(F.coachA)}, 'client', 'forged sender')`, note: "sender must be the signed-in user" },
+      { actor: "a1", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body, draft_source) values (${q(F.thrA1)}, ${q(F.clientA1)}, ${q(F.a1)}, 'client', 'x', 'ai_unedited')`, note: "only coaches have AI drafts" },
+      { actor: "a1", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body, read_at) values (${q(F.thrA1)}, ${q(F.clientA1)}, ${q(F.a1)}, 'client', 'x', now())`, note: "cannot send a message pre-marked as read" },
+      { actor: "a1", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body, attachment_path) values (${q(F.thrA1)}, ${q(F.clientA1)}, ${q(F.a1)}, 'client', 'x', '${F.clientA2}/m.jpg')`, note: "attachment must live in the conversation's own folder" },
+      { actor: "a1", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body) values (${q(F.thrA1)}, ${q(F.clientA1)}, ${q(F.a1)}, 'client', '')`, note: "a message needs text or an attachment" },
+      { actor: "a1", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body) values (${q(F.thrB1)}, ${q(F.clientA1)}, ${q(F.a1)}, 'client', 'wrong thread')`, note: "a message's client must match its thread's client" },
+      { actor: "a1", sql: `update public.messages set body = 'rewritten' where id = ${q(F.msgA1c)}`, note: "messages cannot be edited" },
+      { actor: "a1", sql: `update public.messages set read_at = now() where id = ${q(F.msgA1c)}`, note: "the sender cannot mark their own message read" },
+      { actor: "a1", sql: `update public.messages set read_at = now() where id = ${q(F.msgA2)}`, note: "cannot mark another client's message read" },
+      { actor: "coachA", sql: `update public.messages set body = 'rewritten' where id = ${q(F.msgA1k)}`, note: "a coach cannot edit their sent message" },
+      { actor: "coachA", sql: `update public.messages set read_at = now() where id = ${q(F.msgA1k)}`, note: "the coach cannot mark their own message read" },
+      { actor: "coachA", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body) values (${q(F.thrB1)}, ${q(F.clientB1)}, ${q(F.coachA)}, 'coach', 'into B')`, note: "coach cannot post into another coach's thread" },
+      { actor: "a1", sql: `delete from public.messages where id = ${q(F.msgA1c)}`, note: "messages cannot be deleted by the sender" },
+      { actor: "coachA", sql: `delete from public.messages where id = ${q(F.msgA1c)}`, note: "messages cannot be deleted by the coach" },
+      { actor: "coachB", sql: `update public.messages set read_at = now() where id = ${q(F.msgA1c)}`, note: "another coach cannot touch it" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body) values (${q(F.thrA1)}, ${q(F.clientA1)}, ${q(F.a1)}, 'client', 'Thanks!')`, note: "client sends a message" },
+      { actor: "a1", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body, attachment_path) values (${q(F.thrA1)}, ${q(F.clientA1)}, ${q(F.a1)}, 'client', '', '${F.clientA1}/photo.jpg')`, note: "client sends an image only" },
+      { actor: "coachA", sql: `insert into public.messages (thread_id, client_id, sender_id, sender_role, body, draft_source) values (${q(F.thrA1)}, ${q(F.clientA1)}, ${q(F.coachA)}, 'coach', 'Nice work', 'ai_edited')`, note: "coach sends a message, recording that an AI draft was edited" },
+      { actor: "a1", sql: `update public.messages set read_at = now() where id = ${q(F.msgA1k)}`, note: "client marks the coach's message read" },
+      { actor: "coachA", sql: `update public.messages set read_at = now() where id = ${q(F.msgA1c)}`, note: "coach marks the client's message read" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  notifications: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.notifCoachA)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.notifA1)}`, expect: "none" }, // a coach never sees a client's notifications
+      { actor: "a1", where: `id = ${q(F.notifA1)}`, expect: "some" },
+      { actor: "a1", where: `id = ${q(F.notifCoachA)}`, expect: "none" },
+      { actor: "a2", where: `id = ${q(F.notifA1)}`, expect: "none" },
+      { actor: "b1", where: `id = ${q(F.notifA1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.notifCoachA)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.notifA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.notifA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.notifications (recipient_id, type, title) values (${q(F.coachA)}, 'spam', 'Hello')`, note: "clients cannot notify their coach (the server does)" },
+      { actor: "coachA", sql: `insert into public.notifications (recipient_id, type, title) values (${q(F.a1)}, 'spam', 'Hello')`, note: "coaches cannot insert notifications either" },
+      { actor: "a1", sql: `insert into public.notifications (recipient_id, type, title) values (${q(F.a1)}, 'self', 'To me')`, note: "nor can users notify themselves" },
+      { actor: "a1", sql: `update public.notifications set title = 'Rewritten' where id = ${q(F.notifA1)}`, note: "notifications can only be marked read" },
+      { actor: "a1", sql: `update public.notifications set recipient_id = ${q(F.coachA)} where id = ${q(F.notifA1)}`, note: "a notification cannot be re-addressed" },
+      { actor: "a1", sql: `update public.notifications set read_at = now() where id = ${q(F.notifCoachA)}`, note: "cannot mark someone else's notification read" },
+      { actor: "coachB", sql: `delete from public.notifications where id = ${q(F.notifCoachA)}`, note: "cannot delete someone else's notification" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `update public.notifications set read_at = now() where id = ${q(F.notifA1)}`, note: "client marks a notification read" },
+      { actor: "coachA", sql: `update public.notifications set read_at = now() where id = ${q(F.notifCoachA)}`, note: "coach marks a notification read" },
+      { actor: "a1", sql: `delete from public.notifications where id = ${q(F.notifA1)}`, note: "user dismisses a notification" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  risk_scores: {
+    cls: "P3",
+    reads: clientScopedReads("client_id", false), // a client never sees their own risk score
+    denied: [
+      { actor: "a1", sql: `update public.risk_scores set score = 0, level = 'low' where id = ${q(F.riskA1)}`, note: "client cannot edit their own risk score" },
+      { actor: "a1", sql: `insert into public.risk_scores (client_id, coach_id, scored_on, score, level, config_version) values (${q(F.clientA1)}, ${q(F.coachA)}, current_date - 1, 0, 'low', 'x')`, note: "client cannot write risk scores" },
+      { actor: "a1", sql: `delete from public.risk_scores where id = ${q(F.riskA1)}`, note: "client cannot delete risk scores" },
+      { actor: "coachA", sql: `insert into public.risk_scores (client_id, coach_id, scored_on, score, level, config_version) values (${q(F.clientB1)}, ${q(F.coachA)}, current_date - 1, 0, 'low', 'x')`, note: "coach cannot score another coach's client" },
+      { actor: "coachA", sql: `insert into public.risk_scores (client_id, coach_id, scored_on, score, level, config_version) values (${q(F.clientA1)}, ${q(F.coachA)}, current_date - 1, 250, 'low', 'x')`, note: "score is bounded 0-100" },
+      { actor: "coachA", sql: `update public.risk_scores set client_id = ${q(F.clientA2)} where id = ${q(F.riskA1)}`, note: "a score cannot move clients" },
+      { actor: "coachB", sql: `update public.risk_scores set score = 0 where id = ${q(F.riskA2)}`, note: "another coach cannot edit" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.risk_scores (client_id, coach_id, scored_on, score, level, config_version) values (${q(F.clientA1)}, ${q(F.coachA)}, current_date - 1, 35, 'medium', 'v1')`, note: "a rescore for a new day is recorded" },
+      { actor: "coachA", sql: `update public.risk_scores set score = 30, level = 'medium', reason = 'Recalculated' where id = ${q(F.riskA1)}`, note: "today's score can be recalculated" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  // Service-role only: no end-user policy exists, so every actor is locked out and nothing is "allowed".
+  job_runs: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.jobRun)}`, expect: "none" },
+      { actor: "a1", where: `id = ${q(F.jobRun)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.jobRun)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.jobRun)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "coachA", sql: `insert into public.job_runs (job) values ('daily')`, note: "coaches cannot write the job log" },
+      { actor: "a1", sql: `update public.job_runs set status = 'failed' where id = ${q(F.jobRun)}`, note: "clients cannot edit the job log" },
+      { actor: "coachA", sql: `delete from public.job_runs where id = ${q(F.jobRun)}`, note: "coaches cannot clear the job log" },
+    ],
+    allowed: [],
+  },
 };

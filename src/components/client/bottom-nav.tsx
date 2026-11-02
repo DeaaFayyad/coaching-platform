@@ -1,6 +1,6 @@
 "use client";
 
-import { DumbbellIcon, HomeIcon, TrendingUpIcon, UserIcon, UtensilsIcon, type LucideIcon } from "lucide-react";
+import { DumbbellIcon, HomeIcon, MessageCircleIcon, TrendingUpIcon, UtensilsIcon, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -12,16 +12,16 @@ interface Tab {
   exact?: boolean;
 }
 
-/** Grows as phases land: Chat. */
+/** Five tabs is the most a phone fits comfortably; Account lives in the header. */
 export const CLIENT_TABS: Tab[] = [
   { href: "/client", label: "Today", icon: HomeIcon, exact: true },
   { href: "/client/train", label: "Train", icon: DumbbellIcon },
   { href: "/client/food", label: "Food", icon: UtensilsIcon },
+  { href: "/client/chat", label: "Chat", icon: MessageCircleIcon },
   { href: "/client/progress", label: "Progress", icon: TrendingUpIcon },
-  { href: "/client/account", label: "Account", icon: UserIcon },
 ];
 
-export function BottomNav() {
+export function BottomNav({ chatUnread = 0 }: { chatUnread?: number }) {
   const pathname = usePathname();
   return (
     <nav
@@ -42,7 +42,15 @@ export function BottomNav() {
                   active ? "text-primary" : "text-muted-foreground",
                 )}
               >
-                <tab.icon className="size-6" aria-hidden />
+                <span className="relative">
+                  <tab.icon className="size-6" aria-hidden />
+                  {tab.href === "/client/chat" && chatUnread > 0 ? (
+                    <span className="absolute -right-2 -top-1 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-white">
+                      <span aria-hidden>{chatUnread > 9 ? "9+" : chatUnread}</span>
+                      <span className="sr-only">{chatUnread} unread</span>
+                    </span>
+                  ) : null}
+                </span>
                 {tab.label}
               </Link>
             </li>

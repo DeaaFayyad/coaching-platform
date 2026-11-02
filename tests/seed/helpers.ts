@@ -9,7 +9,9 @@ export const profileId = (slug: string) => stableId("profile", slug);
 /** Multi-row insert, grouping rows by their column set so omitted columns keep their DB defaults. */
 export async function insertRows(db: PGlite, table: string, rows: object[]) {
   const groups = new Map<string, Record<string, unknown>[]>();
-  for (const row of rows as Record<string, unknown>[]) {
+  for (const raw of rows as Record<string, unknown>[]) {
+    // Like the real client, leave out keys whose value is undefined so the column keeps its default.
+    const row = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined));
     const key = Object.keys(row).sort().join(",");
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }

@@ -94,7 +94,49 @@ export const F = {
   habitLogA1: id(821),
   habitLogA2: id(822),
   habitLogB1: id(823),
+  // check-ins, safety flags, messaging, notifications, risk, jobs
+  formA: id(901),
+  formB: id(902),
+  schedA1: id(911),
+  schedB1: id(912),
+  schedA2: id(913),
+  ciA1p: id(921), // A1, pending
+  ciA1s: id(922), // A1, submitted (new)
+  ciA2s: id(923),
+  ciB1s: id(924),
+  ciB1p: id(925),
+  ansA1: id(931),
+  ansA2: id(932),
+  ansB1: id(933),
+  ansA1p: id(934), // answer on A1's pending check-in
+  flagA1: id(941),
+  flagA2: id(942),
+  flagB1: id(943),
+  thrA1: id(951),
+  thrA2: id(952),
+  thrB1: id(953),
+  msgA1c: id(961), // A1 -> coach A
+  msgA1k: id(962), // coach A -> A1
+  msgA2: id(963),
+  msgB1: id(964),
+  notifCoachA: id(971),
+  notifA1: id(972),
+  notifB1: id(973),
+  riskA1: id(981),
+  riskA2: id(982),
+  riskB1: id(983),
+  jobRun: id(991),
 } as const;
+
+/** What a form looks like once frozen into a check-in. */
+const SNAPSHOT = JSON.stringify({
+  name: "Weekly check-in",
+  questions: [
+    { id: "q_weight", type: "number", label: "Weight (kg)", required: false, config: { linked_metric: "weight_kg" } },
+    { id: "q_energy", type: "scale", label: "Energy", required: true, config: { min: 1, max: 10 } },
+    { id: "q_notes", type: "text", label: "Anything else?", required: false, config: {} },
+  ],
+});
 
 export type ActorKey = "coachA" | "coachB" | "a1" | "a2" | "b1" | "stranger" | "anon";
 
@@ -134,6 +176,7 @@ export async function seedFixtures(db: PGlite): Promise<void> {
   `);
   await seedTraining(db);
   await seedNutritionAndProgress(db);
+  await seedCheckinsAndMessaging(db);
 }
 
 
@@ -254,5 +297,66 @@ async function seedNutritionAndProgress(db: PGlite): Promise<void> {
       ('${F.habitLogA1}', '${F.habitA1}', '${F.clientA1}', '2026-11-01', 9000),
       ('${F.habitLogA2}', '${F.habitA2}', '${F.clientA2}', '2026-11-01', 7000),
       ('${F.habitLogB1}', '${F.habitB1}', '${F.clientB1}', '2026-11-01', 12000);
+  `);
+}
+
+
+/** Phase 4: forms, schedules, check-ins (+ answers), safety flags, threads/messages, notifications, risk, job log. */
+async function seedCheckinsAndMessaging(db: PGlite): Promise<void> {
+  await db.exec(`
+    insert into public.check_in_forms (id, coach_id, name, questions, is_default) values
+      ('${F.formA}', '${F.coachA}', 'Weekly', '[]', true),
+      ('${F.formB}', '${F.coachB}', 'Weekly', '[]', true);
+
+    insert into public.check_in_schedules (id, client_id, form_id, weekday) values
+      ('${F.schedA1}', '${F.clientA1}', '${F.formA}', 0),
+      ('${F.schedA2}', '${F.clientA2}', '${F.formA}', 2),
+      ('${F.schedB1}', '${F.clientB1}', '${F.formB}', 0);
+
+    insert into public.check_ins (id, client_id, coach_id, form_id, due_on, state, review_status, form_snapshot, submitted_at) values
+      ('${F.ciA1p}', '${F.clientA1}', '${F.coachA}', '${F.formA}', current_date, 'pending', null, '${SNAPSHOT}', null),
+      ('${F.ciA1s}', '${F.clientA1}', '${F.coachA}', '${F.formA}', current_date - 7, 'submitted', 'new', '${SNAPSHOT}', now()),
+      ('${F.ciA2s}', '${F.clientA2}', '${F.coachA}', '${F.formA}', current_date - 7, 'submitted', 'new', '${SNAPSHOT}', now()),
+      ('${F.ciB1s}', '${F.clientB1}', '${F.coachB}', '${F.formB}', current_date - 7, 'submitted', 'new', '${SNAPSHOT}', now()),
+      ('${F.ciB1p}', '${F.clientB1}', '${F.coachB}', '${F.formB}', current_date, 'pending', null, '${SNAPSHOT}', null);
+
+    insert into public.check_in_answers (id, check_in_id, client_id, question_id, question_label, question_type, value_number, value_text) values
+      ('${F.ansA1}', '${F.ciA1s}', '${F.clientA1}', 'q_energy', 'Energy', 'scale', 6, null),
+      ('${F.ansA2}', '${F.ciA2s}', '${F.clientA2}', 'q_energy', 'Energy', 'scale', 8, null),
+      ('${F.ansB1}', '${F.ciB1s}', '${F.clientB1}', 'q_energy', 'Energy', 'scale', 5, null),
+      ('${F.ansA1p}', '${F.ciA1p}', '${F.clientA1}', 'q_notes', 'Anything else?', 'text', null, 'draft answer');
+
+    insert into public.attention_flags (id, coach_id, client_id, source_type, source_id, category, matched) values
+      ('${F.flagA1}', '${F.coachA}', '${F.clientA1}', 'check_in', '${F.ciA1s}', 'injury', 'sore knee'),
+      ('${F.flagA2}', '${F.coachA}', '${F.clientA2}', 'check_in', '${F.ciA2s}', 'injury', 'sore knee'),
+      ('${F.flagB1}', '${F.coachB}', '${F.clientB1}', 'check_in', '${F.ciB1s}', 'injury', 'sore knee');
+
+    insert into public.threads (id, coach_id, client_id) values
+      ('${F.thrA1}', '${F.coachA}', '${F.clientA1}'),
+      ('${F.thrA2}', '${F.coachA}', '${F.clientA2}'),
+      ('${F.thrB1}', '${F.coachB}', '${F.clientB1}');
+
+    insert into public.messages (id, thread_id, client_id, sender_id, sender_role, body) values
+      ('${F.msgA1c}', '${F.thrA1}', '${F.clientA1}', '${F.a1}', 'client', 'Hi coach, quick question'),
+      ('${F.msgA1k}', '${F.thrA1}', '${F.clientA1}', '${F.coachA}', 'coach', 'Hey! Go for it'),
+      ('${F.msgA2}', '${F.thrA2}', '${F.clientA2}', '${F.a2}', 'client', 'Can I swap Friday?'),
+      ('${F.msgB1}', '${F.thrB1}', '${F.clientB1}', '${F.b1}', 'client', 'Hello');
+
+    insert into public.notifications (id, recipient_id, type, title, body, link) values
+      ('${F.notifCoachA}', '${F.coachA}', 'check_in_submitted', 'New check-in', 'A client sent a check-in', '/coach/inbox'),
+      ('${F.notifA1}', '${F.a1}', 'new_message', 'New message', '', '/client/chat'),
+      ('${F.notifB1}', '${F.b1}', 'new_message', 'New message', '', '/client/chat');
+
+    insert into public.risk_scores (id, client_id, coach_id, scored_on, score, level, signals, reason, config_version) values
+      ('${F.riskA1}', '${F.clientA1}', '${F.coachA}', current_date, 20, 'low', '[]', '', 'test'),
+      ('${F.riskA2}', '${F.clientA2}', '${F.coachA}', current_date, 60, 'high', '[]', 'Missed two check-ins', 'test'),
+      ('${F.riskB1}', '${F.clientB1}', '${F.coachB}', current_date, 10, 'low', '[]', '', 'test');
+
+    insert into public.job_runs (id, job, status) values ('${F.jobRun}', 'daily', 'ok');
+
+    insert into storage.objects (bucket_id, name) values
+      ('message-attachments', '${F.clientA1}/m1.jpg'),
+      ('message-attachments', '${F.clientA2}/m1.jpg'),
+      ('message-attachments', '${F.clientB1}/m1.jpg');
   `);
 }

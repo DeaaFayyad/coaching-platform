@@ -84,3 +84,6 @@ $$;
 
 grant usage on schema storage to anon, authenticated, service_role;
 grant all on all tables in schema storage to anon, authenticated, service_role;
+
+-- Realtime (Phase 4): Supabase creates this publication; migrations add the tables that should be pushed to clients.
+create publication supabase_realtime;

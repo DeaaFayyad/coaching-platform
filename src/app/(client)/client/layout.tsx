@@ -1,8 +1,14 @@
+import { UserIcon } from "lucide-react";
 import Link from "next/link";
 import { BottomNav } from "@/components/client/bottom-nav";
+import { NotificationBell } from "@/components/shared/notification-bell";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { Button } from "@/components/ui/button";
 import { readableOn, safeBrand } from "@/lib/brand/contrast";
 import { requireClient } from "@/lib/auth/session";
+import { unreadMessageCount } from "@/lib/data/messages";
+import { listNotifications } from "@/lib/data/notifications";
+import { createClient } from "@/lib/supabase/server";
 
 /**
  * Client shell: mobile-first, single column, bottom tab bar. The coach's brand colour is applied by
@@ -10,6 +16,8 @@ import { requireClient } from "@/lib/auth/session";
  */
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireClient();
+  const supabase = await createClient();
+  const [notifications, chatUnread] = await Promise.all([listNotifications(supabase), unreadMessageCount(supabase, "client")]);
   const brand = safeBrand(ctx.coach.brand_colour);
   const style = { "--primary": brand, "--primary-foreground": readableOn(brand), "--ring": brand } as React.CSSProperties;
 
@@ -26,13 +34,21 @@ export default async function ClientLayout({ children }: { children: React.React
             </span>
             <span className="max-w-48 truncate">{ctx.coachName}</span>
           </Link>
-          <ThemeToggle size="icon-lg" />
+          <div className="flex items-center">
+            <NotificationBell userId={ctx.user.id} items={notifications.items} unread={notifications.unread} size="icon-lg" />
+            <Button asChild variant="ghost" size="icon-lg">
+              <Link href="/client/account" aria-label="Account">
+                <UserIcon aria-hidden />
+              </Link>
+            </Button>
+            <ThemeToggle size="icon-lg" />
+          </div>
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-lg px-4 pb-28 pt-5">
         {children}
       </main>
-      <BottomNav />
+      <BottomNav chatUnread={chatUnread} />
     </div>
   );
 }

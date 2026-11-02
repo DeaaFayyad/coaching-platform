@@ -1,0 +1,69 @@
+/**
+ * What notifications say (DECISIONS.md D-079). In-app notifications and emails are built from the same words, so
+ * the rule is simple and tested: names and counts only. Never a message's text, a check-in answer, or why a
+ * client was flagged. A coach's phone lock screen or a shared mailbox must not show health information.
+ */
+export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag"] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export interface NotificationContent {
+  type: NotificationType;
+  title: string;
+  body: string;
+  /** App-relative link; the database only accepts /coach/... or /client/... */
+  link: string;
+}
+
+const firstName = (full: string) => full.trim().split(/\s+/)[0] || "A client";
+
+export const notify = {
+  checkInDue: (): NotificationContent => ({
+    type: "check_in_due",
+    title: "Your check-in is ready",
+    body: "It takes a few minutes. Your coach will read it.",
+    link: "/client/check-in",
+  }),
+
+  checkInReminder: (): NotificationContent => ({
+    type: "check_in_reminder",
+    title: "Your check-in is still waiting",
+    body: "Your coach is looking forward to hearing how your week went.",
+    link: "/client/check-in",
+  }),
+
+  checkInSubmitted: (clientName: string, checkInId: string): NotificationContent => ({
+    type: "check_in_submitted",
+    title: `${firstName(clientName)} sent a check-in`,
+    body: "",
+    link: `/coach/inbox?open=${checkInId}`,
+  }),
+
+  checkInMissed: (clientName: string): NotificationContent => ({
+    type: "check_in_missed",
+    title: `${firstName(clientName)} missed their check-in`,
+    body: "",
+    link: "/coach",
+  }),
+
+  newMessageToCoach: (clientName: string, clientId: string): NotificationContent => ({
+    type: "new_message",
+    title: `New message from ${firstName(clientName)}`,
+    body: "",
+    link: `/coach/messages?client=${clientId}`,
+  }),
+
+  newMessageToClient: (coachName: string): NotificationContent => ({
+    type: "new_message",
+    title: `New message from ${firstName(coachName)}`,
+    body: "",
+    link: "/client/chat",
+  }),
+
+  /** Deliberately says nothing about WHY. The coach sees the reason inside the app, behind sign-in. */
+  attentionFlag: (clientName: string, clientId: string): NotificationContent => ({
+    type: "attention_flag",
+    title: `${firstName(clientName)} needs a personal follow-up`,
+    body: "Open the app to see why.",
+    link: `/coach/clients/${clientId}`,
+  }),
+};

@@ -1,0 +1,250 @@
+import Link from "next/link";
+import { AlertTriangleIcon, CalendarClockIcon, InboxIcon, MessageSquareIcon, UsersIcon } from "lucide-react";
+import { AddClientDialog } from "@/components/coach/add-client-dialog";
+import { FlagBadge, ReviewBadge } from "@/components/coach/review-badge";
+import { RiskBadge } from "@/components/coach/risk-badge";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { TodayDashboard } from "@/lib/data/dashboard";
+import { formatDMY, formatDateTime, relativeDayLabel } from "@/lib/format/au";
+
+
+const link = "font-medium underline-offset-4 hover:underline";
+
+/** The coach's Today screen. Pure: everything it shows comes in as props, so it can be previewed and tested without a database. */
+export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayDashboard; today: string; fullName: string; timeZone: string }) {
+  const unreadTotal = d.unread.reduce((n, u) => n + u.count, 0);
+
+  const stats = [
+    { label: "Check-ins to review", value: d.counts.new, href: "/coach/inbox?filter=new", icon: InboxIcon },
+    { label: "Needs follow-up", value: d.counts.followUp, href: "/coach/inbox?filter=follow_up", icon: AlertTriangleIcon },
+    { label: "Unread messages", value: unreadTotal, href: "/coach/messages", icon: MessageSquareIcon },
+    { label: "Active clients", value: d.activeClients, href: "/coach/clients", icon: UsersIcon },
+  ];
+
+  return (
+    <>
+      <PageHeader title="Today" description={`${formatDMY(today)} · ${fullName}`} actions={<AddClientDialog />} />
+
+      {d.activeClients === 0 && d.atRisk.length === 0 && d.attention.length === 0 ? (
+        <EmptyState
+          icon={UsersIcon}
+          title="Add your first client"
+          description="Invite a client by email. They set a password from the link, and everything they log shows up here."
+          action={<AddClientDialog label="Add your first client" />}
+        />
+      ) : (
+        <div className="grid gap-6">
+          {d.attention.length > 0 ? (
+            <Card className="border-destructive/50 bg-destructive/5" role="region" aria-label="Needs your personal attention">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base text-destructive">
+                  <AlertTriangleIcon className="size-5" aria-hidden /> Needs your personal attention
+                </CardTitle>
+                <CardDescription>Picked up automatically from what clients wrote. Please follow these up yourself; the app doesn&apos;t give advice on them.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul className="divide-y">
+                  {d.attention.slice(0, 6).map((f) => (
+                    <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <Link href={`/coach/clients/${f.clientId}`} className={link}>
+                          {f.clientName}
+                        </Link>
+                        <FlagBadge category={f.category} />
+                      </span>
+                      <span className="flex items-center gap-3">
+                        <span className="text-xs text-muted-foreground">{formatDateTime(f.createdAt, timeZone)}</span>
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={f.sourceType === "check_in" ? `/coach/inbox?filter=all&open=${f.sourceId}` : `/coach/messages?client=${f.clientId}`}>Open</Link>
+                        </Button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {stats.map((s) => (
+              <Link key={s.label} href={s.href} className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                <Card className="h-full transition-colors hover:bg-muted/50">
+                  <CardContent className="grid gap-1 pt-4">
+                    <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <s.icon className="size-4" aria-hidden /> {s.label}
+                    </dt>
+                    <dd className="text-3xl font-semibold tabular-nums">{s.value}</dd>
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </dl>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle>Clients to look at</CardTitle>
+                <CardDescription>Ranked by how likely they are to slip away. The reason is worked out from their check-ins, food logs, weight and messages, not guessed.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {d.atRisk.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Everyone looks on track. Nothing needs chasing today.</p>
+                ) : (
+                  <ul className="divide-y">
+                    {d.atRisk.map((c) => (
+                      <li key={c.clientId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div className="grid min-w-0 flex-1 gap-0.5">
+                          <span className="flex items-center gap-2">
+                            <Link href={`/coach/clients/${c.clientId}`} className={link}>
+                              {c.name}
+                            </Link>
+                            <RiskBadge level={c.level} score={c.score} />
+                          </span>
+                          <span className="text-sm text-muted-foreground">{c.reason || "Several small signals add up."}</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button asChild size="sm" variant="outline">
+                            <Link href={`/coach/messages?client=${c.clientId}`}>
+                              <MessageSquareIcon aria-hidden /> Message{c.unreadMessages > 0 ? ` (${c.unreadMessages})` : ""}
+                            </Link>
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Check-ins to review</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                {d.toReview.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">You&apos;re all caught up.</p>
+                ) : (
+                  <ul className="divide-y">
+                    {d.toReview.map((i) => (
+                      <li key={i.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                        <Link href={`/coach/inbox?filter=new&open=${i.id}`} className={link}>
+                          {i.clientName}
+                        </Link>
+                        <span className="flex items-center gap-2">
+                          {i.flags.length > 0 ? <FlagBadge category={i.flags[0]} /> : null}
+                          <ReviewBadge state={i.state} status={i.reviewStatus} />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {d.counts.new > 0 ? (
+                  <Button asChild variant="outline" size="sm" className="justify-self-start">
+                    <Link href="/coach/inbox">Open inbox</Link>
+                  </Button>
+                ) : null}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Missed check-ins</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {d.missedCheckIns.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No one has missed a check-in recently.</p>
+                ) : (
+                  <ul className="divide-y">
+                    {d.missedCheckIns.map((i) => (
+                      <li key={i.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                        <Link href={`/coach/clients/${i.clientId}`} className={link}>
+                          {i.clientName}
+                        </Link>
+                        <span className="text-muted-foreground">due {relativeDayLabel(i.dueOn, today).toLowerCase()}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Not logging food</CardTitle>
+                <CardDescription>No food logged for a few days.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {d.quiet.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Everyone has logged recently.</p>
+                ) : (
+                  <ul className="divide-y">
+                    {d.quiet.map((c) => (
+                      <li key={c.clientId} className="flex items-center justify-between gap-2 py-2 text-sm">
+                        <Link href={`/coach/clients/${c.clientId}?tab=nutrition`} className={link}>
+                          {c.name}
+                        </Link>
+                        <span className="text-muted-foreground">{c.daysSinceLog === null ? "never logged" : `${c.daysSinceLog} days`}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Unread messages</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {d.unread.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No unread messages.</p>
+                ) : (
+                  <ul className="divide-y">
+                    {d.unread.map((u) => (
+                      <li key={u.clientId} className="flex items-center justify-between gap-2 py-2 text-sm">
+                        <Link href={`/coach/messages?client=${u.clientId}`} className={link}>
+                          {u.name}
+                        </Link>
+                        <span className="text-muted-foreground">{u.count} unread</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CalendarClockIcon className="size-5" aria-hidden /> Coming up
+                </CardTitle>
+                <CardDescription>Renewals in the next 14 days and clients starting this week.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {d.upcoming.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nothing coming up.</p>
+                ) : (
+                  <ul className="divide-y">
+                    {d.upcoming.map((u) => (
+                      <li key={`${u.clientId}-${u.kind}`} className="flex items-center justify-between gap-2 py-2 text-sm">
+                        <Link href={`/coach/clients/${u.clientId}`} className={link}>
+                          {u.name}
+                        </Link>
+                        <span className="text-muted-foreground">
+                          {u.kind === "renewal" ? "Renewal" : "Starts"} {formatDMY(u.date)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

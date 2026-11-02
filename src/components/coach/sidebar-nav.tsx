@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { COACH_NAV, isActive } from "./nav";
+import { COACH_NAV, isActive, type NavBadges } from "./nav";
 
-export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+export function SidebarNav({ onNavigate, badges }: { onNavigate?: () => void; badges?: NavBadges }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Main" className="grid gap-1">
@@ -23,7 +23,13 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             )}
           >
             <item.icon className="size-4" aria-hidden />
-            {item.label}
+            <span className="flex-1">{item.label}</span>
+            {item.badge && badges && badges[item.badge] > 0 ? (
+              <span className="flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold leading-5 text-primary-foreground">
+                <span aria-hidden>{badges[item.badge] > 99 ? "99+" : badges[item.badge]}</span>
+                <span className="sr-only">{badges[item.badge]} waiting</span>
+              </span>
+            ) : null}
           </Link>
         );
       })}

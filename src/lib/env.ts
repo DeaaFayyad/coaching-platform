@@ -58,3 +58,8 @@ export function appName(): string {
 export function barcodeFeatureEnabled(): boolean {
   return process.env.NEXT_PUBLIC_FEATURE_BARCODE === "1";
 }
+
+/** Public base URL of the app (no trailing slash), for links in emails. Never throws. */
+export function appUrl(): string {
+  return (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+}

@@ -5,6 +5,73 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      attention_flags: {
+        Row: {
+          id: string;
+          coach_id: string;
+          client_id: string;
+          source_type: string;
+          source_id: string;
+          category: Database["public"]["Enums"]["attention_category"];
+          detected_by: string;
+          matched: string | null;
+          status: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          client_id: string;
+          source_type: string;
+          source_id: string;
+          category: Database["public"]["Enums"]["attention_category"];
+          detected_by?: string;
+          matched?: string | null;
+          status?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          client_id?: string;
+          source_type?: string;
+          source_id?: string;
+          category?: Database["public"]["Enums"]["attention_category"];
+          detected_by?: string;
+          matched?: string | null;
+          status?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attention_flags_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attention_flags_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attention_flags_resolved_by_fkey";
+            columns: ["resolved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       body_metrics: {
         Row: {
           id: string;
@@ -57,6 +124,242 @@ export type Database = {
             columns: ["client_id"];
             isOneToOne: false;
             referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      check_in_answers: {
+        Row: {
+          id: string;
+          check_in_id: string;
+          client_id: string;
+          question_id: string;
+          question_label: string;
+          question_type: string;
+          value_number: number | null;
+          value_text: string | null;
+          value_bool: boolean | null;
+          photo_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          check_in_id: string;
+          client_id: string;
+          question_id: string;
+          question_label: string;
+          question_type: string;
+          value_number?: number | null;
+          value_text?: string | null;
+          value_bool?: boolean | null;
+          photo_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          check_in_id?: string;
+          client_id?: string;
+          question_id?: string;
+          question_label?: string;
+          question_type?: string;
+          value_number?: number | null;
+          value_text?: string | null;
+          value_bool?: boolean | null;
+          photo_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "check_in_answers_check_in_id_client_id_fkey";
+            columns: ["check_in_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "check_ins";
+            referencedColumns: ["id", "client_id"];
+          },
+          {
+            foreignKeyName: "check_in_answers_photo_id_fkey";
+            columns: ["photo_id"];
+            isOneToOne: false;
+            referencedRelation: "progress_photos";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      check_in_forms: {
+        Row: {
+          id: string;
+          coach_id: string;
+          name: string;
+          description: string;
+          questions: Json;
+          is_default: boolean;
+          archived_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          name: string;
+          description?: string;
+          questions?: Json;
+          is_default?: boolean;
+          archived_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          name?: string;
+          description?: string;
+          questions?: Json;
+          is_default?: boolean;
+          archived_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "check_in_forms_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: true;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      check_in_schedules: {
+        Row: {
+          id: string;
+          client_id: string;
+          form_id: string | null;
+          weekday: number;
+          active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          form_id?: string | null;
+          weekday: number;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          form_id?: string | null;
+          weekday?: number;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "check_in_schedules_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: true;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "check_in_schedules_form_id_fkey";
+            columns: ["form_id"];
+            isOneToOne: false;
+            referencedRelation: "check_in_forms";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      check_ins: {
+        Row: {
+          id: string;
+          client_id: string;
+          coach_id: string;
+          form_id: string | null;
+          schedule_id: string | null;
+          due_on: string;
+          state: Database["public"]["Enums"]["check_in_state"];
+          review_status: Database["public"]["Enums"]["review_status"] | null;
+          form_snapshot: Json;
+          submitted_at: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          coach_notes: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          coach_id: string;
+          form_id?: string | null;
+          schedule_id?: string | null;
+          due_on: string;
+          state?: Database["public"]["Enums"]["check_in_state"];
+          review_status?: Database["public"]["Enums"]["review_status"] | null;
+          form_snapshot: Json;
+          submitted_at?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          coach_notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          coach_id?: string;
+          form_id?: string | null;
+          schedule_id?: string | null;
+          due_on?: string;
+          state?: Database["public"]["Enums"]["check_in_state"];
+          review_status?: Database["public"]["Enums"]["review_status"] | null;
+          form_snapshot?: Json;
+          submitted_at?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          coach_notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "check_ins_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "check_ins_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "check_ins_form_id_fkey";
+            columns: ["form_id"];
+            isOneToOne: false;
+            referencedRelation: "check_in_forms";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "check_ins_reviewed_by_fkey";
+            columns: ["reviewed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "check_ins_schedule_id_fkey";
+            columns: ["schedule_id"];
+            isOneToOne: false;
+            referencedRelation: "check_in_schedules";
             referencedColumns: ["id"];
           },
         ];
@@ -656,6 +959,33 @@ export type Database = {
           },
         ];
       };
+      job_runs: {
+        Row: {
+          id: string;
+          job: string;
+          started_at: string;
+          finished_at: string | null;
+          status: string;
+          stats: Json;
+        };
+        Insert: {
+          id?: string;
+          job: string;
+          started_at?: string;
+          finished_at?: string | null;
+          status?: string;
+          stats?: Json;
+        };
+        Update: {
+          id?: string;
+          job?: string;
+          started_at?: string;
+          finished_at?: string | null;
+          status?: string;
+          stats?: Json;
+        };
+        Relationships: [];
+      };
       meal_plan_days: {
         Row: {
           id: string;
@@ -748,6 +1078,107 @@ export type Database = {
             columns: ["source_plan_id"];
             isOneToOne: false;
             referencedRelation: "meal_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      messages: {
+        Row: {
+          id: string;
+          thread_id: string;
+          client_id: string;
+          sender_id: string;
+          sender_role: Database["public"]["Enums"]["user_role"];
+          body: string;
+          attachment_path: string | null;
+          draft_source: string | null;
+          read_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          thread_id: string;
+          client_id: string;
+          sender_id: string;
+          sender_role: Database["public"]["Enums"]["user_role"];
+          body?: string;
+          attachment_path?: string | null;
+          draft_source?: string | null;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          thread_id?: string;
+          client_id?: string;
+          sender_id?: string;
+          sender_role?: Database["public"]["Enums"]["user_role"];
+          body?: string;
+          attachment_path?: string | null;
+          draft_source?: string | null;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "messages_sender_id_fkey";
+            columns: ["sender_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "messages_thread_id_client_id_fkey";
+            columns: ["thread_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "threads";
+            referencedColumns: ["id", "client_id"];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          id: string;
+          recipient_id: string;
+          type: string;
+          title: string;
+          body: string;
+          link: string | null;
+          data: Json;
+          read_at: string | null;
+          emailed_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          recipient_id: string;
+          type: string;
+          title: string;
+          body?: string;
+          link?: string | null;
+          data?: Json;
+          read_at?: string | null;
+          emailed_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          recipient_id?: string;
+          type?: string;
+          title?: string;
+          body?: string;
+          link?: string | null;
+          data?: Json;
+          read_at?: string | null;
+          emailed_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_recipient_id_fkey";
+            columns: ["recipient_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
         ];
@@ -1173,6 +1604,60 @@ export type Database = {
           },
         ];
       };
+      risk_scores: {
+        Row: {
+          id: string;
+          client_id: string;
+          coach_id: string;
+          scored_on: string;
+          score: number;
+          level: Database["public"]["Enums"]["risk_level"];
+          signals: Json;
+          reason: string;
+          config_version: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          coach_id: string;
+          scored_on: string;
+          score: number;
+          level: Database["public"]["Enums"]["risk_level"];
+          signals?: Json;
+          reason?: string;
+          config_version: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          coach_id?: string;
+          scored_on?: string;
+          score?: number;
+          level?: Database["public"]["Enums"]["risk_level"];
+          signals?: Json;
+          reason?: string;
+          config_version?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "risk_scores_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "risk_scores_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       saved_meals: {
         Row: {
           id: string;
@@ -1201,6 +1686,45 @@ export type Database = {
             columns: ["client_id"];
             isOneToOne: false;
             referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      threads: {
+        Row: {
+          id: string;
+          coach_id: string;
+          client_id: string;
+          last_message_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          client_id: string;
+          last_message_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          client_id?: string;
+          last_message_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "threads_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: true;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "threads_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
             referencedColumns: ["id"];
           },
         ];
@@ -1360,6 +1884,12 @@ export type Database = {
         };
         Returns: string;
       };
+      mark_thread_read: {
+        Args: {
+          p_thread_id: string;
+        };
+        Returns: number;
+      };
       save_meal_plan: {
         Args: {
           p: Json;
@@ -1381,8 +1911,18 @@ export type Database = {
         };
         Returns: undefined;
       };
+      submit_check_in: {
+        Args: {
+          p_check_in_id: string;
+          p_answers: Json;
+          p_on: string;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
+      attention_category: "injury" | "disordered_eating" | "self_harm" | "other";
+      check_in_state: "pending" | "submitted" | "missed";
       client_status: "active" | "paused" | "archived";
       day_type: "training" | "rest";
       equipment_type: "barbell" | "dumbbell" | "machine" | "cable" | "bodyweight" | "kettlebell" | "band" | "other";
@@ -1393,6 +1933,8 @@ export type Database = {
       photo_pose: "front" | "side" | "back" | "other";
       pr_type: "max_weight" | "est_1rm" | "max_reps";
       program_status: "active" | "completed" | "cancelled";
+      review_status: "new" | "reviewed" | "needs_follow_up";
+      risk_level: "low" | "medium" | "high" | "critical";
       serving_unit: "g" | "mL" | "piece";
       user_role: "coach" | "client";
     };
@@ -1409,6 +1951,8 @@ export type Enums<T extends keyof Database["public"]["Enums"]> = Database["publi
 export const Constants = {
   public: {
     Enums: {
+      attention_category: ["injury", "disordered_eating", "self_harm", "other"],
+      check_in_state: ["pending", "submitted", "missed"],
       client_status: ["active", "paused", "archived"],
       day_type: ["training", "rest"],
       equipment_type: ["barbell", "dumbbell", "machine", "cable", "bodyweight", "kettlebell", "band", "other"],
@@ -1419,6 +1963,8 @@ export const Constants = {
       photo_pose: ["front", "side", "back", "other"],
       pr_type: ["max_weight", "est_1rm", "max_reps"],
       program_status: ["active", "completed", "cancelled"],
+      review_status: ["new", "reviewed", "needs_follow_up"],
+      risk_level: ["low", "medium", "high", "critical"],
       serving_unit: ["g", "mL", "piece"],
       user_role: ["coach", "client"],
     },

@@ -15,7 +15,8 @@
     "db:migrate": "tsx --env-file=.env.local scripts/db-migrate.ts",
     "db:types": "tsx scripts/gen-db-types.ts",
     "seed": "tsx --env-file=.env.local scripts/seed/index.ts",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "jobs:daily": "tsx --env-file=.env.local scripts/run-daily-job.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

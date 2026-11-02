@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, MessageSquareIcon } from "lucide-react";
 import { InviteBadge, StatusBadge } from "@/components/coach/client-badges";
+import { CheckInScheduleForm } from "@/components/coach/checkin-schedule-form";
 import { ClientPrivateForm, ClientProfileForm, InvitePanel } from "@/components/coach/client-forms";
+import { ReviewBadge } from "@/components/coach/review-badge";
 import { ClientNutrition } from "@/components/coach/client-nutrition";
 import { ClientTrainingCard } from "@/components/coach/client-training";
 import { HabitList } from "@/components/habits/habit-list";
@@ -11,10 +13,13 @@ import { NewHabitForm } from "@/components/habits/habit-forms";
 import { FoodDbBanner } from "@/components/nutrition/food-db-banner";
 import { ProgressView } from "@/components/progress/progress-view";
 import { ActionButton } from "@/components/shared/action-button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { sendCheckInNow } from "@/lib/actions/checkins";
 import { updateHabit } from "@/lib/actions/habits";
 import { inviteState } from "@/lib/auth/invite-token";
 import { requireCoach } from "@/lib/auth/session";
+import { getSchedule, listClientCheckIns, listForms } from "@/lib/data/checkins";
 import { getHabits } from "@/lib/data/habits";
 import { getActivePlan, getWeekView, loadTargetRows } from "@/lib/data/nutrition";
 import { getProgress } from "@/lib/data/progress";
@@ -32,6 +37,7 @@ const TABS = [
   { key: "nutrition", label: "Nutrition" },
   { key: "progress", label: "Progress" },
   { key: "habits", label: "Habits" },
+  { key: "checkins", label: "Check-ins" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -67,6 +73,13 @@ export default async function ClientDetailPage({ params, searchParams }: { param
           <h1 className="text-2xl font-semibold tracking-tight">{client.full_name}</h1>
           <StatusBadge status={client.status} />
           <InviteBadge state={invite} />
+          {joined ? (
+            <Button asChild variant="outline" size="sm" className="ml-auto">
+              <Link href={`/coach/messages?client=${client.id}`}>
+                <MessageSquareIcon aria-hidden /> Message
+              </Link>
+            </Button>
+          ) : null}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
           {client.email} · started {formatDMY(client.start_date)}
@@ -126,6 +139,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       {tab === "nutrition" ? <NutritionTab clientId={id} clientName={client.full_name} today={today} weekParam={query.week} /> : null}
       {tab === "progress" ? <ProgressTab clientId={id} /> : null}
       {tab === "habits" ? <HabitsTab clientId={id} today={today} /> : null}
+      {tab === "checkins" ? <CheckInsTab clientId={id} today={today} joined={joined} /> : null}
     </div>
   );
 }
@@ -191,6 +205,55 @@ async function HabitsTab({ clientId, today }: { clientId: string; today: string 
         </CardHeader>
         <CardContent>
           <NewHabitForm clientId={clientId} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+async function CheckInsTab({ clientId, today, joined }: { clientId: string; today: string; joined: boolean }) {
+  const supabase = await createClient();
+  const [schedule, forms, history] = await Promise.all([getSchedule(supabase, clientId), listForms(supabase), listClientCheckIns(supabase, clientId, 20)]);
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>Weekly check-in</CardTitle>
+          <CardDescription>{joined ? "Created automatically each morning on the day you choose, with a reminder the next day." : "Check-ins start once this client has joined."}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <CheckInScheduleForm clientId={clientId} weekday={schedule?.weekday ?? 0} formId={schedule?.form_id ?? null} active={schedule?.active ?? true} forms={forms} />
+          <div className="border-t pt-4">
+            <ActionButton action={sendCheckInNow} fields={{ client_id: clientId, ...(schedule?.form_id ? { form_id: schedule.form_id } : {}) }} variant="outline" size="sm">
+              Send a check-in now
+            </ActionButton>
+          </div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>History</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {history.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No check-ins yet.</p>
+          ) : (
+            <ul className="divide-y">
+              {history.map((h) => (
+                <li key={h.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  {h.state === "pending" ? (
+                    <span>{formatDMY(h.dueOn)}</span>
+                  ) : (
+                    <Link href={`/coach/inbox?filter=all&client=${clientId}&open=${h.id}`} className="font-medium underline-offset-4 hover:underline">
+                      {formatDMY(h.dueOn)}
+                    </Link>
+                  )}
+                  <ReviewBadge state={h.state} status={h.reviewStatus} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">Today is {formatDMY(today)}.</p>
         </CardContent>
       </Card>
     </div>

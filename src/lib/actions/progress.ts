@@ -56,10 +56,11 @@ export const registerPhoto = jsonAction("registerPhoto", registerPhotoSchema, as
   const supabase = await supabaseServer();
   const { data: exists } = await supabase.storage.from(PHOTO_BUCKET).exists(path);
   if (!exists) throw new UserError("The upload didn't finish. Please try again.");
-  const { error } = await supabase.from("progress_photos").insert({ client_id: ctx.client.id, taken_on, pose, storage_path: path });
+  const { data, error } = await supabase.from("progress_photos").insert({ client_id: ctx.client.id, taken_on, pose, storage_path: path }).select("id").single();
   if (error) rethrowDb(error);
   revalidatePath("/client", "layout");
   revalidatePath(`/coach/clients/${ctx.client.id}`);
+  return { id: data.id };
 });
 
 export const deletePhoto = formAction("deletePhoto", deletePhotoSchema, async ({ id }) => {

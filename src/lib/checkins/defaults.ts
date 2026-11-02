@@ -1,0 +1,25 @@
+import type { Question } from "./types";
+
+const q = (id: string, partial: Omit<Question, "id" | "help" | "config" | "required"> & Partial<Pick<Question, "help" | "config" | "required">>): Question => ({
+  id,
+  required: false,
+  help: "",
+  config: {},
+  ...partial,
+});
+
+/** The starter form every new coach gets. Short on purpose: a weekly check-in should take under 5 minutes. */
+export const DEFAULT_FORM_NAME = "Weekly check-in";
+
+export const DEFAULT_QUESTIONS: Question[] = [
+  q("weight", { type: "number", label: "Morning weight", help: "Same time and conditions each week if you can.", config: { unit: "kg", linked_metric: "weight_kg" } }),
+  q("energy", { type: "scale", label: "Energy levels this week", required: true, config: { min: 1, max: 10, minLabel: "Drained", maxLabel: "Great" } }),
+  q("sleep", { type: "scale", label: "Sleep quality", required: true, config: { min: 1, max: 10, minLabel: "Poor", maxLabel: "Great" } }),
+  q("stress", { type: "scale", label: "Stress levels", required: true, config: { min: 1, max: 10, minLabel: "Calm", maxLabel: "Overwhelmed" } }),
+  q("plan", { type: "scale", label: "How closely did you follow your nutrition plan?", required: true, config: { min: 1, max: 10, minLabel: "Barely", maxLabel: "Spot on" } }),
+  q("sessions", { type: "number", label: "Training sessions completed", help: "Out of the sessions planned.", config: { min: 0, max: 14 } }),
+  q("pain", { type: "text", label: "Any pain, niggles or injuries?", help: "Tell us even if it seems small." }),
+  q("wins", { type: "text", label: "What went well this week?" }),
+  q("struggles", { type: "text", label: "What was hard, or where do you want help?" }),
+  q("photo", { type: "photo", label: "Progress photo (optional)" }),
+];

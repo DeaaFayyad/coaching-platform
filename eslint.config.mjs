@@ -20,6 +20,10 @@ const eslintConfig = defineConfig([
       "src/lib/actions/auth.ts", // coach onboarding creates the profile
       "src/lib/actions/invites.ts", // invite acceptance
       "src/lib/invites/lookup.ts", // pre-login invite preview
+      "src/lib/notifications/service.ts", // creates notifications (no end-user INSERT policy exists, by design)
+      "src/lib/safety/raise.ts", // raises attention flags from what a client submitted (clients can't see or write flags)
+      "src/lib/jobs/daily.ts", // the daily job has no signed-in user
+      "src/app/api/cron/daily/route.ts", // authenticated by CRON_SECRET, then hands over to the job
     ],
     rules: {
       "no-restricted-imports": [

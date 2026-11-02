@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRightIcon, DumbbellIcon, UtensilsIcon } from "lucide-react";
+import { CalendarCheckIcon, ChevronRightIcon, DumbbellIcon, UtensilsIcon } from "lucide-react";
 import { HabitList } from "@/components/habits/habit-list";
 import { StartSessionButton } from "@/components/client/start-session-button";
 import { CalorieRing, MacroBar } from "@/components/nutrition/macro-widgets";
@@ -8,10 +8,11 @@ import { MetricsForm } from "@/components/progress/metrics-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireClient } from "@/lib/auth/session";
+import { getPendingCheckIn } from "@/lib/data/checkins";
 import { getHabits } from "@/lib/data/habits";
 import { getDayView } from "@/lib/data/nutrition";
 import { getClientTraining } from "@/lib/data/training";
-import { formatDMY, todayIn } from "@/lib/format/au";
+import { formatDMY, relativeDayLabel, todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Today" };
@@ -22,11 +23,12 @@ export default async function ClientTodayPage() {
   const today = todayIn(ctx.profile.timezone);
   const firstName = ctx.client.full_name.split(/\s+/)[0];
 
-  const [training, day, habits, weighedToday] = await Promise.all([
+  const [training, day, habits, weighedToday, checkIn] = await Promise.all([
     getClientTraining(supabase, ctx.client.id, today),
     getDayView(supabase, ctx.client.id, today),
     getHabits(supabase, ctx.client.id, today),
     supabase.from("body_metrics").select("weight_kg").eq("client_id", ctx.client.id).eq("measured_on", today).maybeSingle(),
+    getPendingCheckIn(supabase, ctx.client.id, today),
   ]);
 
   const week = training.week;
@@ -40,6 +42,24 @@ export default async function ClientTodayPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Hi {firstName}</h1>
         <p className="text-sm text-muted-foreground">{formatDMY(today)}</p>
       </div>
+
+      {checkIn ? (
+        <Card className="border-primary/40 bg-primary/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CalendarCheckIcon className="size-5 text-primary" aria-hidden /> Your check-in is ready
+            </CardTitle>
+            <CardDescription>
+              Due {relativeDayLabel(checkIn.dueOn, today).toLowerCase()} · about {Math.max(2, Math.ceil(checkIn.questions.length * 0.4))} minutes
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href="/client/check-in" className="inline-flex h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-base font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              Start check-in
+            </Link>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

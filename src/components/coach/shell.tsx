@@ -3,27 +3,34 @@
 import { LogOutIcon, MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { NotificationBell } from "@/components/shared/notification-bell";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { logout } from "@/lib/actions/auth";
+import type { NotificationView } from "@/lib/data/notifications";
 import { CommandMenu, type CommandClient } from "./command-menu";
+import type { NavBadges } from "./nav";
 import { SidebarNav } from "./sidebar-nav";
 
 interface ShellProps {
   appName: string;
   displayName: string;
+  userId: string;
   clients: CommandClient[];
+  notifications: { items: NotificationView[]; unread: number };
+  badges: NavBadges;
   children: React.ReactNode;
 }
 
-function UserFooter({ displayName }: { displayName: string }) {
+function UserFooter({ displayName, userId, notifications }: { displayName: string; userId: string; notifications: ShellProps["notifications"] }) {
   return (
     <div className="flex items-center justify-between gap-2 border-t pt-3">
       <p className="truncate text-sm font-medium" title={displayName}>
         {displayName}
       </p>
       <div className="flex items-center">
+        <NotificationBell userId={userId} items={notifications.items} unread={notifications.unread} />
         <ThemeToggle />
         <form action={logout}>
           <Button type="submit" variant="ghost" size="icon" aria-label="Log out">
@@ -36,7 +43,7 @@ function UserFooter({ displayName }: { displayName: string }) {
 }
 
 /** Coach shell: fixed sidebar on desktop, slide-over menu on small screens. */
-export function CoachShell({ appName, displayName, clients, children }: ShellProps) {
+export function CoachShell({ appName, displayName, userId, clients, notifications, badges, children }: ShellProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -50,9 +57,9 @@ export function CoachShell({ appName, displayName, clients, children }: ShellPro
         </Link>
         <CommandMenu clients={clients} />
         <div className="flex-1">
-          <SidebarNav />
+          <SidebarNav badges={badges} />
         </div>
-        <UserFooter displayName={displayName} />
+        <UserFooter displayName={displayName} userId={userId} notifications={notifications} />
       </aside>
 
       <div className="flex min-w-0 flex-col">
@@ -70,9 +77,9 @@ export function CoachShell({ appName, displayName, clients, children }: ShellPro
               </SheetHeader>
               <CommandMenu clients={clients} />
               <div className="flex-1">
-                <SidebarNav onNavigate={() => setOpen(false)} />
+                <SidebarNav onNavigate={() => setOpen(false)} badges={badges} />
               </div>
-              <UserFooter displayName={displayName} />
+              <UserFooter displayName={displayName} userId={userId} notifications={notifications} />
             </SheetContent>
           </Sheet>
           <Link href="/coach" className="font-semibold tracking-tight">

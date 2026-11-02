@@ -4,7 +4,7 @@ A coaching platform for online fitness coaches and personal trainers. Coaches ma
 
 Built with Next.js 16 (App Router), TypeScript, Tailwind 4, shadcn/ui and Supabase (Postgres, Auth, Storage, Realtime) with Row Level Security on every table.
 
-> **Status:** Phase 3 of 6 done (foundations, training, then nutrition, progress and habits). Check-ins, messaging and AI come next. See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
+> **Status:** Phase 4 of 6 done (foundations, training, nutrition/progress/habits, then check-ins, inbox, messaging, notifications and the Today dashboard). AI and polish come next. See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
 
 ## Quick start (about 10 minutes)
 
@@ -44,6 +44,22 @@ Log in as `coach.demo@example.com` with your `SEED_PASSWORD`. Demo clients are `
 
 Without email configured, **invite links are shown in the UI** for you to copy. To send real emails, set `RESEND_API_KEY` and `EMAIL_FROM`.
 
+### 5. Turn on the daily job (check-ins, reminders, risk scores)
+
+A once-a-day job creates the check-ins that are due, sends reminders, marks overdue ones missed, refreshes every client's risk score, re-checks recent client text for anything needing a personal follow-up, and sends one summary email per person. It is **off until you set a secret**:
+
+```bash
+openssl rand -hex 32   # put the result in .env.local as CRON_SECRET
+npm run dev            # in one terminal
+npm run jobs:daily     # in another: calls POST /api/cron/daily with your secret
+```
+
+In production, `vercel.json` already schedules it at 19:00 UTC (5 or 6 am in Sydney); Vercel Cron sends `Authorization: Bearer $CRON_SECRET` automatically once `CRON_SECRET` is set in the project. On another host, have any scheduler call `GET` or `POST /api/cron/daily` with the same header. It only ever returns counts. The Today dashboard calculates any missing risk scores itself, so the demo works before the first run.
+
+### What the demo contains
+
+After `npm run seed`, sign in as the coach and look at **Today**: Olivia and Noah are slipping, and Olivia's latest answers appear under "Needs your personal attention". Open **Inbox** for check-ins with answers, trends and a reply box (`j`/`k` to move, `r` reviewed, `f` follow-up, `m` reply). **Messages** has a conversation per client. Sign in as `chloe.demo@example.com` (same password) on a phone-sized window to fill in the check-in that is waiting for her.
+
 ## Food database: TBC
 
 **The food database source is still to be decided** (AFCD, Open Food Facts, the FSANZ Branded Food Database, or something else; licences must be checked first). Nothing in this repo scrapes any website for food data.
@@ -73,19 +89,21 @@ Where you'll see it:
 | `npm run db:migrate` | apply new migrations to `DATABASE_URL` |
 | `npm run db:types` | regenerate `src/lib/db/types.ts` from the migrations (CI checks it is in sync) |
 | `npm run seed` | demo data (idempotent) |
+| `npm run jobs:daily` | trigger the daily job on a running app (needs `CRON_SECRET`) |
 
 ## How security works
 
 * **Row Level Security is the boundary.** Every table has RLS on. The app talks to Postgres as the signed-in user, so a client can only ever read their own rows and a coach only their own clients' rows. The service-role key (which bypasses RLS) is used in a handful of named server-side places only.
 * **The RLS suite runs on every `npm test`.** It applies the real migration files to an in-process Postgres (PGlite) with a small Supabase auth shim, then impersonates coaches, clients, strangers and anonymous visitors and tries to cross the lines. A meta-test fails the build if a table exists without RLS or without coverage.
 * **Roles are server-granted.** A profile (and therefore a role) is only ever created by server code, never from sign-up metadata.
+* **Anything a person must look at personally is flagged by plain rules, not AI.** Self-harm, disordered-eating, injury and medical language in a check-in or message raises a flag the coach sees first, with no advice generated. Notifications and emails never say why.
 * **No client data in logs, no analytics, no tracking scripts.**
 
 ## Project layout
 
 ```
 src/app            routes: (auth), (coach)/coach, (client)/client, api
-src/lib            env, supabase clients, auth guards, actions, validation, AU formatting, ...
+src/lib            env, supabase clients, auth guards, actions, validation, AU formatting, check-ins, risk, safety, notifications, jobs ...
 src/components     ui (shadcn), coach, client, shared
 supabase/migrations  plain SQL, RLS next to each table
 tests/rls          the RLS security suite
@@ -95,5 +113,7 @@ scripts            migrate, type generation, seed
 ## Troubleshooting
 
 * **"Cannot find native binding" from Vitest/rolldown:** npm occasionally drops platform packages when you add a dependency. Fix with `rm -rf node_modules package-lock.json && npm install`.
+* **Chat or notifications don't update live:** Realtime is optional. The app falls back to polling every 20 seconds. On hosted Supabase the `supabase_realtime` publication already exists and the migration adds the two tables to it; if you self-host, create the publication first.
+* **The daily job returns 503:** `CRON_SECRET` isn't set (the endpoint is deliberately off without it). 401 means the bearer token doesn't match.
 * **Login says it can't reach the service:** check `NEXT_PUBLIC_SUPABASE_URL` and that the project isn't paused (free projects pause after inactivity).
 * **Redirect/confirmation links fail:** make sure `<APP_URL>/auth/callback` is in Supabase's allowed Redirect URLs and `NEXT_PUBLIC_APP_URL` matches.

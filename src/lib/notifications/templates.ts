@@ -30,3 +30,43 @@ export function inviteEmail(opts: {
   );
   return { to: opts.to, subject, html, text };
 }
+
+export interface DigestLine {
+  label: string;
+  count: number;
+}
+
+/**
+ * One email per person per day summarising what is waiting. Counts and labels only: it never contains a message,
+ * an answer, or why anyone was flagged (DECISIONS.md D-079).
+ */
+export function digestEmail(opts: { to: string; appName: string; firstName: string; lines: DigestLine[]; link: string }): EmailMessage {
+  const { appName, firstName, lines, link } = opts;
+  const total = lines.reduce((n, l) => n + l.count, 0);
+  const subject = total === 1 ? `You have 1 new notification on ${appName}` : `You have ${total} new notifications on ${appName}`;
+  const items = lines.map((l) => `${l.count} ${l.label}`);
+  const text = `Hi ${firstName},\n\nWaiting for you on ${appName}:\n${items.map((i) => `- ${i}`).join("\n")}\n\nOpen the app:\n${link}\n\nYou'll need to sign in to read them.`;
+  const html = layout(
+    appName,
+    `<p style="margin:0 0 12px">Hi ${escapeHtml(firstName)},</p>
+<p style="margin:0 0 8px">Waiting for you on ${escapeHtml(appName)}:</p>
+<ul style="margin:0 0 20px;padding-left:20px">${items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>
+<p style="margin:0 0 20px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">Open ${escapeHtml(appName)}</a></p>
+<p style="margin:0;font-size:13px;color:#525252">You'll need to sign in to read them.</p>`,
+  );
+  return { to: opts.to, subject, html, text };
+}
+
+/** Sent straight away when the safety screen finds something. Says only that a person is needed, never what. */
+export function attentionEmail(opts: { to: string; appName: string; coachFirstName: string; clientFirstName: string; link: string }): EmailMessage {
+  const { appName, coachFirstName, clientFirstName, link } = opts;
+  const subject = `${clientFirstName} needs a personal follow-up`;
+  const text = `Hi ${coachFirstName},\n\n${clientFirstName} has sent something that needs your personal attention. Please sign in to ${appName} to see it.\n\n${link}`;
+  const html = layout(
+    appName,
+    `<p style="margin:0 0 12px">Hi ${escapeHtml(coachFirstName)},</p>
+<p style="margin:0 0 16px">${escapeHtml(clientFirstName)} has sent something that needs your personal attention. Please sign in to see it.</p>
+<p style="margin:0"><a href="${escapeHtml(link)}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">Open ${escapeHtml(appName)}</a></p>`,
+  );
+  return { to: opts.to, subject, html, text };
+}

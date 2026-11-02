@@ -29,10 +29,12 @@ const REVIEWED_DEFINER_FUNCTIONS = new Set([
   "app.can_read_program",
   "app.coach_owns_meal_plan",
   "app.can_read_meal_plan",
+  "app.check_in_is_pending", // reads check_ins for the caller's own client id only; returns a boolean
+  "app.touch_thread", // trigger: bumps threads.last_message_at; participants have no UPDATE policy on threads
 ]);
 
 /** Tables that intentionally have no end-user policies (service role only). */
-const SERVICE_ONLY_TABLES = new Set<string>([]);
+const SERVICE_ONLY_TABLES = new Set<string>(["job_runs"]);
 
 describe("RLS meta checks (these fail the build if a table ships without coverage)", () => {
   it("every public table has row level security enabled", async () => {

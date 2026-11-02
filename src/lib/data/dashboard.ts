@@ -1,0 +1,125 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/db/types";
+import { addDays, daysBetween, type YMD } from "@/lib/format/au";
+import { SAFETY_CATEGORIES, type SafetyCategory } from "@/lib/safety/screen";
+import { inboxCounts, listInbox, type InboxCounts, type InboxItem } from "./checkins";
+import { ensureRiskScores, type StoredRisk } from "./risk";
+
+type Db = SupabaseClient<Database>;
+
+export interface AtRiskClient extends StoredRisk {
+  name: string;
+  unreadMessages: number;
+}
+
+export interface FlagRow {
+  id: string;
+  clientId: string;
+  clientName: string;
+  category: SafetyCategory;
+  sourceType: "check_in" | "message";
+  sourceId: string;
+  createdAt: string;
+}
+
+export interface QuietClient {
+  clientId: string;
+  name: string;
+  /** Whole days since food was last logged; null if never. */
+  daysSinceLog: number | null;
+}
+
+export interface DateItem {
+  clientId: string;
+  name: string;
+  date: YMD;
+  kind: "renewal" | "start";
+}
+
+export interface TodayDashboard {
+  counts: InboxCounts;
+  attention: FlagRow[];
+  atRisk: AtRiskClient[];
+  toReview: InboxItem[];
+  missedCheckIns: InboxItem[];
+  quiet: QuietClient[];
+  unread: { clientId: string; name: string; count: number }[];
+  upcoming: DateItem[];
+  activeClients: number;
+}
+
+/** How long without food logged before a client appears under "not logging". */
+const QUIET_DAYS = 2;
+
+export async function getTodayDashboard(db: Db, coachId: string, today: YMD, timeZone: string): Promise<TodayDashboard> {
+  const { data: clientRows, error } = await db
+    .from("clients")
+    .select("id, full_name, status, start_date, goal_type, profile_id, client_private(renewal_date)")
+    .neq("status", "archived")
+    .limit(1000);
+  if (error) throw error;
+  const joined = clientRows.filter((c) => c.profile_id !== null && c.status === "active");
+  const nameOf = new Map(clientRows.map((c) => [c.id, c.full_name]));
+
+  const [risk, counts, toReview, missed, flags, unreadRows, recentFood] = await Promise.all([
+    ensureRiskScores(db, coachId, joined, today, timeZone),
+    inboxCounts(db, today),
+    listInbox(db, "new", today),
+    listInbox(db, "missed", today),
+    db.from("attention_flags").select("id, client_id, category, source_type, source_id, created_at").eq("status", "open").order("created_at", { ascending: false }).limit(50),
+    db.from("messages").select("client_id").eq("sender_role", "client").is("read_at", null).limit(5000),
+    db.from("food_log_entries").select("client_id, log_date").gte("log_date", addDays(today, -14)).limit(20000),
+  ]);
+  if (flags.error) throw flags.error;
+  if (unreadRows.error) throw unreadRows.error;
+  if (recentFood.error) throw recentFood.error;
+
+  const unreadBy = new Map<string, number>();
+  for (const m of unreadRows.data) unreadBy.set(m.client_id, (unreadBy.get(m.client_id) ?? 0) + 1);
+
+  const atRisk: AtRiskClient[] = [...risk.values()]
+    .filter((r) => r.score >= 25 && nameOf.has(r.clientId))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8)
+    .map((r) => ({ ...r, name: nameOf.get(r.clientId) ?? "Client", unreadMessages: unreadBy.get(r.clientId) ?? 0 }));
+
+  // Not logging: joined, active, started at least QUIET_DAYS ago, and no entry in the last QUIET_DAYS full days.
+  const lastLog = new Map<string, YMD>();
+  for (const e of recentFood.data) if ((lastLog.get(e.client_id) ?? "") < e.log_date) lastLog.set(e.client_id, e.log_date);
+  const quiet: QuietClient[] = joined
+    .filter((c) => daysBetween(c.start_date, today) >= QUIET_DAYS)
+    .flatMap((c) => {
+      const last = lastLog.get(c.id);
+      const since = last ? daysBetween(last, today) : null;
+      return since === null || since > QUIET_DAYS ? [{ clientId: c.id, name: c.full_name, daysSinceLog: since }] : [];
+    })
+    .sort((a, b) => (b.daysSinceLog ?? 99) - (a.daysSinceLog ?? 99))
+    .slice(0, 8);
+
+  const upcoming: DateItem[] = clientRows
+    .flatMap((c): DateItem[] => {
+      const items: DateItem[] = [];
+      const renewal = c.client_private?.renewal_date;
+      if (renewal && daysBetween(today, renewal) >= 0 && daysBetween(today, renewal) <= 14) items.push({ clientId: c.id, name: c.full_name, date: renewal, kind: "renewal" });
+      if (c.status === "active" && daysBetween(today, c.start_date) >= 0 && daysBetween(today, c.start_date) <= 7) items.push({ clientId: c.id, name: c.full_name, date: c.start_date, kind: "start" });
+      return items;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const rank = (c: string) => SAFETY_CATEGORIES.indexOf(c as SafetyCategory);
+  return {
+    counts,
+    attention: flags.data
+      .map((f) => ({ id: f.id, clientId: f.client_id, clientName: nameOf.get(f.client_id) ?? "Client", category: f.category as SafetyCategory, sourceType: f.source_type as "check_in" | "message", sourceId: f.source_id, createdAt: f.created_at }))
+      .sort((a, b) => rank(a.category) - rank(b.category)),
+    atRisk,
+    toReview: toReview.slice(0, 6),
+    missedCheckIns: missed.slice(0, 5),
+    quiet,
+    unread: [...unreadBy.entries()].map(([clientId, count]) => ({ clientId, name: nameOf.get(clientId) ?? "Client", count })).sort((a, b) => b.count - a.count).slice(0, 6),
+    upcoming,
+    activeClients: clientRows.filter((c) => c.status === "active").length,
+  };
+}
+
