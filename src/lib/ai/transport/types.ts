@@ -1,5 +1,5 @@
 
-export type AiFeature = "checkin_brief" | "risk_reason" | "reply_draft" | "weekly_digest" | "ask";
+export type AiFeature = "checkin_brief" | "risk_reason" | "reply_draft" | "weekly_digest" | "ask" | "week_story" | "clarifying_questions" | "congrats_draft";
 export type Effort = "low" | "medium" | "high";
 
 export interface LlmTool {

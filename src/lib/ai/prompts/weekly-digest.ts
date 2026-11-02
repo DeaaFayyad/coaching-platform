@@ -1,7 +1,7 @@
 import { PREAMBLE, type PromptSpec } from "./preamble";
 
 export const weeklyDigest: PromptSpec = {
-  version: "weekly-digest@1",
+  version: "weekly-digest@2",
   system: `${PREAMBLE}
 
 Task: write the wording of a short weekly summary that the coach will review, edit and then send to the client. The statistics are computed by the app and shown separately; you only add words.

@@ -7,12 +7,13 @@ import { askData } from "@/lib/ai/features/ask";
 import { generateBrief } from "@/lib/ai/features/brief";
 import { draftReply } from "@/lib/ai/features/draft";
 import { explainRisk } from "@/lib/ai/features/risk";
+import { draftCongrats, generateWeekStory, suggestQuestions } from "@/lib/ai/features/week-story";
 import { aiAvailability, createRuntime, getAiSettings } from "@/lib/ai/runtime";
 import { requireCoach } from "@/lib/auth/session";
 import { ensureRiskScores } from "@/lib/data/risk";
 import { todayIn } from "@/lib/format/au";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
-import { aiSettingsSchema, askSchema, checkInAiSchema, explainRiskSchema, rateSchema } from "@/lib/validation/ai";
+import { aiSettingsSchema, askSchema, checkInAiSchema, congratsAiSchema, explainRiskSchema, rateSchema } from "@/lib/validation/ai";
 
 /**
  * Every action here runs as the signed-in coach, with their own session, so the AI can only ever see their own clients.
@@ -39,6 +40,24 @@ export const generateBriefAction = jsonAction("generateBrief", checkInAiSchema, 
 export const draftReplyAction = jsonAction("draftReply", checkInAiSchema, async ({ check_in_id, fresh }) => {
   const ctx = await requireCoach();
   return draftReply(await supabaseServer(), ctx.coach.id, ctx.coach.business_name || ctx.profile.full_name, check_in_id, { fresh });
+});
+
+/** The week in a few sentences, for the coach. The patterns are the rules'; this only words them. */
+export const weekStoryAction = jsonAction("weekStory", checkInAiSchema, async ({ check_in_id, fresh }) => {
+  const ctx = await requireCoach();
+  return generateWeekStory(await supabaseServer(), ctx.coach.id, ctx.coach.business_name || ctx.profile.full_name, check_in_id, { fresh });
+});
+
+/** Questions the coach might send. A list to read and edit: nothing is sent from here. */
+export const clarifyingQuestionsAction = jsonAction("clarifyingQuestions", checkInAiSchema, async ({ check_in_id, fresh }) => {
+  const ctx = await requireCoach();
+  return suggestQuestions(await supabaseServer(), ctx.coach.id, ctx.coach.business_name || ctx.profile.full_name, check_in_id, { fresh });
+});
+
+/** A congratulations in the coach's voice for one milestone, to edit and send. */
+export const congratsDraftAction = jsonAction("congratsDraft", congratsAiSchema, async ({ client_id, key, fresh }) => {
+  const ctx = await requireCoach();
+  return draftCongrats(await supabaseServer(), ctx.coach.id, ctx.coach.business_name || ctx.profile.full_name, { clientId: client_id, key }, { fresh });
 });
 
 export const askDataAction = jsonAction("askData", askSchema, async ({ question }) => {

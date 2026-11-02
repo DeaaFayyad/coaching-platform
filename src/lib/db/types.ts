@@ -2615,7 +2615,7 @@ export type Database = {
       };
     };
     Enums: {
-      ai_insight_kind: "checkin_brief" | "risk_reason" | "reply_draft" | "ask_answer";
+      ai_insight_kind: "checkin_brief" | "risk_reason" | "reply_draft" | "ask_answer" | "week_story" | "clarifying_questions" | "congrats_draft";
       attention_category: "injury" | "disordered_eating" | "self_harm" | "other";
       check_in_state: "pending" | "submitted" | "missed";
       client_status: "active" | "paused" | "archived";
@@ -2646,7 +2646,7 @@ export type Enums<T extends keyof Database["public"]["Enums"]> = Database["publi
 export const Constants = {
   public: {
     Enums: {
-      ai_insight_kind: ["checkin_brief", "risk_reason", "reply_draft", "ask_answer"],
+      ai_insight_kind: ["checkin_brief", "risk_reason", "reply_draft", "ask_answer", "week_story", "clarifying_questions", "congrats_draft"],
       attention_category: ["injury", "disordered_eating", "self_harm", "other"],
       check_in_state: ["pending", "submitted", "missed"],
       client_status: ["active", "paused", "archived"],

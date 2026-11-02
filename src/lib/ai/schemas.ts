@@ -34,6 +34,17 @@ export const digestSchema = z.object({
 });
 export type DigestText = z.infer<typeof digestSchema>;
 
+/** The week as the coach would tell it: what went well, what got in the way, one thing worth asking about. */
+export const weekStorySchema = z.object({ story: line(560) });
+export type WeekStory = z.infer<typeof weekStorySchema>;
+
+/** Kind, specific questions the coach may send (never sent automatically). */
+export const questionsSchema = z.object({ questions: z.array(line(200)).min(1).max(3) });
+export type Questions = z.infer<typeof questionsSchema>;
+
+export const congratsSchema = z.object({ draft: line(320) });
+export type Congrats = z.infer<typeof congratsSchema>;
+
 export const citationSchema = z.object({ kind: z.enum(["client", "check_in"]), id: z.string().trim().min(1).max(64) });
 
 export const askAnswerSchema = z.object({

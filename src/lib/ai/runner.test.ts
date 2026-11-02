@@ -112,7 +112,7 @@ describe("AiRunner.structured: the happy path", () => {
     const { runner, insights } = harness(t.transport);
     await runner.structured(briefReq());
     await runner.structured(briefReq({ cacheInput: { facts: 2 } }));
-    await runner.structured(briefReq({ promptVersion: "checkin-brief@2" }));
+    await runner.structured(briefReq({ promptVersion: "checkin-brief@99" }));
     expect(t.calls).toHaveLength(3);
     await runner.structured(briefReq({ fresh: true }));
     expect(t.calls).toHaveLength(4);

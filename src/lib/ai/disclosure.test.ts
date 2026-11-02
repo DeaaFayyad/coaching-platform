@@ -15,6 +15,12 @@ describe("the AI disclosure", () => {
     expect(aiCoachSentence).toMatch(/surnames/);
   });
 
+  it("tells both sides that 'Just for me' notes never reach AI, and that AI sees only what the coach can already read", () => {
+    expect(aiClientSentence).toMatch(/Just for me.{1,40}never sent to AI/);
+    expect(aiCoachSentence).toMatch(/Just for me.{1,40}never sent/);
+    expect(aiCoachSentence).toMatch(/already read/);
+  });
+
   it("promises the client no automatic messages and no medical advice, and says they can opt out", () => {
     expect(aiClientSentence).toMatch(/never messages you by itself/);
     expect(aiClientSentence).toMatch(/medical advice/);

@@ -22,3 +22,5 @@ export const saveDigestSchema = z.object({ id: uuidField, headline: z.string().t
 export const digestIdSchema = z.object({ id: uuidField });
 /** `confirm_send` says the coach has seen the warnings about this summary (empty wording, a quiet week) and wants it sent anyway. */
 export const approveDigestSchema = digestIdSchema.extend({ confirm_send: z.boolean().optional() });
+
+export const congratsAiSchema = z.object({ client_id: uuidField, key: z.string().min(3).max(80), fresh: z.boolean().optional() });

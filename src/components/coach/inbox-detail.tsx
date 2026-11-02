@@ -7,6 +7,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AiLabel, RatingButtons } from "@/components/ai/ai-bits";
 import { AiBriefPanel } from "@/components/ai/brief-panel";
+import { ToneHint } from "@/components/ai/tone-hint";
+import { WeekStoryPanel, type WeekPanelProps } from "@/components/ai/week-story-panel";
 import type { InboxAiProps } from "@/components/ai/types";
 import { Sparkline } from "@/components/charts/sparkline";
 import { callAction } from "@/components/shared/call-action";
@@ -34,11 +36,13 @@ interface Props {
   nextHref: string | null;
   listHref: string;
   ai: InboxAiProps;
+  /** The client's week as the coach can read it (rule-found patterns, anything worth a conversation). */
+  week: WeekPanelProps | null;
 }
 
 const trendLabel = (delta: number | null) => (delta === null ? "first answer" : delta === 0 ? "no change" : `${delta > 0 ? "up" : "down"} ${Math.abs(delta)}`);
 
-export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai }: Props) {
+export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai, week }: Props) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [notes, setNotes] = useState(detail.coachNotes);
@@ -171,6 +175,20 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai
 
       {submitted ? <AiBriefPanel key={detail.id} checkInId={detail.id} ai={ai} /> : null}
 
+      {submitted && week ? (
+        <WeekStoryPanel
+          key={`week-${detail.id}`}
+          checkInId={detail.id}
+          firstName={detail.clientName.split(" ")[0]}
+          week={week}
+          onUseQuestion={(q) => {
+            // Into the reply box for the coach to edit; never sent from here.
+            setReply((r) => (r.trim() ? `${r.trimEnd()}\n\n${q}` : q));
+            replyBox.current?.focus();
+          }}
+        />
+      ) : null}
+
       {detail.state === "missed" ? (
         <Card>
           <CardContent className="pt-4 text-sm text-muted-foreground">
@@ -276,6 +294,7 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai
             </p>
           ) : null}
           <Textarea id="reply" ref={replyBox} value={reply} onChange={(e) => setReply(e.target.value)} rows={3} maxLength={4000} placeholder={`Write to ${detail.clientName.split(" ")[0]}…`} className="text-base" />
+          <ToneHint text={reply} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             {submitted && detail.reviewStatus === "new" ? (
               <label className="flex items-center gap-2 text-sm">

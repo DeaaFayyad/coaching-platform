@@ -1,7 +1,7 @@
 import { PREAMBLE, type PromptSpec } from "./preamble";
 
 export const replyDraft: PromptSpec = {
-  version: "reply-draft@1",
+  version: "reply-draft@2",
   system: `${PREAMBLE}
 
 Task: draft a short reply from the coach to a client's weekly check-in, for the coach to edit and send themselves. You never send anything.

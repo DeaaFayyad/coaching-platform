@@ -1,7 +1,7 @@
 import { PREAMBLE, type PromptSpec } from "./preamble";
 
 export const checkInBrief: PromptSpec = {
-  version: "checkin-brief@1",
+  version: "checkin-brief@2",
   system: `${PREAMBLE}
 
 Task: brief the coach on one weekly check-in so they can review it in under a minute.

@@ -1,7 +1,7 @@
 import { PREAMBLE, type PromptSpec } from "./preamble";
 
 export const riskReason: PromptSpec = {
-  version: "risk-reason@1",
+  version: "risk-reason@2",
   system: `${PREAMBLE}
 
 Task: explain in ONE plain sentence why a client has been flagged as likely to slip away. The score and its signals were already worked out by the app; you only put them into words.

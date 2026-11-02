@@ -30,7 +30,7 @@ export function RiskCoverageNote({ coverage }: { coverage: TodayDashboard["riskC
 }
 
 /** The coach's Today screen. Pure: everything it shows comes in as props, so it can be previewed and tested without a database. */
-export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayDashboard; today: string; fullName: string; timeZone: string }) {
+export function TodayDashboardView({ d, today, fullName, timeZone, aiAvailable = false }: { d: TodayDashboard; today: string; fullName: string; timeZone: string; aiAvailable?: boolean }) {
   const unreadTotal = d.unread.reduce((n, u) => n + u.count, 0);
 
   const stats = [
@@ -93,7 +93,7 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
             </Link>
           ) : null}
 
-          <CelebrateCard items={d.celebrate} />
+          <CelebrateCard items={d.celebrate} aiAvailable={aiAvailable} />
 
           {d.earlyJourney.length > 0 ? (
             <Card>

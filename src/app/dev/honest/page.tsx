@@ -8,8 +8,9 @@ import { SupportCard } from "@/components/honest/support-card";
 import { NewMilestoneCard, QuickLogCard, SupportRow } from "@/components/honest/today-cards";
 import { WeekSummaryCard } from "@/components/honest/week-summary-card";
 import { weekSummaryLines } from "@/lib/honest/week-summary";
+import { WeekPreview } from "./week-preview";
 
-const VIEWS = ["today", "log", "journal", "support", "checkin", "coach"] as const;
+const VIEWS = ["today", "log", "journal", "support", "checkin", "coach", "week"] as const;
 type View = (typeof VIEWS)[number];
 
 const ENTRIES: EntryView[] = [
@@ -74,6 +75,7 @@ export default async function HonestPreview({ searchParams }: { searchParams: Pr
           })}
         />
       ) : null}
+      {view === "week" ? <WeekPreview /> : null}
       {view === "coach" ? (
         <ClientNotes
           firstName="Mia"

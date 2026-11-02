@@ -1,7 +1,7 @@
 import { PREAMBLE, type PromptSpec } from "./preamble";
 
 export const ask: PromptSpec = {
-  version: "ask@1",
+  version: "ask@2",
   system: `${PREAMBLE}
 
 Task: answer the coach's question about their own clients, using ONLY the tools provided. The tools are read-only and return the coach's real data.

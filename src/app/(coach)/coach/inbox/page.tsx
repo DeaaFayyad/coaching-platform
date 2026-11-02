@@ -6,6 +6,7 @@ import { FlagBadge, ReviewBadge } from "@/components/coach/review-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { loadInboxAi } from "@/lib/ai/features/inbox";
+import { loadWeek } from "@/lib/data/week";
 import { requireCoach } from "@/lib/auth/session";
 import { getCheckInDetail, INBOX_FILTERS, inboxCounts, listInbox, type InboxFilter } from "@/lib/data/checkins";
 import { formatDMY, relativeDayLabel, todayIn } from "@/lib/format/au";
@@ -33,6 +34,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const selectedId = openParam ?? items[0]?.id;
   const detail = selectedId ? await getCheckInDetail(supabase, selectedId) : null;
   const ai = detail ? await loadInboxAi(supabase, ctx.coach.id, detail) : null;
+  // The client's week as this coach can read it. Rules only: no AI is called while the page loads.
+  const weekData = detail && detail.state === "submitted" ? await loadWeek(supabase, detail.clientId, detail.dueOn) : null;
+  const week = weekData && ai ? { patterns: weekData.patterns.map((p) => p.summary), worth: weekData.mismatches.map((m) => m.note), daysLogged: weekData.logs.length, ai: { available: ai.availability.available, message: ai.availability.message } } : null;
 
   const href = (id?: string, f: InboxFilter = filter) => {
     const p = new URLSearchParams();
@@ -111,7 +115,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
         <section aria-label="Check-in" className={cn(!openParam && "hidden lg:block")}>
           {detail && ai ? (
-            <InboxDetail key={detail.id} detail={detail} timeZone={ctx.profile.timezone} prevHref={prevHref} nextHref={nextHref} listHref={href(undefined)} ai={ai} />
+            <InboxDetail key={detail.id} detail={detail} timeZone={ctx.profile.timezone} prevHref={prevHref} nextHref={nextHref} listHref={href(undefined)} ai={ai} week={week} />
           ) : (
             <EmptyState icon={InboxIcon} title="Select a check-in" description="Pick one from the list to read the answers, see trends and reply." className="hidden lg:flex" />
           )}

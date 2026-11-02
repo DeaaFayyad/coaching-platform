@@ -4,6 +4,7 @@ import { ImageIcon, Loader2Icon, SendIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ToneHint } from "@/components/ai/tone-hint";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchNewMessages, markConversationRead, sendMessage } from "@/lib/actions/messages";
 import { ATTACHMENT_BUCKET } from "@/lib/data/messages-constants";
@@ -200,6 +201,7 @@ export function Conversation({ side, clientId, otherName, initial, timeZone, foo
             {sending ? <Loader2Icon className="animate-spin" aria-hidden /> : <SendIcon aria-hidden />}
           </Button>
         </div>
+        {side === "coach" ? <ToneHint text={draft} /> : null}
         {footnote ? <div className="text-xs text-muted-foreground">{footnote}</div> : null}
       </div>
     </div>

@@ -65,6 +65,35 @@ function digest(req: LlmRequest): LlmResponse {
   });
 }
 
+function weekStory(req: LlmRequest): LlmResponse {
+  const f = facts(req);
+  const name = str(f.firstName, "This client");
+  const days = (f.dayLogs ?? {}) as { logged?: number; off?: number };
+  const patterns = arr<string>(f.patterns);
+  const worth = arr<string>(f.worthAskingAbout);
+  const done = ((f.training ?? {}) as { sessionsDone?: number }).sessionsDone;
+  const parts = [
+    typeof done === "number" ? `${name} got ${done} ${done === 1 ? "session" : "sessions"} done this week.` : `${name} sent their check-in.`,
+    days.logged ? `They logged how ${days.logged} ${days.logged === 1 ? "day" : "days"} went${days.off ? `, ${days.off} of them off days` : ""}.` : "",
+    patterns[0] ?? "",
+    worth.length ? "There may be something worth asking about in how the logs and the data line up." : "",
+  ];
+  return respond(req, { story: parts.filter(Boolean).join(" ") });
+}
+
+function clarifyingQuestions(req: LlmRequest): LlmResponse {
+  const f = facts(req);
+  const patterns = arr<string>(f.patterns);
+  const questions = [patterns.length ? "What do you think was behind the harder days this week?" : "How did the week feel overall?", "What would make next week feel easier to keep up with?"];
+  return respond(req, { questions });
+}
+
+function congratsDraft(req: LlmRequest): LlmResponse {
+  const f = facts(req);
+  const m = (f.milestone ?? {}) as { title?: string };
+  return respond(req, { draft: `${str(f.firstName, "Hey")}, ${m.title ? m.title.toLowerCase() : "great work"}. That is your effort showing up. Proud of you. ${str(f.coachFirstName, "Coach")}` });
+}
+
 const lastToolResults = (messages: LlmMessage[]) => [...messages].reverse().find((m) => m.role === "tool_results") as Extract<LlmMessage, { role: "tool_results" }> | undefined;
 
 /** Scripted two-step "Ask": look at the risk ranking, then answer citing what came back. */
@@ -109,6 +138,12 @@ export function createMockTransport(): LlmTransport {
           return digest(req);
         case "ask":
           return ask(req);
+        case "week_story":
+          return weekStory(req);
+        case "clarifying_questions":
+          return clarifyingQuestions(req);
+        case "congrats_draft":
+          return congratsDraft(req);
       }
     },
   };
