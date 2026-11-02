@@ -11,6 +11,8 @@ import { getClientOverview } from "@/lib/data/overview";
 import { getHub } from "@/lib/data/hub";
 import { Hub } from "@/components/hub/hub";
 import { ClientNotes } from "@/components/coach/client-notes";
+import { ClientRecaps } from "@/components/coach/client-recaps";
+import { listRecapsForCoach, shareCounts } from "@/lib/data/recaps-read";
 import { listSharedNotes, quickLogActivity } from "@/lib/data/honest";
 import { parseRange } from "@/lib/stats/range";
 import { ReviewBadge } from "@/components/coach/review-badge";
@@ -88,6 +90,9 @@ export default async function ClientDetailPage({ params, searchParams }: { param
         ])
       : null;
 
+  const recaps = tab === "overview" && joined ? await listRecapsForCoach(supabase, id) : [];
+  const shares = await shareCounts(supabase, recaps.filter((r) => r.status === "released").map((r) => r.id));
+
   return (
     <div className="grid gap-6">
       <div>
@@ -129,6 +134,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
         <>
           {overview ? <ClientSummary o={overview} today={today} firstName={client.full_name.split(/\s+/)[0]} /> : null}
           {notes ? <ClientNotes firstName={client.full_name.split(/\s+/)[0]} journal={notes[0].journal} quickLogs={notes[0].quickLogs} activity={notes[1].get(id)} release={notes[2].data?.journal_release === "immediately" ? "immediately" : "at_check_in"} /> : null}
+          <ClientRecaps firstName={client.full_name.split(/\s+/)[0]} recaps={recaps} shares={shares} />
           {hub ? <Hub d={hub} basePath={`/coach/clients/${id}`} /> : null}
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>

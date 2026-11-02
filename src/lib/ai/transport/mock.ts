@@ -94,6 +94,13 @@ function congratsDraft(req: LlmRequest): LlmResponse {
   return respond(req, { draft: `${str(f.firstName, "Hey")}, ${m.title ? m.title.toLowerCase() : "great work"}. That is your effort showing up. Proud of you. ${str(f.coachFirstName, "Coach")}` });
 }
 
+function recapCaption(req: LlmRequest): LlmResponse {
+  const f = facts(req);
+  const sessions = typeof f.sessions === "number" ? f.sessions : null;
+  const day = typeof f.dayNumber === "number" ? f.dayNumber : null;
+  return respond(req, { caption: `${day ? `${day} days in` : "A great month"} with ${str(f.coachFirstName, "your coach")}${sessions !== null ? `: ${sessions} ${sessions === 1 ? "workout" : "workouts"} done` : ""}. That consistency is what builds results.` });
+}
+
 const lastToolResults = (messages: LlmMessage[]) => [...messages].reverse().find((m) => m.role === "tool_results") as Extract<LlmMessage, { role: "tool_results" }> | undefined;
 
 /** Scripted two-step "Ask": look at the risk ranking, then answer citing what came back. */
@@ -144,6 +151,8 @@ export function createMockTransport(): LlmTransport {
           return clarifyingQuestions(req);
         case "congrats_draft":
           return congratsDraft(req);
+        case "recap_caption":
+          return recapCaption(req);
       }
     },
   };

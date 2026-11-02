@@ -24,3 +24,4 @@ export const digestIdSchema = z.object({ id: uuidField });
 export const approveDigestSchema = digestIdSchema.extend({ confirm_send: z.boolean().optional() });
 
 export const congratsAiSchema = z.object({ client_id: uuidField, key: z.string().min(3).max(80), fresh: z.boolean().optional() });
+export const recapIdAiSchema = z.object({ id: uuidField, fresh: z.boolean().optional() });

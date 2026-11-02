@@ -1,4 +1,4 @@
-import { ClipboardCheckIcon, NewspaperIcon, SparklesIcon, ClipboardListIcon, DumbbellIcon, InboxIcon, LayoutDashboardIcon, MessageSquareIcon, SettingsIcon, UsersIcon, UtensilsIcon, type LucideIcon } from "lucide-react";
+import { ActivityIcon, ClipboardCheckIcon, NewspaperIcon, SparklesIcon, ClipboardListIcon, DumbbellIcon, InboxIcon, LayoutDashboardIcon, MessageSquareIcon, SettingsIcon, UsersIcon, UtensilsIcon, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -20,6 +20,7 @@ export const COACH_NAV: NavItem[] = [
   { href: "/coach/ask", label: "Ask", icon: SparklesIcon },
   { href: "/coach/digests", label: "Summaries", icon: NewspaperIcon },
   { href: "/coach/clients", label: "Clients", icon: UsersIcon },
+  { href: "/coach/engagement", label: "Engagement", icon: ActivityIcon },
   { href: "/coach/programs", label: "Programs", icon: ClipboardListIcon },
   { href: "/coach/exercises", label: "Exercises", icon: DumbbellIcon },
   { href: "/coach/nutrition", label: "Nutrition", icon: UtensilsIcon },

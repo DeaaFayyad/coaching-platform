@@ -53,7 +53,9 @@ export const saveQuickLog = jsonAction("saveQuickLog", quickLogSchema, async (in
   if (error) rethrowDb(error, LOCKED);
 
   const support = await screenWriting(ctx, "quick_log", data.id, note, input.visibility);
-  await recordEvent("quick_log_completed", ctx.client.id, { shared: input.visibility === "coach" });
+  // A private log leaves no event at all: the coach can read events about their clients, and that a client wrote something
+  // privately is the client's business (D-126).
+  if (input.visibility === "coach") await recordEvent("quick_log_completed", ctx.client.id);
   revalidatePath("/client");
   revalidatePath("/client/log");
   return { id: data.id, support };
@@ -82,7 +84,7 @@ export const saveJournalEntry = jsonAction("saveJournalEntry", journalSchema, as
     const { data, error } = await supabase.from("journal_entries").insert({ client_id: ctx.client.id, body: input.body, visibility: input.visibility, themes: input.themes }).select("id").single();
     if (error) rethrowDb(error);
     id = data.id;
-    await recordEvent("journal_entry_created", ctx.client.id, { shared: input.visibility === "coach" });
+    if (input.visibility === "coach") await recordEvent("journal_entry_created", ctx.client.id);
   }
   const support = await screenWriting(ctx, "journal", id, input.body, input.visibility);
   revalidatePath("/client/journal");

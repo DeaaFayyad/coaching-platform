@@ -12,7 +12,7 @@ import { LlmError, ZERO_USAGE, type AiFeature, type Effort, type LlmMessage, typ
  * log. Everything outside this file is injected, so it is tested against fake models, including ones that OBEY text
  * hidden in client data. Any failure becomes `unavailable` and the caller falls back to non-AI behaviour; it never throws.
  */
-export type InsightKind = "checkin_brief" | "risk_reason" | "reply_draft" | "ask_answer" | "week_story" | "clarifying_questions" | "congrats_draft";
+export type InsightKind = "checkin_brief" | "risk_reason" | "reply_draft" | "ask_answer" | "week_story" | "clarifying_questions" | "congrats_draft" | "recap_caption";
 export type UsageOutcome = "ok" | "cache_hit" | "refused" | "invalid" | "error" | "limited";
 
 export interface UsageEntry {

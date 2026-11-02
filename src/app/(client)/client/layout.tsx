@@ -1,6 +1,7 @@
 import { UserIcon } from "lucide-react";
 import Link from "next/link";
 import { BottomNav } from "@/components/client/bottom-nav";
+import { TrackOnce } from "@/components/hub/track-once";
 import { NotificationBell } from "@/components/shared/notification-bell";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,7 @@ export default async function ClientLayout({ children }: { children: React.React
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-lg px-4 pb-28 pt-5">
+        <TrackOnce name="app_opened" />
         {children}
       </main>
       <BottomNav chatUnread={chatUnread} />

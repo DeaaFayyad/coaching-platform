@@ -3,7 +3,7 @@
  * the rule is simple and tested: names and counts only. Never a message's text, a check-in answer, or why a
  * client was flagged. A coach's phone lock screen or a shared mailbox must not show health information.
  */
-export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left", "quick_log_nudge", "help_now"] as const;
+export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left", "quick_log_nudge", "help_now", "recap_ready"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export interface NotificationContent {
@@ -88,6 +88,14 @@ export const notify = {
     title: `${firstName(clientName)} asked for help now`,
     body: "",
     link: `/coach/messages?client=${clientId}`,
+  }),
+
+  /** The coach released a recap. Warm, specific to the milestone day, and about the client's own progress. */
+  recapReady: (dayNumber: number, recapId: string): NotificationContent => ({
+    type: "recap_ready",
+    title: `Your ${dayNumber}-day recap is ready`,
+    body: "Take a look at how far you've come. Share it if you like.",
+    link: `/client/recaps/${recapId}`,
   }),
 
   /** Deliberately says nothing about WHY. The coach sees the reason inside the app, behind sign-in. */

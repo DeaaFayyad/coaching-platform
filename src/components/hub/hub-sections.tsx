@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CheckCircle2Icon, CircleDashedIcon, SparklesIcon } from "lucide-react";
 import { HubSetupDialog } from "@/components/hub/hub-setup";
 import { PinNoteForm } from "@/components/hub/pin-note-form";
@@ -107,14 +108,31 @@ export function TimelineSection({ d }: { d: HubData }) {
     <Card>
       <CardHeader>
         <CardTitle>The journey</CardTitle>
-        <CardDescription>The first 90 days are the ones that set the pattern.</CardDescription>
+        <CardDescription>
+          The first 90 days are the ones that set the pattern.
+          {d.viewer === "client" && d.recaps.length > 0 ? (
+            <>
+              {" "}
+              <Link href="/client/recaps" className="underline underline-offset-4">
+                All my recaps
+              </Link>
+            </>
+          ) : null}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <ol className="grid gap-3">
           {d.journey.checkpoints.map((c) => (
             <li key={c.key} className="flex items-center gap-3">
               {c.reached ? <CheckCircle2Icon className="size-5 shrink-0 text-primary" aria-hidden /> : <CircleDashedIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
-              <span className="flex-1 font-medium">{c.label}</span>
+              <span className="flex-1 font-medium">
+                {c.label}
+                {d.viewer === "client" && d.recaps.find((r) => `day${r.dayNumber}` === c.key) ? (
+                  <Link href={`/client/recaps/${d.recaps.find((r) => `day${r.dayNumber}` === c.key)?.id}`} className="ml-2 text-sm font-normal underline underline-offset-4">
+                    See your recap
+                  </Link>
+                ) : null}
+              </span>
               <span className="text-sm text-muted-foreground">
                 {formatDMY(c.date)}
                 <span className="sr-only">{c.reached ? ", reached" : ", coming up"}</span>

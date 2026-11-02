@@ -5,6 +5,7 @@ import { dueDatesToCreate, isOverdue, needsReminder } from "@/lib/checkins/sched
 import { explainRisk } from "@/lib/ai/features/risk";
 import { aiAvailability, createRuntime, getAiSettings } from "@/lib/ai/runtime";
 import { refreshMilestones } from "@/lib/data/hub";
+import { generateRecapIfDue } from "@/lib/data/recaps";
 import { parseSignals, scoreMany } from "@/lib/data/risk";
 import { createDigestDrafts } from "@/lib/digests/draft";
 import { digestWeekFor } from "@/lib/digests/types";
@@ -32,6 +33,7 @@ export interface DailyJobStats {
   riskReasons: number;
   digestsDrafted: number;
   milestonesAwarded: number;
+  recapsDrafted: number;
   sweepSources: number;
   digestsSent: number;
   digestsSkipped: number;
@@ -56,7 +58,7 @@ interface CoachInfo {
  */
 export async function runDailyJob(now: Date = new Date()): Promise<DailyJobStats> {
   const admin = createAdminClient();
-  const stats: DailyJobStats = { checkInsCreated: 0, remindersSent: 0, markedMissed: 0, risksScored: 0, riskReasons: 0, digestsDrafted: 0, milestonesAwarded: 0, sweepSources: 0, digestsSent: 0, digestsSkipped: 0, failedSteps: [] };
+  const stats: DailyJobStats = { checkInsCreated: 0, remindersSent: 0, markedMissed: 0, risksScored: 0, riskReasons: 0, digestsDrafted: 0, milestonesAwarded: 0, recapsDrafted: 0, sweepSources: 0, digestsSent: 0, digestsSkipped: 0, failedSteps: [] };
   const run = await admin.from("job_runs").insert({ job: "daily" }).select("id").single();
 
   const coaches = await loadCoaches(admin);
@@ -67,6 +69,7 @@ export async function runDailyJob(now: Date = new Date()): Promise<DailyJobStats
     ["ai_risk", async () => { stats.riskReasons = await explainRisks(admin, coaches, now); }],
     ["weekly_digests", async () => { stats.digestsDrafted = await draftWeeklyDigests(admin, coaches, now); }],
     ["milestones", async () => { stats.milestonesAwarded = await awardAllMilestones(admin, coaches, now); }],
+    ["recaps", async () => { stats.recapsDrafted = await draftRecaps(admin, coaches, now); }],
     ["sweep", async () => { stats.sweepSources = await safetySweep(admin, now); }],
     ["emails", async () => { Object.assign(stats, await sendDigests(admin, now)); }],
   ];
@@ -207,6 +210,26 @@ async function awardAllMilestones(admin: Db, coaches: Map<string, CoachInfo>, no
   return awarded;
 }
 
+// --- 3a'. recaps: a draft at day 30, 60, 90 and then every month, for the coach to release -----------------------------------
+async function draftRecaps(admin: Db, coaches: Map<string, CoachInfo>, now: Date): Promise<number> {
+  const { data: clients, error } = await admin.from("clients").select("id, coach_id, start_date").eq("status", "active").not("profile_id", "is", null).limit(10000);
+  if (error) throw error;
+  let drafted = 0;
+  for (let i = 0; i < clients.length; i += 3) {
+    const results = await Promise.allSettled(
+      clients.slice(i, i + 3).map((c) => {
+        const coach = coaches.get(c.coach_id);
+        return generateRecapIfDue(admin, { clientId: c.id, coachId: c.coach_id, startDate: c.start_date, today: todayIn(coach?.timeZone ?? DEFAULT_TZ, now), coachFirstName: coach?.firstName ?? "your coach" });
+      }),
+    );
+    for (const r of results) {
+      if (r.status === "fulfilled") drafted += r.value === "created" ? 1 : 0;
+      else log.error("job.daily.recap_failed", { code: (r.reason as { code?: string })?.code ?? "unknown" });
+    }
+  }
+  return drafted;
+}
+
 // --- 3b. AI: one-sentence reasons for at-risk clients ------------------------------------------------------------
 /** Largest number of explanations a coach gets per day, so a big roster can't spend their whole AI budget before breakfast. */
 const MAX_RISK_REASONS_PER_COACH = 10;
@@ -322,6 +345,7 @@ const DIGEST_LABELS: Record<string, [string, string]> = {
   digest_ready: ["weekly summary from your coach", "weekly summaries from your coach"],
   client_left: ["client who deleted their account", "clients who deleted their account"],
   help_now: ["client who asked for help now", "clients who asked for help now"],
+  recap_ready: ["recap ready to look at", "recaps ready to look at"],
 };
 
 async function sendDigests(admin: Db, now: Date): Promise<Pick<DailyJobStats, "digestsSent" | "digestsSkipped">> {

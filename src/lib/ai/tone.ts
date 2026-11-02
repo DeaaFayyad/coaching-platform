@@ -72,5 +72,8 @@ export function checkTone(text: string): ToneIssue[] {
 /** For the AI's own output: named rule violations (never the text) for the kinds an AI must never write. */
 export function toneViolations(text: string): string[] {
   const blocking = new Set(RULES.filter((r) => r.blocksAi).map((r) => r.id));
-  return checkTone(text).filter((i) => blocking.has(i.id)).map((i) => `tone_${i.id}`);
+  const found = new Set(checkTone(text).filter((i) => blocking.has(i.id)).map((i) => `tone_${i.id}`));
+  // An AI never talks about streaks at all (the preamble says so); a coach is only nudged about broken or lost ones.
+  if (/\bstreaks?\b/i.test(NORMAL(text))) found.add("tone_streak");
+  return [...found];
 }

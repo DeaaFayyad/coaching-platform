@@ -34,6 +34,8 @@ export interface HubData extends HubComputed {
   /** Milestones the client hasn't seen, from the last two weeks. */
   unseen: { id: string | null; key: string; title: string; detail: string; achievedOn: YMD }[];
   habits: Awaited<ReturnType<typeof getHabits>>;
+  /** Released recaps by the day they cover, so the journey can link to them. */
+  recaps: { id: string; dayNumber: number }[];
 }
 
 const must = <T,>(r: { data: T | null; error: { message: string } | null }): T => {
@@ -48,7 +50,7 @@ export async function getHub(
   const { clientId, today } = p;
   const weeksBack = addDays(weekStart(today), -7 * 11);
 
-  const [prefs, program, training, records, progress, checkIns, firstMeal, totals, targetRows, habits, existing, note] = await Promise.all([
+  const [prefs, program, training, records, progress, checkIns, firstMeal, totals, targetRows, habits, existing, note, recaps] = await Promise.all([
     db.from("hub_preferences").select("main_goal, headline_metrics, chosen_by").eq("client_id", clientId).maybeSingle(),
     db.from("programs").select("schedule_weekdays, start_date").eq("client_id", clientId).eq("status", "active").maybeSingle(),
     db.rpc("hub_training", { p_client_id: clientId, p_since: p.startDate }),
@@ -61,6 +63,7 @@ export async function getHub(
     getHabits(db, clientId, today),
     db.from("milestones").select("id, key, title, detail, achieved_on, seen_at").eq("client_id", clientId).limit(1000),
     db.from("hub_notes").select("body, created_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("recaps").select("id, day_number").eq("client_id", clientId).eq("status", "released").order("day_number").limit(60),
   ]);
 
   const trainingData = (must(training) ?? { sessions: [], lifts: [] }) as HubRaw["training"];
@@ -143,48 +146,59 @@ export async function getHub(
     note: must(note) ? { body: must(note)!.body, createdAt: must(note)!.created_at } : null,
     unseen,
     habits,
+    recaps: (must(recaps) ?? []).map((r) => ({ id: r.id, dayNumber: r.day_number })),
   };
 }
 
 
 /**
- * Finds and records a client's milestones without building the whole hub (no photos, no charts). The daily job runs this for
- * everyone, so "milestones to celebrate" is right even for clients who never open their page.
+ * The hub's raw inputs without the page-only extras (no photos, charts or habits): what the daily job needs to find
+ * milestones and to work out a recap. `withBody` adds the weigh-ins and the count of photo days.
  */
-export async function refreshMilestones(db: Db, p: { clientId: string; startDate: YMD; today: YMD }): Promise<number> {
+export async function loadJobRaw(db: Db, p: { clientId: string; startDate: YMD; today: YMD; range?: HubRaw["range"]; customFrom?: YMD; withBody?: boolean }): Promise<HubRaw> {
   const { clientId, today } = p;
-  const [program, training, records, checkIns, firstMeal, existing] = await Promise.all([
+  const [program, training, records, checkIns, firstMeal, existing, weights, photos] = await Promise.all([
     db.from("programs").select("schedule_weekdays, start_date").eq("client_id", clientId).eq("status", "active").maybeSingle(),
     db.rpc("hub_training", { p_client_id: clientId, p_since: p.startDate }),
     db.from("personal_records").select("exercise_id, type, value, achieved_on, is_baseline").eq("client_id", clientId).limit(1000),
     db.from("check_ins").select("submitted_at").eq("client_id", clientId).eq("state", "submitted").not("submitted_at", "is", null).limit(500),
     db.from("food_log_entries").select("log_date").eq("client_id", clientId).order("log_date").limit(1).maybeSingle(),
     db.from("milestones").select("key").eq("client_id", clientId).limit(1000),
+    p.withBody ? db.from("body_metrics").select("measured_on, weight_kg").eq("client_id", clientId).not("weight_kg", "is", null).order("measured_on").limit(800) : Promise.resolve({ data: [], error: null }),
+    p.withBody ? db.from("progress_photos").select("id, taken_on, pose").eq("client_id", clientId).order("taken_on").limit(120) : Promise.resolve({ data: [], error: null }),
   ]);
   const trainingData = (must(training) ?? { sessions: [], lifts: [] }) as HubRaw["training"];
   const recordRows = must(records) ?? [];
-  const ids = [...new Set(recordRows.map((r) => r.exercise_id))];
+  const ids = [...new Set([...recordRows.map((r) => r.exercise_id), ...trainingData.lifts.map((l) => l.exercise_id)])];
   const names = new Map<string, string>();
   if (ids.length > 0) for (const e of must(await db.from("exercises").select("id, name").in("id", ids).limit(500)) ?? []) names.set(e.id, e.name);
   const programRow = must(program);
-  const raw: HubRaw = {
+  return {
     today,
     startDate: p.startDate,
     program: programRow ? { plannedPerWeek: programRow.schedule_weekdays.length, startDate: programRow.start_date ?? p.startDate } : null,
     training: trainingData,
     exerciseNames: names,
     records: recordRows.map((r) => ({ exerciseId: r.exercise_id, type: r.type as PrType, value: Number(r.value), achievedOn: r.achieved_on, isBaseline: r.is_baseline })),
-    weights: [],
+    weights: (must(weights) ?? []).map((w) => ({ date: w.measured_on, weightKg: Number(w.weight_kg) })),
     bodySeries: [],
-    photos: [],
+    photos: (must(photos) ?? []).map((ph) => ({ id: ph.id, takenOn: ph.taken_on, pose: ph.pose })),
     checkInDates: (must(checkIns) ?? []).map((c) => (c.submitted_at as string).slice(0, 10)),
     firstMealOn: must(firstMeal)?.log_date ?? null,
     foodWeeks: [],
     bestHabit: null,
     existingMilestoneKeys: new Set((must(existing) ?? []).map((m) => m.key)),
     headline: DEFAULT_HEADLINE,
-    range: "since_start",
+    range: p.range ?? "since_start",
+    customFrom: p.customFrom,
   };
-  const { fresh } = assembleHub(raw);
-  return awardMilestones(clientId, fresh);
+}
+
+/**
+ * Finds and records a client's milestones without building the whole hub (no photos, no charts). The daily job runs this for
+ * everyone, so "milestones to celebrate" is right even for clients who never open their page.
+ */
+export async function refreshMilestones(db: Db, p: { clientId: string; startDate: YMD; today: YMD }): Promise<number> {
+  const { fresh } = assembleHub(await loadJobRaw(db, p));
+  return awardMilestones(p.clientId, fresh);
 }

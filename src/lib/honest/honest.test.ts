@@ -180,3 +180,19 @@ describe("the evening nudge", () => {
     expect(shouldNudge({ ...base, now, nudgedToday: true })).toBe(false);
   });
 });
+
+describe("private entries leave no trace the coach can see", () => {
+  const src = readFileSync("src/lib/actions/honest.ts", "utf8");
+
+  it("records no analytics event for a note or quick log unless it was shared (the coach can read events about their clients)", () => {
+    for (const name of ["quick_log_completed", "journal_entry_created"]) {
+      const lines = src.split("\n").filter((l) => l.includes(`recordEvent("${name}"`));
+      expect(lines.length, name).toBeGreaterThan(0);
+      for (const l of lines) expect(l, name).toMatch(/visibility === "coach"/);
+    }
+  });
+
+  it("never puts note text or a visibility flag in an event's details", () => {
+    for (const m of src.matchAll(/recordEvent\([^)]*\)/g)) expect(m[0]).not.toMatch(/body|note|text|private/);
+  });
+});

@@ -54,6 +54,8 @@ describe("the tone safeguard", () => {
   it("is a hard rule for AI output on shame, pressure, compensation and streaks, but advisory for food words", () => {
     expect(toneViolations("Try harder and make up for it")).toEqual(["tone_pressure", "tone_compensation"]);
     expect(toneViolations("Your streak is gone")).toEqual(["tone_streak"]);
+    expect(toneViolations("Keep that streak going")).toEqual(["tone_streak"]); // an AI never mentions streaks at all
+    expect(checkTone("Keep that streak going")).toEqual([]); // but a coach is not nudged about a kind one
     expect(toneViolations("Nice one on the cheat meal")).toEqual([]);
     expect(toneViolations("Great week, keep it going")).toEqual([]);
   });

@@ -45,6 +45,9 @@ export type Questions = z.infer<typeof questionsSchema>;
 export const congratsSchema = z.object({ draft: line(320) });
 export type Congrats = z.infer<typeof congratsSchema>;
 
+export const recapCaptionSchema = z.object({ caption: line(300) });
+export type RecapCaption = z.infer<typeof recapCaptionSchema>;
+
 export const citationSchema = z.object({ kind: z.enum(["client", "check_in"]), id: z.string().trim().min(1).max(64) });
 
 export const askAnswerSchema = z.object({

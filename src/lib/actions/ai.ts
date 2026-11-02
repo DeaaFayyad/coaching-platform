@@ -7,13 +7,14 @@ import { askData } from "@/lib/ai/features/ask";
 import { generateBrief } from "@/lib/ai/features/brief";
 import { draftReply } from "@/lib/ai/features/draft";
 import { explainRisk } from "@/lib/ai/features/risk";
+import { draftRecapCaption } from "@/lib/ai/features/recap";
 import { draftCongrats, generateWeekStory, suggestQuestions } from "@/lib/ai/features/week-story";
 import { aiAvailability, createRuntime, getAiSettings } from "@/lib/ai/runtime";
 import { requireCoach } from "@/lib/auth/session";
 import { ensureRiskScores } from "@/lib/data/risk";
 import { todayIn } from "@/lib/format/au";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
-import { aiSettingsSchema, askSchema, checkInAiSchema, congratsAiSchema, explainRiskSchema, rateSchema } from "@/lib/validation/ai";
+import { aiSettingsSchema, askSchema, checkInAiSchema, congratsAiSchema, recapIdAiSchema, explainRiskSchema, rateSchema } from "@/lib/validation/ai";
 
 /**
  * Every action here runs as the signed-in coach, with their own session, so the AI can only ever see their own clients.
@@ -58,6 +59,12 @@ export const clarifyingQuestionsAction = jsonAction("clarifyingQuestions", check
 export const congratsDraftAction = jsonAction("congratsDraft", congratsAiSchema, async ({ client_id, key, fresh }) => {
   const ctx = await requireCoach();
   return draftCongrats(await supabaseServer(), ctx.coach.id, ctx.coach.business_name || ctx.profile.full_name, { clientId: client_id, key }, { fresh });
+});
+
+/** A caption for a draft recap, in the coach's voice, to edit. */
+export const recapCaptionAiAction = jsonAction("recapCaptionAi", recapIdAiSchema, async ({ id, fresh }) => {
+  const ctx = await requireCoach();
+  return draftRecapCaption(await supabaseServer(), ctx.coach.id, ctx.coach.business_name || ctx.profile.full_name, id, { fresh });
 });
 
 export const askDataAction = jsonAction("askData", askSchema, async ({ question }) => {

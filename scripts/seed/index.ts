@@ -13,6 +13,7 @@ import type { Database } from "../../src/lib/db/types";
 import { localDate } from "../../src/lib/format/au";
 import { seedAi } from "./ai";
 import { seedCheckIns } from "./checkins";
+import { seedHonest } from "./honest";
 import { seedIdentity, DEMO_DOMAIN } from "./identity";
 import { seedInvited } from "./invited";
 import { seedNutrition } from "./nutrition";
@@ -63,6 +64,7 @@ async function main() {
   await step("Nutrition, progress and habits", () => seedNutrition(ctx, result, today));
   await step("Progress photos", () => seedPhotos(ctx, result, today));
   await step("Check-ins, messages and safety flags", () => seedCheckIns(ctx, result, today));
+  await step("Quick logs, notes, recaps and engagement", () => seedHonest(ctx, result, today));
   await step("AI settings", () => seedAi(ctx, result));
   const invited = await step("An invited client who has not joined", () => seedInvited(ctx, result.coachId, today));
 

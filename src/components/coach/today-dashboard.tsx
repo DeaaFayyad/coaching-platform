@@ -4,6 +4,7 @@ import { AiLabel } from "@/components/ai/ai-bits";
 import { ExplainRiskButton } from "@/components/ai/explain-risk-button";
 import { AddClientDialog } from "@/components/coach/add-client-dialog";
 import { CelebrateCard } from "@/components/coach/celebrate-card";
+import { RecapsDueCard } from "@/components/coach/recaps-due-card";
 import { FlagBadge, ReviewBadge } from "@/components/coach/review-badge";
 import { RiskBadge } from "@/components/coach/risk-badge";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -30,7 +31,7 @@ export function RiskCoverageNote({ coverage }: { coverage: TodayDashboard["riskC
 }
 
 /** The coach's Today screen. Pure: everything it shows comes in as props, so it can be previewed and tested without a database. */
-export function TodayDashboardView({ d, today, fullName, timeZone, aiAvailable = false }: { d: TodayDashboard; today: string; fullName: string; timeZone: string; aiAvailable?: boolean }) {
+export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayDashboard; today: string; fullName: string; timeZone: string }) {
   const unreadTotal = d.unread.reduce((n, u) => n + u.count, 0);
 
   const stats = [
@@ -93,7 +94,8 @@ export function TodayDashboardView({ d, today, fullName, timeZone, aiAvailable =
             </Link>
           ) : null}
 
-          <CelebrateCard items={d.celebrate} aiAvailable={aiAvailable} />
+          <CelebrateCard items={d.celebrate} aiAvailable={d.ai.available} />
+          <RecapsDueCard items={d.recapsDue} aiAvailable={d.ai.available} />
 
           {d.earlyJourney.length > 0 ? (
             <Card>

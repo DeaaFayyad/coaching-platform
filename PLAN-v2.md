@@ -1,6 +1,6 @@
 # PLAN v2: Client Progress Hub and Honest Check-ins
 
-Status: written before any Part 2 code. Read with [PLAN.md](PLAN.md) and [DECISIONS.md](DECISIONS.md) (Part 2 decisions start at D-121).
+Status: written before any Part 2 code; all five phases are now built (see the "Delivered" note at the end for what changed from this plan). Read with [PLAN.md](PLAN.md) and [DECISIONS.md](DECISIONS.md) (Part 2 decisions start at D-121).
 
 Two goals: keep clients motivated and connected (retention), and get coaches accurate information (clients under-report slips out of shame and weak memory). Everything below is additive: no destructive migration, nothing rebuilt that already works.
 
@@ -65,3 +65,13 @@ Invite page: the consent text gains the crisis-support behaviour.
 ## 6. Phases
 
 A: audit + this plan, migrations with RLS and tests, stats layer with tests. B: hub, milestone detection and storage, coach view, dashboard cards. C: quick log, sealed journal, help-now, pre-filled check-in, safety. D: AI (week story, clarifying questions, tone check, congratulations, themes) with injection tests. E: recaps and sharing, analytics page, seed, smoke tests, docs. After each: lint, typecheck, tests, commit, a five-line summary.
+
+## 7. Delivered, and what changed from this plan
+
+All five phases are built and tested. Differences from the plan above, all recorded in DECISIONS.md (D-121 to D-141):
+
+* `check_ins.prefill` was dropped: the pre-filled check-in is computed from current data each time it opens (D-130).
+* A sixth and seventh migration were added (`my_journal_release()` so a client's screens can say truthfully who can read what; the AI insight kinds for the week story, questions, congratulations and recap captions).
+* The risk engine's two new signals (hub inactivity, quick-log silence) were **not** built; the coach sees the counts instead (D-141, known limits).
+* **Cut, as allowed:** AI theme tagging of notes, and coach reply templates. Shareable recap images were kept (drawn in the browser, D-139).
+* Added beyond the plan: a tone safeguard (D-135), a dev-only design preview (`/dev/hub`, `/dev/honest`, D-127) and a boundary test proving the AI layer cannot reach private notes.

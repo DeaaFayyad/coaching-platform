@@ -58,5 +58,6 @@ export function previewHub(story: Story, viewer: "client" | "coach"): HubData {
     note: story === "new" ? null : { body: "That squat last week was the best I've seen from you. Keep going.", createdAt: "2026-11-01T02:00:00Z" },
     unseen: c.fresh.filter((m) => m.achievedOn >= addDays(TODAY, -14)).slice(0, 2).map((m) => ({ id: null, key: m.key, title: m.title, detail: m.detail, achievedOn: m.achievedOn })),
     habits: [],
+    recaps: story === "steady" ? [{ id: "00000000-0000-4000-8000-0000000000aa", dayNumber: 30 }, { id: "00000000-0000-4000-8000-0000000000ab", dayNumber: 60 }] : [],
   };
 }

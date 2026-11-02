@@ -8,9 +8,11 @@ import { SupportCard } from "@/components/honest/support-card";
 import { NewMilestoneCard, QuickLogCard, SupportRow } from "@/components/honest/today-cards";
 import { WeekSummaryCard } from "@/components/honest/week-summary-card";
 import { weekSummaryLines } from "@/lib/honest/week-summary";
+import { ShareRecap } from "@/components/recaps/share-recap";
+import type { RecapStats } from "@/lib/recaps/stats";
 import { WeekPreview } from "./week-preview";
 
-const VIEWS = ["today", "log", "journal", "support", "checkin", "coach", "week"] as const;
+const VIEWS = ["today", "log", "journal", "support", "checkin", "coach", "week", "recap"] as const;
 type View = (typeof VIEWS)[number];
 
 const ENTRIES: EntryView[] = [
@@ -18,6 +20,11 @@ const ENTRIES: EntryView[] = [
   { id: "e2", body: "Honestly dreading the weigh-in this week.", visibility: "private", themes: [], createdAt: "2026-11-03T10:30:00Z", released: false },
   { id: "e3", body: "Knee felt tight on squats, eased off.", visibility: "coach", themes: ["injury"], createdAt: "2026-10-26T09:00:00Z", released: true },
 ];
+const RECAP: RecapStats = {
+  dayNumber: 30, periodStart: "2026-08-03", periodEnd: "2026-09-01", sessions: 13, kgLifted: 38500, totalSessions: 13, totalKgLifted: 38500, weeksWithCoach: 5, checkIns: 4,
+  lift: { name: "Back Squat, estimated 1 rep max", thenKg: 52, nowKg: 58.5, deltaKg: 6.5 }, prs: [{ name: "Back Squat", on: "2026-08-20" }], milestones: ["Your 10th workout", "A new squat PB"],
+  goodWeeks: 4, weeksInPeriod: 4, weight: { thenKg: 81.2, nowKg: 79.8, deltaKg: -1.4 }, hasPhotos: false,
+};
 const SAVED: Record<string, DayLog> = { "2026-11-03": { id: "q", training: "off", nutrition: "mostly", reasons: ["stress", "poor_sleep"], note: "Long day, no energy", visibility: "coach", locked: false } };
 
 /**
@@ -76,6 +83,9 @@ export default async function HonestPreview({ searchParams }: { searchParams: Pr
         />
       ) : null}
       {view === "week" ? <WeekPreview /> : null}
+      {view === "recap" ? (
+        <ShareRecap recapId="00000000-0000-4000-8000-000000000001" stats={RECAP} caption="30 days in with Jordan: 13 workouts and 38,500 kg lifted, and your back squat is up 6.5 kg. Showing up week after week." brand={{ name: "Hayes Performance Coaching", colour: "#0f766e", logoUrl: null }} firstName="Mia" photoPair={null} coachName="Jordan Hayes" />
+      ) : null}
       {view === "coach" ? (
         <ClientNotes
           firstName="Mia"

@@ -57,6 +57,7 @@ console.log(`  marked missed         ${s.markedMissed ?? 0}`);
 console.log(`  risk scores           ${s.risksScored ?? 0}`);
 console.log(`  weekly drafts         ${s.digestsDrafted ?? 0}  (drafted on Mondays and Tuesdays only)`);
 console.log(`  milestones found      ${s.milestonesAwarded ?? 0}`);
+console.log(`  recap drafts          ${s.recapsDrafted ?? 0}`);
 console.log(`  emails sent / skipped ${s.digestsSent ?? 0} / ${s.digestsSkipped ?? 0}`);
 if (failed.length > 0) {
   console.error(`  steps that failed: ${failed.join(", ")} (see the app's server log)`);

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { bulkInsert } from "../../scripts/seed/db";
 import { DEMO_CLIENTS, type IdentityResult } from "../../scripts/seed/identity";
 import { seedCheckIns } from "../../scripts/seed/checkins";
+import { seedHonest } from "../../scripts/seed/honest";
 import { seedNutrition } from "../../scripts/seed/nutrition";
 import { seedPhotos } from "../../scripts/seed/photos";
 import { addDays } from "../../src/lib/format/au";
@@ -77,6 +78,7 @@ describe("how the seed writes to the database", () => {
     await seedNutrition({ admin, password: "x" }, id, TODAY);
     await seedPhotos({ admin, password: "x" }, id, TODAY);
     await seedCheckIns({ admin, password: "x" }, id, TODAY);
+    await seedHonest({ admin, password: "x" }, id, TODAY);
     const inserts = calls.filter((c) => c.op === "insert");
     expect(new Set(inserts.map((c) => c.table))).toEqual(
       new Set([
@@ -102,6 +104,13 @@ describe("how the seed writes to the database", () => {
         "threads",
         "messages",
         "notifications",
+        "hub_preferences",
+        "hub_notes",
+        "quick_logs",
+        "journal_entries",
+        "recaps",
+        "recap_shares",
+        "analytics_events",
       ]),
     );
     for (const c of inserts)

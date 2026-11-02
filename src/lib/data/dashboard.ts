@@ -6,7 +6,9 @@ import { addDays, daysBetween, type YMD } from "@/lib/format/au";
 import { RISK_CONFIG } from "@/lib/risk/config";
 import { SAFETY_CATEGORIES, type SafetyCategory } from "@/lib/safety/screen";
 import type { MilestoneKind } from "@/lib/stats/milestones";
+import type { RecapView } from "@/lib/recaps/view";
 import { inboxCounts, listInbox, type InboxCounts, type InboxItem } from "./checkins";
+import { listDraftRecaps } from "./recaps-read";
 import { ensureRiskScores, type StoredRisk } from "./risk";
 
 type Db = SupabaseClient<Database>;
@@ -81,6 +83,8 @@ export interface TodayDashboard {
   celebrate: CelebrateItem[];
   /** Clients in their first 90 days who haven't done something that usually happens by now. */
   earlyJourney: EarlyJourneyItem[];
+  /** Recap drafts waiting for the coach to word, release or discard. Nothing reaches a client until they release it. */
+  recapsDue: (RecapView & { clientName: string })[];
 }
 
 /** How long without food logged before a client appears under "not logging". */
@@ -97,7 +101,7 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
   const nameOf = new Map(clientRows.map((c) => [c.id, c.full_name]));
 
   const firstNinety = joined.filter((c) => daysBetween(c.start_date, today) >= 3 && daysBetween(c.start_date, today) <= 90);
-  const [risk, counts, inbox, flags, unreadRows, recentFood, aiState, drafts, mileRows, earlyRows] = await Promise.all([
+  const [risk, counts, inbox, flags, unreadRows, recentFood, aiState, drafts, mileRows, earlyRows, recapsDue] = await Promise.all([
     ensureRiskScores(db, coachId, joined, today, timeZone),
     inboxCounts(db, today),
     // One read; the "to review" and "missed" lists are filtered from it.
@@ -110,6 +114,7 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
     db.from("weekly_digests").select("id", { count: "exact", head: true }).eq("status", "draft"),
     db.from("milestones").select("client_id, key, kind, title, detail, achieved_on").is("celebrated_at", null).gte("achieved_on", addDays(today, -7)).order("achieved_on", { ascending: false }).limit(100),
     firstNinety.length > 0 ? db.from("milestones").select("client_id, key").like("key", "early:%").in("client_id", firstNinety.map((c) => c.id)).limit(1000) : Promise.resolve({ data: [], error: null }),
+    listDraftRecaps(db, 10),
   ]);
   if (mileRows.error) throw mileRows.error;
   if (earlyRows.error) throw earlyRows.error;
@@ -203,6 +208,7 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
     upcoming,
     activeClients: clientRows.filter((c) => c.status === "active").length,
     ai: { available: aiState.ok },
+    recapsDue,
     digestDrafts: drafts.count ?? 0,
     celebrate,
     earlyJourney,

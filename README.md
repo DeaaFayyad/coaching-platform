@@ -4,7 +4,7 @@ A coaching platform for online fitness coaches and personal trainers. Coaches ma
 
 Built with Next.js 16 (App Router), TypeScript, Tailwind 4, shadcn/ui and Supabase (Postgres, Auth, Storage, Realtime) with Row Level Security on every table.
 
-> **Status:** all six phases are built (foundations, training, nutrition/progress/habits, check-ins, inbox, messaging, notifications, the Today dashboard, the optional AI assistant, then the installable app, security hardening, data export/delete and smoke tests). It has been tested thoroughly in isolation but **not yet run against a real Supabase project**: your first run is the real acceptance test, so read ["Before you launch"](#before-you-launch). See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
+> **Status:** all six phases are built (foundations, training, nutrition/progress/habits, check-ins, inbox, messaging, notifications, the Today dashboard, the optional AI assistant, then the installable app, security hardening, data export/delete and smoke tests), followed by a review round (Part 1) and two new areas (Part 2): the **Client Progress Hub** and **Honest check-ins** (see [PLAN-v2.md](PLAN-v2.md)). It has been tested thoroughly in isolation but **not yet run against a real Supabase project**: your first run is the real acceptance test, so read ["Before you launch"](#before-you-launch). See [PLAN.md](PLAN.md) for the roadmap and [DECISIONS.md](DECISIONS.md) for why things are the way they are.
 
 ## First-run checklist
 
@@ -15,14 +15,15 @@ Do these in order. Each step says what you should see, so you know it worked. Th
 3. **Demo data.** `npm run seed` (or `npm run seed:reset` to wipe the demo people and start clean). *You should see:* a step-by-step log, then a table of counts (programs, workouts, food logs, weigh-ins, photos, check-ins, messages and so on) and **no zeros**, then the logins and a one-time invite link for Sam Rivera. If a step fails, it says which one and why; fix that and run it again (it is safe to repeat). Every date is relative to today, so the demo always looks like this week.
 4. **Daily job secret.** `openssl rand -hex 32` and put the result in `.env.local` as `CRON_SECRET`, then restart `npm run dev`. *You should see:* `npm run job:daily` (step 6) succeed instead of saying the job is switched off.
 5. **Email (optional now, needed before real clients).** Without it, invite links are shown on screen for you to copy and no email is sent. To send email, see ["Email"](#email-invites-and-summaries) below.
-6. **Run the daily job once.** With the app running, `npm run job:daily`. *You should see:* counts for check-ins created, reminders, risk scores, and weekly drafts (those are only made on Mondays and Tuesdays, so 0 is normal on other days). It is safe to run again.
+6. **Run the daily job once.** With the app running, `npm run job:daily`. *You should see:* counts for check-ins created, reminders, risk scores, weekly drafts (only made on Mondays and Tuesdays, so 0 is normal on other days), **milestones found** and **recap drafts** (Mia, Jack and Ben are due one). It is safe to run again. It is also what finds each client's milestones, so run it before looking at *Milestones to celebrate*.
 7. **Log in as each demo user** (password is your `SEED_PASSWORD`):
    * **Coach:** `coach.demo@example.com`. *Today* lists Noah and Olivia first (the two slipping clients), and a note says who isn't listed and why. *Inbox* has check-ins to read; Olivia's latest appears under "Needs your personal attention".
    * **Client:** `mia.demo@example.com` (steady progress). *Today* has the workout, food and weight. Try *Food → Add food* (search "whey", pick *scoop*, log 2), *Progress*, and *Account* (download your data; the delete form needs your email typed back).
    * **New client:** `chloe.demo@example.com` (week 1) has a check-in waiting on her *Today* page.
    * **Slipping:** `olivia.demo@example.com` and `noah.demo@example.com`.
+   * **Honest check-ins and the hub (new):** as Mia, open *Progress* (the hub: then vs now, wins, strength, weekly consistency, journey), *Today → Log today* (ten seconds; try "Off day" and "Just for me"), and *Today → Notes for my coach*. As the coach, open Olivia's page: *Notes from Olivia* shows what she shared and nothing she kept to herself; *Inbox → any check-in* shows *{Name}'s week* (patterns the rules found, and "worth a conversation"); *Today* has *Milestones to celebrate* and *Recaps due* (open one, release it, then see it as the client); *Engagement* is the coach-only usage page.
    * **Not joined yet:** open the invite link the seed printed in a private window to try the invite flow as Sam Rivera.
-8. **Optional:** `AI_PROVIDER=mock` for the offline AI demo (section 6), `PERF_LOG=1` to see each database request in the server log, `npx playwright install chromium && npm run test:e2e` for the smoke tests (section 8).
+8. **Optional:** a look at the new screens with made-up data and no database: set `ENABLE_DEV_PREVIEWS=1` in `.env.local`, then open `/dev/hub` (try `?story=quiet&viewer=coach`) and `/dev/honest` (a 404 in production builds). `AI_PROVIDER=mock` for the offline AI demo (section 6), `PERF_LOG=1` to see each database request in the server log, `npx playwright install chromium && npm run test:e2e` for the smoke tests (section 8).
 
 ## Quick start (about 10 minutes)
 
@@ -109,11 +110,13 @@ npm run seed                       # the tests sign in as the demo accounts
 npm run test:e2e                   # starts the dev server itself; reads SEED_PASSWORD from .env.local
 ```
 
-Three files, six tests: the coach's screens, the client's phone screens (including downloading their data), and the security basics. Each screen is also scanned for accessibility problems with axe. Point them at a deployed site with `E2E_BASE_URL=https://your-site`.
+Five files: the coach's screens, the client's phone screens (including downloading their data), the security basics, and two new ones for the progress hub and honest check-ins (logging a day, sealed and private notes, "I need help now", recaps, Engagement, and that a coach never sees a "Just for me" note). Each screen is also scanned for accessibility problems with axe. Point them at a deployed site with `E2E_BASE_URL=https://your-site`.
 
 ### What the demo contains
 
 After `npm run seed`, sign in as the coach and look at **Today**: Olivia and Noah are slipping, and Olivia's latest answers appear under "Needs your personal attention". Open **Inbox** for check-ins with answers, trends and a reply box (`j`/`k` to move, `r` reviewed, `f` follow-up, `m` reply). **Messages** has a conversation per client. With AI on, open an Inbox item for the brief, press *Draft with AI*, try **Ask** ("Who is most likely to slip away this week?") and **Summaries → Prepare week**. Sign in as `chloe.demo@example.com` (same password) on a phone-sized window to fill in the check-in that is waiting for her.
+
+**Part 2 demo stories** (also see the top of `scripts/seed/honest.ts`): Mia steady and proud, with released recaps she has shared; Liam steady; Priya a shift worker whose off days follow poor sleep; Jack with a sore knee; Chloe brand new (no goal set yet, so she sees the setup); Ben on a plateau whose off days cluster at weekends; Olivia stressed, with a run of off days, a note shared and one kept private, and logs that say "on plan" on days no session was recorded; Noah gone quiet. Each has quick logs, and some have notes marked "Just for me" that no coach screen shows.
 
 ### Email (invites and summaries)
 
