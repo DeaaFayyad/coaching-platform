@@ -59,6 +59,7 @@ export function FinishSheet({
   error,
   saving,
   onSave,
+  requests = null,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -76,6 +77,8 @@ export function FinishSheet({
   error: string | null;
   saving: boolean;
   onSave: () => void;
+  /** What the coach asked for that is still open, offered once more. Never in the way of saving. */
+  requests?: React.ReactNode;
 }) {
   const stat = (label: string, value: string) => (
     <div className="grid gap-0.5 rounded-xl bg-muted/60 p-3">
@@ -123,6 +126,8 @@ export function FinishSheet({
           {stat("Volume", totals.volumeKg > 0 ? `${nf.format(totals.volumeKg)} kg` : "–")}
           {stat("Reps", String(totals.reps))}
         </div>
+
+        {requests}
 
         {livePrs.length > 0 ? (
           <section aria-labelledby="finish-prs" className="grid gap-2 rounded-2xl bg-brand-soft p-4">

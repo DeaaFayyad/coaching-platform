@@ -44,3 +44,12 @@ export function isMediaPathFor(clientId: string, sessionId: string, path: string
 }
 
 export const SESSION_MEDIA_BUCKET = "session-media";
+
+/** Request answers live in their own private bucket: `<client>/<request>/<submission>.<ext>`. Same rule: the first folder is the client. */
+export const REQUEST_MEDIA_BUCKET = "request-media";
+export function requestMediaPath(clientId: string, requestId: string, submissionId: string, mime: string): string | null {
+  const ext = extFor(mime);
+  return ext ? `${clientId}/${requestId}/${submissionId}.${ext}` : null;
+}
+export const requestThumbPath = (clientId: string, requestId: string, submissionId: string) => `${clientId}/${requestId}/${submissionId}-thumb.jpg`;
+export const isRequestMediaPathFor = (clientId: string, requestId: string, path: string): boolean => isMediaPathFor(clientId, requestId, path);

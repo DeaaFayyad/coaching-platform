@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CalendarCheckIcon } from "lucide-react";
 import { CheckInWizardLoader } from "@/components/client/check-in-wizard-loader";
+import { RequestsCard } from "@/components/client/requests/requests-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +9,9 @@ import { requireClient } from "@/lib/auth/session";
 import { WeekSummaryCard } from "@/components/honest/week-summary-card";
 import { getPendingCheckIn, listClientCheckIns } from "@/lib/data/checkins";
 import { getWeekSummary } from "@/lib/data/honest";
+import { listClientRequests } from "@/lib/data/requests";
 import { getClientTraining } from "@/lib/data/training";
+import { checkInList } from "@/lib/requests/rules";
 import { prefillAnswers } from "@/lib/honest/specifics";
 import { formatDMY, todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
@@ -19,7 +22,7 @@ export default async function ClientCheckInPage() {
   const ctx = await requireClient();
   const supabase = await createClient();
   const today = todayIn(ctx.profile.timezone);
-  const [pending, history] = await Promise.all([getPendingCheckIn(supabase, ctx.client.id, today), listClientCheckIns(supabase, ctx.client.id, 12)]);
+  const [pending, history, requests] = await Promise.all([getPendingCheckIn(supabase, ctx.client.id, today), listClientCheckIns(supabase, ctx.client.id, 12), listClientRequests(supabase, ctx.client.id)]);
   // What the app already knows about their week, so they do not have to remember it (and can correct it).
   const week = pending ? await getClientTraining(supabase, ctx.client.id, today).then((t) => t.week) : null;
   const summary = pending ? await getWeekSummary(supabase, { clientId: ctx.client.id, today, plannedSessions: week?.phase === "active" ? week.days.length : 0 }) : null;
@@ -34,6 +37,9 @@ export default async function ClientCheckInPage() {
           </p>
         ) : null}
       </div>
+
+      {/* Requests the coach wanted to come with the check-in, not interrupt a workout. */}
+      <RequestsCard requests={checkInList(requests)} today={today} coachName={ctx.coachName} surface="check_in" heading="Your coach also asked" allHref={null} />
 
       {pending && summary ? <WeekSummaryCard lines={summary.lines} coachName={ctx.coachName} /> : null}
 

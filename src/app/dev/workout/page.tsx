@@ -3,6 +3,7 @@ import { WorkoutLoggerLoader } from "@/components/client/workout-logger-loader";
 import { RecordsView } from "@/components/training/records-view";
 import { MonthCalendar } from "@/components/training/month-calendar";
 import { SessionSummary } from "@/components/training/session-summary";
+import type { ClientRequest } from "@/lib/requests/rules";
 import type { SessionMediaView } from "@/lib/data/session-media";
 import type { SessionDetail, LoggerData, LoggerExercise } from "@/lib/data/training";
 
@@ -21,6 +22,12 @@ const DATA: LoggerData = {
   ],
   saved: [], catalog: [],
 };
+
+const REQUESTS: ClientRequest[] = [
+  { id: "r-squat", type: "form_check_video", title: "Bench press form video", instructions: "Film one working set from the side, whole body in frame.", exerciseId: "e1", exerciseLabel: "Bench press", exampleUrl: null, dueKind: "no_rush", dueOn: null, reminderMode: "at_exercise", repeatUntilDone: true, repeatCap: 3, status: "open", redoReason: "" },
+  { id: "r-warm", type: "warmup_breakdown", title: "Walk me through your warm-up", instructions: "Show me or write out what you do before your first working set.", exerciseId: null, exerciseLabel: "", exampleUrl: null, dueKind: "no_rush", dueOn: null, reminderMode: "any_workout", repeatUntilDone: false, repeatCap: 3, status: "open", redoReason: "" },
+  { id: "r-pump", type: "photo", title: "Post-workout pump photo", instructions: "", exerciseId: null, exerciseLabel: "", exampleUrl: null, dueKind: "no_rush", dueOn: null, reminderMode: "end_of_workout", repeatUntilDone: false, repeatCap: 3, status: "open", redoReason: "" },
+];
 
 const MEDIA: SessionMediaView[] = [
   { id: "m1", kind: "photo", exerciseId: "e1", setNumber: 3, caption: "", durationSeconds: null, mime: "image/jpeg", createdAt: "2026-11-03T01:00:00Z", thumbUrl: null, url: null, comments: [{ id: "c1", authorRole: "coach", body: "Great bar path. Keep the elbows tucked a touch more.", createdAt: "2026-11-03T02:00:00Z", mine: false }] },
@@ -55,7 +62,7 @@ export default async function WorkoutPreview({ searchParams }: { searchParams: P
           </a>
         ))}
       </nav>
-      {view === "logger" ? <WorkoutLoggerLoader data={DATA} media={MEDIA} /> : null}
+      {view === "logger" ? <WorkoutLoggerLoader data={DATA} media={MEDIA} requests={REQUESTS} shownCounts={{}} timeZone="Australia/Sydney" /> : null}
       {view === "summary" ? <SessionSummary detail={DETAIL} media={null} /> : null}
       {view === "records" ? (
         <RecordsView

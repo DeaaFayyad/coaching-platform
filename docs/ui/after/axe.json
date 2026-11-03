@@ -60,6 +60,16 @@
     "violations": []
   },
   {
+    "screen": "requests-client",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "requests-workout",
+    "size": "390",
+    "violations": []
+  },
+  {
     "screen": "design-system-dark",
     "size": "390",
     "violations": []
@@ -76,6 +86,16 @@
   },
   {
     "screen": "honest-coach-notes",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "requests-coach",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "requests-form",
     "size": "390",
     "violations": []
   },
@@ -156,6 +176,16 @@
   },
   {
     "screen": "honest-coach-notes",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "requests-coach",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "requests-form",
     "size": "1440",
     "violations": []
   },

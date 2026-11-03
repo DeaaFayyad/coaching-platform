@@ -24,7 +24,8 @@ export function useMediaQueue(sessionId: string, onUploaded: () => void) {
   useEffect(() => {
     if (!idbAvailable()) return;
     const q = new UploadQueue({
-      load: () => mediaStore.list(),
+      // Answers to a coach's request live in the same store but are sent by their own queue.
+      load: async () => (await mediaStore.list()).filter((i) => !i.requestId),
       save: (i) => mediaStore.put(i),
       remove: (id) => mediaStore.remove(id),
       isOnline: () => navigator.onLine,

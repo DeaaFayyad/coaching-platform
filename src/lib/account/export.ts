@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
 import { PHOTO_BUCKET } from "@/lib/data/progress-constants";
 import { ATTACHMENT_BUCKET } from "@/lib/data/messages-constants";
-import { SESSION_MEDIA_BUCKET } from "@/lib/media/rules";
+import { REQUEST_MEDIA_BUCKET, SESSION_MEDIA_BUCKET } from "@/lib/media/rules";
 import { appName } from "@/lib/env";
 import { toCsv } from "./csv";
 import { createZip, type ZipEntry } from "./zip";
@@ -18,7 +18,7 @@ const LIMIT = 20000;
 /** Tables whose rows carry the client's own `client_id`. Read with the CLIENT'S session, so RLS decides what is theirs. */
 const BY_CLIENT = [
   "body_metrics", "progress_photos", "habits", "habit_logs", "daily_logs", "food_log_entries", "favourite_foods", "saved_meals",
-  "nutrition_targets", "workout_sessions", "workout_sets", "workout_exercise_notes", "session_media", "personal_records", "check_ins", "check_in_answers", "threads", "messages", "weekly_digests",
+  "nutrition_targets", "workout_sessions", "workout_sets", "workout_exercise_notes", "session_media", "coach_requests", "request_submissions", "request_events", "personal_records", "check_ins", "check_in_answers", "threads", "messages", "weekly_digests",
   // The progress hub and honest check-ins: everything the client wrote, including notes marked "Just for me" (theirs to take with them).
   "quick_logs", "journal_entries", "hub_preferences", "milestones", "hub_notes", "recaps", "recap_shares",
 ] as const;
@@ -80,6 +80,7 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
   };
   for (const p of tables.progress_photos) await addImage(PHOTO_BUCKET, String(p.storage_path), `photos/${p.taken_on}-${p.pose}-${String(p.id).slice(0, 8)}.jpg`);
   for (const m of tables.session_media) if (m.status === "uploaded") await addImage(SESSION_MEDIA_BUCKET, String(m.storage_path), `workout-media/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.${String(m.storage_path).split(".").pop()}`);
+  for (const m of tables.request_submissions) if (m.status === "uploaded" && m.storage_path) await addImage(REQUEST_MEDIA_BUCKET, String(m.storage_path), `request-media/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.${String(m.storage_path).split(".").pop()}`);
   for (const m of tables.messages) if (m.attachment_path) await addImage(ATTACHMENT_BUCKET, String(m.attachment_path), `message-photos/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.jpg`);
 
   const counts = Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, v.length]));
@@ -91,7 +92,7 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
     "What is in this file",
     "- data.json: everything below in one file.",
     "- csv/*.csv: one spreadsheet per kind of data (open them in Excel, Numbers or Sheets).",
-    "- photos/ and message-photos/: your progress photos and the photos you and your coach sent each other.",
+    "- photos/, message-photos/, workout-media/ and request-media/: your progress photos, the photos you and your coach sent each other, and the photos and videos from your workouts and your coach's requests.",
     "- Your quick logs and journal notes are in there too, including any you marked \"Just for me\". They are yours.",
     "",
     "What is not in this file",

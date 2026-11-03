@@ -7,12 +7,16 @@ import { toast } from "sonner";
 import { Confetti } from "@/components/ds/confetti";
 import { StickyActionBar } from "@/components/ds/sticky-action-bar";
 import { FormMessage } from "@/components/shared/form-fields";
+import { AnswerSheet } from "@/components/client/requests/answer-panel";
+import { FinishRequests, RequestChecklist, RequestPromptCard } from "@/components/client/requests/prompt-card";
+import { useWorkoutRequests } from "@/components/client/requests/use-workout-requests";
 import { ExercisePicker, type PickerExercise } from "@/components/training/exercise-picker";
 import { ExerciseSheet } from "@/components/training/exercise-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { discardSession, finishWorkout, type FinishedWorkout } from "@/lib/actions/workouts";
+import type { ClientRequest } from "@/lib/requests/rules";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
 import type { LoggerData } from "@/lib/data/training";
 import type { SessionMediaView } from "@/lib/data/session-media";
@@ -194,7 +198,7 @@ interface SavePayload {
   sets: ReturnType<typeof draftToSaveSets>;
 }
 
-export default function WorkoutLogger({ data, media }: { data: LoggerData; media: SessionMediaView[] }) {
+export default function WorkoutLogger({ data, media, requests, shownCounts, timeZone }: { data: LoggerData; media: SessionMediaView[]; requests: ClientRequest[]; shownCounts: Record<string, number>; timeZone: string }) {
   const router = useRouter();
   const online = useOnline();
   const [draft, setDraft] = useState<Draft>(() => loadDraft(data));
@@ -219,6 +223,12 @@ export default function WorkoutLogger({ data, media }: { data: LoggerData; media
     }
   });
   const mediaQueue = useMediaQueue(data.sessionId, () => router.refresh());
+  // What the coach has asked for, brought up gently (see lib/requests/rules.ts). None of it can stop a set or the finish.
+  const req = useWorkoutRequests({ requests, shownInitial: shownCounts, sessionId: data.sessionId, timeZone, firstExerciseId: data.exercises[0]?.exerciseId ?? null });
+  const openExercise = (key: string | null, exerciseId?: string) => {
+    setOpenKey(key);
+    if (key && exerciseId) req.bringAt("enter_exercise", exerciseId);
+  };
   const wakeLockState = useWakeLock(prefs.wakeLock);
 
   useEffect(() => {
@@ -281,12 +291,15 @@ export default function WorkoutLogger({ data, media }: { data: LoggerData; media
       }
     }
     if (next.setType === "warmup") return;
+    // A natural pause: a gentle reminder about anything the coach asked for on this lift (capped, and quiet in quiet hours).
+    req.bringAt("after_set", ex.exerciseId);
+    if (ex.sets.every((x, i) => (i === si ? true : x.done))) req.bringAt("after_exercise", ex.exerciseId);
 
     // A superset is done in turn: after one exercise go to the next in its group; rest only when the round is finished.
     const group = ex.supersetGroup;
     const following = group ? draft.exercises.slice(ei + 1).find((x) => x.supersetGroup === group && !x.skipped) : undefined;
     if (following) {
-      setOpenKey(following.key);
+      openExercise(following.key, following.exerciseId);
       toast(`Superset: ${following.name} next`);
       return;
     }
@@ -324,7 +337,7 @@ export default function WorkoutLogger({ data, media }: { data: LoggerData; media
         sets: [blankSet(), blankSet(), blankSet()],
       });
     });
-    setOpenKey(key);
+    openExercise(key, e.id);
   }
 
   function replaceExercise(key: string, e: PickerExercise) {
@@ -426,6 +439,10 @@ export default function WorkoutLogger({ data, media }: { data: LoggerData; media
         {data.completed ? <p className="text-caption text-muted-foreground">Editing a finished workout. Save to update it.</p> : null}
       </div>
 
+      {req.cardsAt("start").map((r) => (
+        <RequestPromptCard key={r.id} request={r} coachName={data.coachName} lead={`${data.coachName.split(/\s+/)[0]} asked`} onNow={() => req.answer(r)} onLater={() => req.later(r.id)} onNotToday={() => req.silence(r.id)} />
+      ))}
+
       {!online ? (
         <Alert role="status">
           <WifiOffIcon aria-hidden />
@@ -488,7 +505,7 @@ export default function WorkoutLogger({ data, media }: { data: LoggerData; media
                   {ex.notes && !open ? <span className="mt-0.5 block truncate text-xs italic text-muted-foreground">Coach: {ex.notes}</span> : null}
                   <span className="sr-only">. Opens the exercise details.</span>
                 </button>
-                <button type="button" onClick={() => setOpenKey(open ? null : ex.key)} aria-expanded={open} className="flex min-h-11 items-center gap-2 rounded-xl px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                <button type="button" onClick={() => openExercise(open ? null : ex.key, ex.exerciseId)} aria-expanded={open} className="flex min-h-11 items-center gap-2 rounded-xl px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                   <span className="sr-only">{open ? "Collapse" : "Expand"} {ex.name}, sets done </span>
                   <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium tabular-nums", doneCount > 0 && doneCount >= ex.sets.length ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
                     {doneCount}/{ex.sets.length}
@@ -499,6 +516,9 @@ export default function WorkoutLogger({ data, media }: { data: LoggerData; media
 
               {open ? (
                 <div className="grid gap-3 border-t px-4 pb-4 pt-3">
+                  {req.cardsAt(ex.exerciseId).map((r) => (
+                    <RequestPromptCard key={r.id} request={r} coachName={data.coachName} lead={`${data.coachName.split(/\s+/)[0]} asked for this lift`} onNow={() => req.answer(r)} onLater={() => req.later(r.id)} onNotToday={() => req.silence(r.id)} />
+                  ))}
                   {ex.notes ? (
                     <p className="rounded-lg bg-brand-soft p-3 text-sm text-brand-soft-foreground">
                       <span className="font-semibold">From your coach: </span>
@@ -655,6 +675,8 @@ export default function WorkoutLogger({ data, media }: { data: LoggerData; media
         <PlusIcon aria-hidden /> Add exercise
       </Button>
 
+      <RequestChecklist items={req.endItems} isAnswered={req.isAnswered} coachName={data.coachName} onNow={(r) => req.answer(r)} />
+
       <section aria-labelledby="whole-media" className="grid gap-2">
         <h2 id="whole-media" className="text-headline">
           Add photos or videos
@@ -667,7 +689,12 @@ export default function WorkoutLogger({ data, media }: { data: LoggerData; media
       {data.completed ? null : <DiscardButton sessionId={data.sessionId} />}
 
       <StickyActionBar aboveNav>
-        <Button type="button" className="h-12 w-full text-base sm:w-auto" onClick={() => setFinishOpen(true)} disabled={loggedSets === 0}>
+        <Button type="button" className="h-12 w-full text-base sm:w-auto" onClick={() => {
+            req.bringAt("finish", null, draft.exercises.filter((x) => x.sets.some((y) => y.done)).map((x) => x.exerciseId));
+            setFinishOpen(true);
+          }}
+          disabled={loggedSets === 0}
+        >
           Finish workout
         </Button>
       </StickyActionBar>
@@ -705,7 +732,20 @@ export default function WorkoutLogger({ data, media }: { data: LoggerData; media
         error={error}
         saving={saving}
         onSave={save}
+        requests={
+          <FinishRequests
+            items={req.cardsAt("finish")}
+            coachName={data.coachName}
+            onNow={(r) => {
+              setFinishOpen(false);
+              req.answer(r);
+            }}
+            onLater={(r) => req.later(r.id)}
+          />
+        }
       />
+
+      <AnswerSheet request={req.answering} open={req.answering !== null} onOpenChange={(o) => !o && req.answer(null)} uploads={req.uploads} surface="workout" sessionId={data.sessionId} online={online} onAnswered={(id) => { req.markAnswered(id); req.answer(null); }} />
 
       {saving && !finishOpen ? (
         <div role="status" className="fixed inset-x-0 bottom-24 z-40 mx-auto flex w-fit items-center gap-2 rounded-full bg-card px-4 py-2 text-sm shadow-pop">

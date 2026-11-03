@@ -163,6 +163,21 @@ export const F = {
   mediaA2: id(1113),
   mediaB1: id(1114),
   commentA1: id(1121),
+  // coach requests
+  tplA: id(1131),
+  tplB: id(1132),
+  reqA1: id(1141),
+  reqA1s: id(1142),
+  reqA2: id(1143),
+  reqB1: id(1144),
+  reqA1c: id(1145),
+  subA1: id(1151),
+  subA1p: id(1152),
+  subA2: id(1153),
+  subB1: id(1154),
+  rqEvA1: id(1161),
+  rqEvA2: id(1162),
+  rqEvB1: id(1163),
 } as const;
 
 /** What a form looks like once frozen into a check-in. */
@@ -474,6 +489,30 @@ async function seedAi(db: PGlite): Promise<void> {
       ('${F.sessB1}', '${F.clientB1}', '${F.exGlobal}', 'New PB attempt');
     insert into storage.objects (bucket_id, name) values
       ('session-media', '${F.clientA1}/${F.sessA1}/${F.mediaA1}.jpg'), ('session-media', '${F.clientA2}/${F.sessA2}/${F.mediaA2}.jpg'), ('session-media', '${F.clientB1}/${F.sessB1}/${F.mediaB1}.jpg');
+
+    insert into public.request_templates (id, coach_id, name, type, title, instructions) values
+      ('${F.tplA}', '${F.coachA}', 'Bench press form video', 'form_check_video', 'Bench press form check', 'Film one working set from the side.'),
+      ('${F.tplB}', '${F.coachB}', 'Pump photo', 'photo', 'Post-workout pump photo', '');
+    insert into public.coach_requests (id, coach_id, client_id, type, title, instructions, reminder_mode, status) values
+      ('${F.reqA1}', '${F.coachA}', '${F.clientA1}', 'form_check_video', 'Squat form video', 'Side on, one working set', 'at_exercise', 'open'),
+      ('${F.reqA1s}', '${F.coachA}', '${F.clientA1}', 'photo', 'Post-workout pump photo', '', 'end_of_workout', 'submitted'),
+      ('${F.reqA1c}', '${F.coachA}', '${F.clientA1}', 'reflection', 'How did the block feel?', '', 'today_screen', 'closed'),
+      ('${F.reqA2}', '${F.coachA}', '${F.clientA2}', 'weigh_in', 'Weekly weigh-in', '', 'today_screen', 'open'),
+      ('${F.reqB1}', '${F.coachB}', '${F.clientB1}', 'posing_video', 'Posing video', '', 'end_of_workout', 'open');
+    insert into public.request_submissions (id, request_id, client_id, kind, storage_path, mime_type, bytes, status) values
+      ('${F.subA1}', '${F.reqA1s}', '${F.clientA1}', 'photo', '${F.clientA1}/${F.reqA1s}/${F.subA1}.jpg', 'image/jpeg', 110000, 'uploaded'),
+      ('${F.subA1p}', '${F.reqA1}', '${F.clientA1}', 'video', '${F.clientA1}/${F.reqA1}/${F.subA1p}.mp4', 'video/mp4', 6000000, 'pending'),
+      ('${F.subA2}', '${F.reqA2}', '${F.clientA2}', 'photo', '${F.clientA2}/${F.reqA2}/${F.subA2}.jpg', 'image/jpeg', 90000, 'uploaded'),
+      ('${F.subB1}', '${F.reqB1}', '${F.clientB1}', 'photo', '${F.clientB1}/${F.reqB1}/${F.subB1}.jpg', 'image/jpeg', 80000, 'uploaded');
+    insert into public.request_events (id, request_id, client_id, kind, surface) values
+      ('${F.rqEvA1}', '${F.reqA1}', '${F.clientA1}', 'shown', 'exercise'),
+      ('${F.rqEvA2}', '${F.reqA2}', '${F.clientA2}', 'passed', 'today'),
+      ('${F.rqEvB1}', '${F.reqB1}', '${F.clientB1}', 'shown', 'finish');
+    insert into public.request_suggestions (coach_id, client_id, key, decision) values
+      ('${F.coachA}', '${F.clientA1}', 'week1-squat', 'dismissed'),
+      ('${F.coachB}', '${F.clientB1}', 'week1-squat', 'sent');
+    insert into storage.objects (bucket_id, name) values
+      ('request-media', '${F.clientA1}/${F.reqA1s}/${F.subA1}.jpg'), ('request-media', '${F.clientA2}/${F.reqA2}/${F.subA2}.jpg'), ('request-media', '${F.clientB1}/${F.reqB1}/${F.subB1}.jpg');
 
     insert into public.exercise_import_map (source, external_id, exercise_id) values ('free-exercise-db', 'Test_Global_Move', '${F.exGlobal}');
     insert into public.exercise_favourites (profile_id, exercise_id) values ('${F.a1}', '${F.exGlobal}'), ('${F.coachA}', '${F.exGlobal}');

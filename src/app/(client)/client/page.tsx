@@ -4,6 +4,7 @@ import { CalendarCheckIcon, ChevronRightIcon, DumbbellIcon, UtensilsIcon } from 
 import { HabitList } from "@/components/habits/habit-list";
 import { StatsRow } from "@/components/ai/digest-card";
 import { InstallPromptLoader } from "@/components/pwa/install-prompt-loader";
+import { RequestsCard } from "@/components/client/requests/requests-card";
 import { StartSessionButton } from "@/components/client/start-session-button";
 import { NewMilestoneCard, QuickLogCard, SupportRow } from "@/components/honest/today-cards";
 import { CalorieRing, MacroBar } from "@/components/nutrition/macro-widgets";
@@ -12,6 +13,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireClient } from "@/lib/auth/session";
 import { getPendingCheckIn } from "@/lib/data/checkins";
+import { listClientRequests } from "@/lib/data/requests";
+import { todayList } from "@/lib/requests/rules";
 import { getHabits } from "@/lib/data/habits";
 import { getDayView } from "@/lib/data/nutrition";
 import { getClientTraining } from "@/lib/data/training";
@@ -28,7 +31,7 @@ export default async function ClientTodayPage() {
   const today = todayIn(ctx.profile.timezone);
   const firstName = ctx.client.full_name.split(/\s+/)[0];
 
-  const [training, day, habits, weighedToday, checkIn, digest, loggedToday, newMilestones] = await Promise.all([
+  const [training, day, habits, weighedToday, checkIn, digest, loggedToday, newMilestones, requests] = await Promise.all([
     getClientTraining(supabase, ctx.client.id, today),
     getDayView(supabase, ctx.client.id, today),
     getHabits(supabase, ctx.client.id, today),
@@ -38,6 +41,7 @@ export default async function ClientTodayPage() {
     supabase.from("weekly_digests").select("week_start, headline, wins, focus, stats, ai_assisted").eq("client_id", ctx.client.id).eq("status", "approved").gte("week_start", addDays(today, -20)).order("week_start", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("quick_logs").select("training, nutrition").eq("client_id", ctx.client.id).eq("log_date", today).maybeSingle(),
     supabase.from("milestones").select("title").eq("client_id", ctx.client.id).is("seen_at", null).order("achieved_on", { ascending: false }).limit(3),
+    listClientRequests(supabase, ctx.client.id),
   ]);
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
@@ -72,6 +76,8 @@ export default async function ClientTodayPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      <RequestsCard requests={todayList(requests)} today={today} coachName={ctx.coachName} />
 
       <NewMilestoneCard titles={(newMilestones.data ?? []).map((m) => m.title)} />
 

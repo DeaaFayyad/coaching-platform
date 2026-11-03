@@ -140,6 +140,31 @@ describe("buildClientExport", () => {
     expect(queries.filter((q) => q.table === "session_media_comments").every((q) => q.filter === "media_id in 1")).toBe(true);
   });
 
+  it("includes the requests their coach sent, their answers (with the files) and their reminder choices, and nobody else's", async () => {
+    const withRequests = data();
+    withRequests.coach_requests = [
+      { id: "rq-1", client_id: "c-1", title: "Squat form video" },
+      { id: "rq-2", client_id: "c-2", title: "Someone else's request" },
+    ];
+    withRequests.request_submissions = [
+      { id: "rs-1111111111", request_id: "rq-1", client_id: "c-1", storage_path: "c-1/rq-1/rs.mp4", status: "uploaded", created_at: "2026-10-05T00:00:00Z" },
+      { id: "rs-2222222222", request_id: "rq-2", client_id: "c-2", storage_path: "c-2/rq-2/other.mp4", status: "uploaded", created_at: "2026-10-05T00:00:00Z" },
+    ];
+    withRequests.request_events = [
+      { id: "ev-1", request_id: "rq-1", client_id: "c-1", kind: "cant", reason: "no_space" },
+      { id: "ev-2", request_id: "rq-2", client_id: "c-2", kind: "shown" },
+    ];
+    const { db } = fakeDb(withRequests, { ...photos, "request-media/c-1/rq-1/rs.mp4": new Uint8Array([7, 7]) });
+    const out = await buildClientExport(db, ME, "u-1", NOW);
+    const zip = readZip(out.zip);
+    const json = JSON.parse(text(zip, "data.json"));
+    expect(json.tables.coach_requests.map((r: Row) => r.id)).toEqual(["rq-1"]);
+    expect(json.tables.request_submissions.map((r: Row) => r.id)).toEqual(["rs-1111111111"]);
+    expect(json.tables.request_events.map((r: Row) => r.id)).toEqual(["ev-1"]);
+    expect(JSON.stringify(json)).not.toContain("Someone else");
+    expect(zip.some((f) => f.name.startsWith("request-media/2026-10-05-rs-11111"))).toBe(true);
+  });
+
   it("includes the exercises they starred, and nobody else's stars", async () => {
     const { db } = fakeDb(data(), photos);
     const json = JSON.parse(text(readZip((await buildClientExport(db, ME, "u-1", NOW)).zip), "data.json"));

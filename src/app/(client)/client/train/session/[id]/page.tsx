@@ -8,9 +8,11 @@ import { MediaGallery } from "@/components/client/workout/media-ui";
 import { SessionSummary } from "@/components/training/session-summary";
 import { buttonVariants } from "@/components/ui/button";
 import { requireClient } from "@/lib/auth/session";
+import { listClientRequests, shownInSession } from "@/lib/data/requests";
 import { listSessionMedia } from "@/lib/data/session-media";
 import { getLoggerData, getSessionDetail } from "@/lib/data/training";
 import { createClient } from "@/lib/supabase/server";
+import { needsAnswer } from "@/lib/requests/rules";
 import { cn } from "@/lib/utils";
 import { uuidField } from "@/lib/validation/common";
 
@@ -57,10 +59,12 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
 
   const data = await getLoggerData(supabase, id, ctx.client.id, ctx.coachName);
   if (!data) notFound();
+  // What the coach has asked for and how often each has already come up in this workout (so a refresh cannot reset the cap).
+  const [allRequests, shownCounts] = await Promise.all([listClientRequests(supabase, ctx.client.id), shownInSession(supabase, id)]);
   return (
     <>
       {back}
-      <WorkoutLoggerLoader data={data} media={media} />
+      <WorkoutLoggerLoader data={data} media={media} requests={allRequests.filter(needsAnswer)} shownCounts={shownCounts} timeZone={ctx.profile.timezone} />
     </>
   );
 }

@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { draftReplyAction, rateInsightAction } from "@/lib/actions/ai";
 import { resolveFlag, reviewCheckIn } from "@/lib/actions/checkins";
 import { draftSource } from "@/lib/ai/provenance";
+import { RequestButton } from "@/components/coach/requests/request-sheet";
 import { sendMessage } from "@/lib/actions/messages";
 import type { CheckInDetail } from "@/lib/data/checkins";
 import { formatDMY, formatDateTime } from "@/lib/format/au";
@@ -141,6 +142,7 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai
             </Link>
           </h2>
           <ReviewBadge state={detail.state} status={detail.reviewStatus} />
+          <RequestButton clientId={detail.clientId} className="ml-auto" />
         </div>
         <p className="text-sm text-muted-foreground">
           {detail.formName} · due {formatDMY(detail.dueOn)}

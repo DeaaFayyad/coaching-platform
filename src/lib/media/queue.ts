@@ -7,7 +7,10 @@ export type QueueStatus = "queued" | "uploading" | "failed" | "done";
 
 export interface QueueItem {
   id: string;
+  /** The workout this belongs to ("" for an answer to a coach's request). */
   sessionId: string;
+  /** Set for an answer to a coach's request: the request it answers. Items without it are workout photos and videos. */
+  requestId?: string | null;
   exerciseId: string | null;
   setNumber: number | null;
   kind: "photo" | "video";

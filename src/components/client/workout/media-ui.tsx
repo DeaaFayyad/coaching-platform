@@ -68,7 +68,7 @@ const status = (i: QueueItem, online: boolean) => {
 };
 
 /** What is still on its way up: each with progress, and "Try again" / "Remove" when it needs a person. */
-export function MediaQueueList({ queue, online }: { queue: Queue; online: boolean }) {
+export function MediaQueueList({ queue, online }: { queue: Pick<Queue, "items" | "retry" | "discard">; online: boolean }) {
   if (queue.items.length === 0) return null;
   return (
     <ul aria-label="Uploads in progress" className="grid gap-2" aria-live="polite">

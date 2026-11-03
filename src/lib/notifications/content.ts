@@ -3,7 +3,7 @@
  * the rule is simple and tested: names and counts only. Never a message's text, a check-in answer, or why a
  * client was flagged. A coach's phone lock screen or a shared mailbox must not show health information.
  */
-export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left", "quick_log_nudge", "help_now", "recap_ready", "media_comment"] as const;
+export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left", "quick_log_nudge", "help_now", "recap_ready", "media_comment", "request_new", "request_submitted", "request_reviewed"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export interface NotificationContent {
@@ -96,6 +96,30 @@ export const notify = {
     title: `Your ${dayNumber}-day recap is ready`,
     body: "Take a look at how far you've come. Share it if you like.",
     link: `/client/recaps/${recapId}`,
+  }),
+
+  /** A coach asked for something. Names only: never what they asked for. */
+  requestNewToClient: (coachName: string, count: number): NotificationContent => ({
+    type: "request_new",
+    title: count > 1 ? `${firstName(coachName)} has ${count} requests for you` : `${firstName(coachName)} has a request for you`,
+    body: "Whenever suits. It's waiting on your Today screen.",
+    link: "/client/requests",
+  }),
+
+  /** A client answered a request: the coach has something to review. */
+  requestSubmittedToCoach: (clientName: string, requestId: string): NotificationContent => ({
+    type: "request_submitted",
+    title: `${firstName(clientName)} sent you something to review`,
+    body: "",
+    link: `/coach/requests/${requestId}`,
+  }),
+
+  /** A coach reviewed an answer. Says only that they did; the comment is read in the app, never in the notification. */
+  requestReviewedToClient: (coachName: string, redo: boolean, requestId: string): NotificationContent => ({
+    type: "request_reviewed",
+    title: redo ? `${firstName(coachName)} left a note on your request` : `${firstName(coachName)} has looked at what you sent`,
+    body: redo ? "Open it when you're ready." : "Open it to see what they said.",
+    link: `/client/requests/${requestId}`,
   }),
 
   /** A coach commented on a photo or video from a workout. Kind and specific; never a score. */

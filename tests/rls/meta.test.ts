@@ -34,6 +34,7 @@ const REVIEWED_DEFINER_FUNCTIONS = new Set([
   "app.guard_flag_source", // trigger: refuses a coach-visible flag made from a private note; reads note visibility only and returns nothing to the caller
   "app.journal_released", // the sealing rule: returns only a boolean from check-ins, coach settings and the coach's timezone
   "app.quick_log_activity", // counts of days a client logged for the caller's own clients; never content, never private entries
+  "app.sync_request_status", // trigger: moves one coach_request's status along when an answer arrives or is reviewed; reads and updates only that request, returns nothing
   "app.my_journal_release", // one word (the release rule) for the calling client's own coach; anyone else gets the default
 ]);
 

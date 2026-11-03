@@ -20,6 +20,11 @@ import { listSharedNotes, quickLogActivity } from "@/lib/data/honest";
 import { parseRange } from "@/lib/stats/range";
 import { ReviewBadge } from "@/components/coach/review-badge";
 import { ClientNutrition } from "@/components/coach/client-nutrition";
+import { RequestRows } from "@/components/coach/requests/request-rows";
+import { RequestButton } from "@/components/coach/requests/request-sheet";
+import { SuggestionsPanel } from "@/components/coach/requests/suggestions-panel";
+import { listCoachRequests, suggestionFacts } from "@/lib/data/requests";
+import { suggestRequests } from "@/lib/requests/suggest";
 import { ClientTrainingCard } from "@/components/coach/client-training";
 import { HabitList } from "@/components/habits/habit-list";
 import { NewHabitForm } from "@/components/habits/habit-forms";
@@ -51,6 +56,7 @@ const TABS = [
   { key: "progress", label: "Progress" },
   { key: "habits", label: "Habits" },
   { key: "checkins", label: "Check-ins" },
+  { key: "requests", label: "Requests" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -125,11 +131,14 @@ export default async function ClientDetailPage({ params, searchParams }: { param
           <StatusBadge status={client.status} />
           <InviteBadge state={invite} />
           {joined ? (
-            <Button asChild variant="outline" size="sm" className="ml-auto">
-              <Link href={`/coach/messages?client=${client.id}`}>
-                <MessageSquareIcon aria-hidden /> Message
-              </Link>
-            </Button>
+            <span className="ml-auto flex items-center gap-2">
+              <RequestButton clientId={client.id} />
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/coach/messages?client=${client.id}`}>
+                  <MessageSquareIcon aria-hidden /> Message
+                </Link>
+              </Button>
+            </span>
           ) : null}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -202,6 +211,7 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       {tab === "progress" ? <ProgressTab clientId={id} clientName={client.full_name} /> : null}
       {tab === "habits" ? <HabitsTab clientId={id} today={today} /> : null}
       {tab === "checkins" ? <CheckInsTab clientId={id} today={today} joined={joined} /> : null}
+      {tab === "requests" ? <RequestsTab clientId={id} startDate={client.start_date} today={today} joined={joined} /> : null}
     </div>
   );
 }
@@ -318,6 +328,25 @@ async function CheckInsTab({ clientId, today, joined }: { clientId: string; toda
           <p className="mt-3 text-xs text-muted-foreground">Today is {formatDMY(today)}.</p>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+
+/** What you've asked this client for, and a few things that might be worth asking. */
+async function RequestsTab({ clientId, startDate, today, joined }: { clientId: string; startDate: string; today: string; joined: boolean }) {
+  const supabase = await createClient();
+  const [items, facts] = await Promise.all([listCoachRequests(supabase, { clientId }), joined ? suggestionFacts(supabase, clientId, startDate, today) : Promise.resolve(null)]);
+  const suggestions = facts ? suggestRequests(facts) : [];
+  return (
+    <div className="grid gap-5">
+      {joined ? <SuggestionsPanel clientId={clientId} suggestions={suggestions} /> : <p className="text-sm text-muted-foreground">You can ask for things once they have joined.</p>}
+      <section aria-labelledby="sent" className="grid gap-2">
+        <h2 id="sent" className="text-headline">
+          Sent to this client
+        </h2>
+        <RequestRows items={items} showClient={false} empty="You haven't asked this client for anything yet. Use the Request button above." />
+      </section>
     </div>
   );
 }

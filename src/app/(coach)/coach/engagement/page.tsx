@@ -6,6 +6,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { summariseEngagement, type Retention } from "@/lib/analytics/engagement";
 import { requireCoach } from "@/lib/auth/session";
 import { loadCheckInsSent } from "@/lib/data/engagement";
+import { getRequestStats } from "@/lib/data/requests";
+import { REASON_LABEL } from "@/lib/requests/spec";
 import { addDays, formatDMY, todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 
@@ -39,11 +41,12 @@ export default async function EngagementPage() {
   const ctx = await requireCoach();
   const db = await createClient();
   const today = todayIn(ctx.profile.timezone);
-  const [clients, events, checkInsSent] = await Promise.all([
+  const [clients, events, checkInsSent, requestStats] = await Promise.all([
     db.from("clients").select("id, full_name, start_date").eq("status", "active").not("profile_id", "is", null).order("full_name").limit(1000),
     // Row-level security returns only events about this coach's own clients.
     db.from("analytics_events").select("client_id, name, created_at, props").gte("created_at", `${addDays(today, -130)}T00:00:00Z`).order("created_at", { ascending: false }).limit(20000),
     loadCheckInsSent(db, today),
+    getRequestStats(db, today, 30),
   ]);
   if (clients.error) throw clients.error;
   if (events.error) throw events.error;
@@ -71,6 +74,11 @@ export default async function EngagementPage() {
           <Tile label="Congratulations sent" value={String(t.congratsSent30)} note="Last 30 days" />
           <Tile label="Recaps released" value={`${t.recaps.released} of ${t.recaps.generated}`} note="Of those drafted" />
           <Tile label="Recap shares" value={String(t.recaps.shared)} note="A count; what was shared is theirs" />
+          <Tile
+            label="Requests answered"
+            value={requestStats.rate === null ? "–" : `${requestStats.rate}%`}
+            note={requestStats.sent === 0 ? "You haven't sent any in the last 30 days" : `${requestStats.answered} of ${requestStats.sent} sent in the last 30 days${requestStats.reasons.length ? `. Reasons given for "can't right now": ${requestStats.reasons.map((r) => `${REASON_LABEL[r.reason].toLowerCase()} (${r.count})`).join(", ")}` : ""}`}
+          />
         </section>
 
         <Card>

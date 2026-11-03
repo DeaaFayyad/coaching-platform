@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon } from "lucide-react";
 import { MediaGallery } from "@/components/client/workout/media-ui";
+import { RequestButton } from "@/components/coach/requests/request-sheet";
 import { SessionSummary } from "@/components/training/session-summary";
 import { requireCoach } from "@/lib/auth/session";
 import { listSessionMedia } from "@/lib/data/session-media";
@@ -29,7 +30,7 @@ export default async function CoachSessionPage({ params }: { params: Promise<{ i
       <Link href={`/coach/clients/${id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
         <ArrowLeftIcon className="size-4" aria-hidden /> {client?.full_name ?? "Client"}
       </Link>
-      <SessionSummary detail={detail} media={<MediaGallery media={media} names={names} role="coach" timeZone={ctx.profile.timezone} />} />
+      <SessionSummary detail={detail} actions={<RequestButton clientId={id} sessionId={sessionId} label="Request something from this workout" />} media={<MediaGallery media={media} names={names} role="coach" timeZone={ctx.profile.timezone} />} />
     </div>
   );
 }

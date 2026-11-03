@@ -1556,4 +1556,146 @@ export const matrix: Record<string, TableSpec> = {
       { actor: "coachA", sql: `delete from public.session_media_comments where id = ${q(F.commentA1)}`, note: "a coach removes their own comment" },
     ],
   },
+
+  // ------------------------------------------------------------------------------------------
+  // Coach requests (PLAN-v3 Part 5)
+  request_templates: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.tplA)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.tplB)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.tplA)}`, expect: "none" },
+      { actor: "a1", where: `id = ${q(F.tplA)}`, expect: "none" }, // a client never sees a coach's template library
+      { actor: "b1", where: `id = ${q(F.tplA)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.tplA)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.tplA)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.request_templates (coach_id, name, type, title) values (${q(F.coachA)}, 'x', 'photo', 'x')`, note: "a client cannot make templates" },
+      { actor: "coachB", sql: `insert into public.request_templates (coach_id, name, type, title) values (${q(F.coachA)}, 'x', 'photo', 'x')`, note: "cannot make one in another coach's name" },
+      { actor: "coachB", sql: `update public.request_templates set title = 'hijacked' where id = ${q(F.tplA)}`, note: "cannot edit another coach's template" },
+      { actor: "coachB", sql: `delete from public.request_templates where id = ${q(F.tplA)}`, note: "or delete it" },
+      { actor: "coachA", sql: `insert into public.request_templates (coach_id, name, type, title) values (${q(F.coachA)}, 'x', 'selfie_contest', 'x')`, note: "only the known kinds of request" },
+      { actor: "coachA", sql: `insert into public.request_templates (coach_id, name, type, title, repeat_cap) values (${q(F.coachA)}, 'x', 'photo', 'x', 11)`, note: "the reminder cap stays small" },
+      { actor: "coachA", sql: `insert into public.request_templates (coach_id, name, type, title, example_url) values (${q(F.coachA)}, 'x', 'photo', 'x', 'http://insecure.example/video')`, note: "an example link is https" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.request_templates (coach_id, name, type, title, instructions, reminder_mode, repeat_until_done, repeat_cap) values (${q(F.coachA)}, 'Warm-up routine breakdown', 'warmup_breakdown', 'Walk me through your warm-up', 'Video or text', 'any_workout', true, 2)`, note: "a coach saves a template" },
+      { actor: "coachA", sql: `update public.request_templates set title = 'Bench form check' where id = ${q(F.tplA)}`, note: "and edits it" },
+      { actor: "coachA", sql: `delete from public.request_templates where id = ${q(F.tplA)}`, note: "and deletes it" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  coach_requests: {
+    cls: "SPECIAL",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a1", sql: `insert into public.coach_requests (coach_id, client_id, type, title) values (${q(F.coachA)}, ${q(F.clientA1)}, 'photo', 'Asking myself')`, note: "a client cannot make a request" },
+      { actor: "coachA", sql: `insert into public.coach_requests (coach_id, client_id, type, title) values (${q(F.coachA)}, ${q(F.clientB1)}, 'photo', 'Not my client')`, note: "a coach cannot ask another coach's client" },
+      { actor: "coachA", sql: `insert into public.coach_requests (coach_id, client_id, type, title) values (${q(F.coachB)}, ${q(F.clientA1)}, 'photo', 'As another coach')`, note: "cannot ask in another coach's name" },
+      { actor: "coachA", sql: `insert into public.coach_requests (coach_id, client_id, type, title, status) values (${q(F.coachA)}, ${q(F.clientA1)}, 'photo', 'Pre-answered', 'reviewed')`, note: "a request starts open" },
+      { actor: "coachA", sql: `insert into public.coach_requests (coach_id, client_id, type, title, due_kind) values (${q(F.coachA)}, ${q(F.clientA1)}, 'photo', 'Due, but when?', 'by_date')`, note: "a date due needs a date" },
+      { actor: "coachA", sql: `insert into public.coach_requests (coach_id, client_id, type, title, example_url) values (${q(F.coachA)}, ${q(F.clientA1)}, 'photo', 'x', 'javascript:alert(1)')`, note: "an example link is https" },
+      { actor: "coachA", sql: `insert into public.coach_requests (coach_id, client_id, type, title) values (${q(F.coachA)}, ${q(F.clientA1)}, 'photo', '')`, note: "a request has a title" },
+      { actor: "a1", sql: `update public.coach_requests set status = 'closed' where id = ${q(F.reqA1)}`, note: "a client cannot close or change a request" },
+      { actor: "a1", sql: `delete from public.coach_requests where id = ${q(F.reqA1)}`, note: "or delete it" },
+      { actor: "coachB", sql: `update public.coach_requests set title = 'hijacked' where id = ${q(F.reqA1)}`, note: "another coach cannot edit it" },
+      { actor: "coachB", sql: `delete from public.coach_requests where id = ${q(F.reqA1)}`, note: "or delete it" },
+      { actor: "coachA", sql: `update public.coach_requests set client_id = ${q(F.clientB1)} where id = ${q(F.reqA1)}`, note: "a request cannot be moved to another client" },
+      { actor: "coachA", sql: `update public.coach_requests set coach_id = ${q(F.coachB)} where id = ${q(F.reqA1)}`, note: "or to another coach" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.coach_requests (coach_id, client_id, type, title, instructions, exercise_label, reminder_mode, repeat_until_done, repeat_cap) values (${q(F.coachA)}, ${q(F.clientA1)}, 'form_check_video', 'Deadlift form', 'Side on', 'Deadlift', 'at_exercise', true, 3)`, note: "a coach asks their client for a form video" },
+      { actor: "coachA", sql: `insert into public.coach_requests (coach_id, client_id, type, title, due_kind, due_on) values (${q(F.coachA)}, ${q(F.clientA2)}, 'weigh_in', 'Weigh-in', 'by_date', current_date + 7)`, note: "with a due date" },
+      { actor: "coachA", sql: `update public.coach_requests set status = 'closed', closed_at = now() where id = ${q(F.reqA1)}`, note: "a coach closes a request" },
+      { actor: "coachA", sql: `delete from public.coach_requests where id = ${q(F.reqA2)}`, note: "or withdraws it" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  request_submissions: {
+    cls: "SPECIAL",
+    reads: [
+      ...clientScopedReads("client_id"),
+      { actor: "a1", where: `id = ${q(F.subA1p)}`, expect: "some" }, // their own unfinished upload
+      { actor: "coachA", where: `id = ${q(F.subA1p)}`, expect: "none" }, // a coach never sees a pending upload
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, body) values (${q(F.reqA2)}, ${q(F.clientA1)}, 'text', 'On their request')`, note: "cannot answer another client's request" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, body) values (${q(F.reqA2)}, ${q(F.clientA2)}, 'text', 'As them')`, note: "cannot answer as another client" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, body) values (${q(F.reqA1c)}, ${q(F.clientA1)}, 'text', 'Too late')`, note: "a closed request takes no more answers" },
+      { actor: "coachA", sql: `insert into public.request_submissions (request_id, client_id, kind, body) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'text', 'Coach answering for them')`, note: "a coach cannot answer for a client" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, storage_path, mime_type, bytes, status) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'video', '${F.clientA1}/${F.reqA1}/y.mp4', 'video/mp4', 1000, 'uploaded')`, note: "a video starts as pending, never as already uploaded" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, storage_path, mime_type, bytes, status) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'video', '${F.clientA2}/x.mp4', 'video/mp4', 1000, 'pending')`, note: "the file must be in the client's own folder" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, storage_path, mime_type, bytes, status) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'video', '${F.clientA1}/z.mp4', 'video/mp4', 104857601, 'pending')`, note: "100 MB at most" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, storage_path, mime_type, bytes, status) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'photo', '${F.clientA1}/w.mp4', 'video/mp4', 1000, 'pending')`, note: "a photo is an image" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, body) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'text', '   ')`, note: "a written answer says something" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'number')`, note: "a number answer has a number" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, body, verdict) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'text', 'Self-approved', 'looks_good')`, note: "a client cannot review their own answer" },
+      { actor: "a1", sql: `update public.request_submissions set verdict = 'looks_good' where id = ${q(F.subA1)}`, note: "a client cannot mark their own answer as reviewed" },
+      { actor: "a1", sql: `update public.request_submissions set review_comment = 'I am great' where id = ${q(F.subA1)}`, note: "or write the coach's comment" },
+      { actor: "a1", sql: `update public.request_submissions set storage_path = '${F.clientA1}/other.jpg' where id = ${q(F.subA1)}`, note: "where the file is cannot be changed" },
+      { actor: "coachA", sql: `update public.request_submissions set storage_path = '${F.clientA1}/other.jpg' where id = ${q(F.subA1)}`, note: "not even by the coach" },
+      { actor: "coachA", sql: `update public.request_submissions set status = 'pending' where id = ${q(F.subA1)}`, note: "a coach cannot reopen an upload" },
+      { actor: "coachA", sql: `update public.request_submissions set verdict = 'looks_good' where id = ${q(F.subA1p)}`, note: "a coach cannot review an unfinished upload" },
+      { actor: "coachB", sql: `update public.request_submissions set verdict = 'redo' where id = ${q(F.subA1)}`, note: "another coach cannot review it" },
+      { actor: "coachA", sql: `delete from public.request_submissions where id = ${q(F.subA1)}`, note: "a coach cannot delete a client's answer" },
+      { actor: "a2", sql: `delete from public.request_submissions where id = ${q(F.subA1)}`, note: "another client cannot delete it" },
+      { actor: "a2", sql: `update public.request_submissions set status = 'uploaded' where id = ${q(F.subA1p)}`, note: "another client cannot finish it" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, body) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'text', 'I warm up with 5 minutes on the bike')`, note: "a client answers in writing" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, value, unit) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'number', 81.4, 'kg')`, note: "or with a number" },
+      { actor: "a1", sql: `insert into public.request_submissions (request_id, client_id, kind, storage_path, mime_type, bytes, duration_seconds, status) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'video', '${F.clientA1}/${F.reqA1}/new.mp4', 'video/mp4', 8000000, 38.5, 'pending')`, note: "or starts a video upload" },
+      { actor: "a1", sql: `update public.request_submissions set status = 'uploaded' where id = ${q(F.subA1p)}`, note: "and marks it uploaded once it has arrived" },
+      { actor: "coachA", sql: `update public.request_submissions set verdict = 'looks_good', review_comment = 'Great bar path' where id = ${q(F.subA1)}`, note: "a coach marks it looks good, with a comment" },
+      { actor: "coachA", sql: `update public.request_submissions set verdict = 'redo', review_comment = 'Film from the side, please' where id = ${q(F.subA1)}`, note: "or asks for a redo, with a reason" },
+      { actor: "a1", sql: `delete from public.request_submissions where id = ${q(F.subA1p)}`, note: "a client removes their own answer" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  request_events: {
+    cls: "SPECIAL",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a1", sql: `insert into public.request_events (request_id, client_id, kind, surface) values (${q(F.reqA2)}, ${q(F.clientA1)}, 'shown', 'today')`, note: "cannot record against another client's request" },
+      { actor: "a1", sql: `insert into public.request_events (request_id, client_id, kind, surface) values (${q(F.reqA2)}, ${q(F.clientA2)}, 'shown', 'today')`, note: "or as another client" },
+      { actor: "coachA", sql: `insert into public.request_events (request_id, client_id, kind, surface) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'shown', 'today')`, note: "a coach does not make a client's events" },
+      { actor: "a1", sql: `insert into public.request_events (request_id, client_id, kind, reason, surface) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'shown', 'no_space', 'today')`, note: "a reason belongs only to \"I can't\"" },
+      { actor: "a1", sql: `insert into public.request_events (request_id, client_id, kind, reason, surface) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'cant', 'because I said so', 'today')`, note: "reasons are a fixed list, never free text" },
+      { actor: "a1", sql: `update public.request_events set kind = 'passed' where id = ${q(F.rqEvA1)}`, note: "events are not edited" },
+      { actor: "a1", sql: `delete from public.request_events where id = ${q(F.rqEvA1)}`, note: "or deleted" },
+      { actor: "coachA", sql: `delete from public.request_events where id = ${q(F.rqEvA1)}`, note: "not by the coach either" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.request_events (request_id, client_id, kind, reason, surface) values (${q(F.reqA1)}, ${q(F.clientA1)}, 'cant', 'no_space', 'today')`, note: "a client says they can't, with a reason chip" },
+      { actor: "a1", sql: `insert into public.request_events (request_id, client_id, session_id, kind, surface) values (${q(F.reqA1)}, ${q(F.clientA1)}, ${q(F.sessA1)}, 'shown', 'exercise')`, note: "and a reminder being shown is counted" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  request_suggestions: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `client_id = ${q(F.clientA1)}`, expect: "some" },
+      { actor: "coachA", where: `client_id = ${q(F.clientB1)}`, expect: "none" },
+      { actor: "coachB", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+      { actor: "a1", where: `client_id = ${q(F.clientA1)}`, expect: "none" }, // a client never sees what a coach was prompted to ask
+      { actor: "b1", where: `client_id = ${q(F.clientB1)}`, expect: "none" },
+      { actor: "stranger", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+      { actor: "anon", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.request_suggestions (coach_id, client_id, key, decision) values (${q(F.coachA)}, ${q(F.clientA1)}, 'x', 'sent')`, note: "a client has no part in it" },
+      { actor: "coachB", sql: `insert into public.request_suggestions (coach_id, client_id, key, decision) values (${q(F.coachB)}, ${q(F.clientA1)}, 'x', 'sent')`, note: "another coach cannot act on someone else's client" },
+      { actor: "coachA", sql: `insert into public.request_suggestions (coach_id, client_id, key, decision) values (${q(F.coachB)}, ${q(F.clientA1)}, 'x', 'sent')`, note: "cannot act in another coach's name" },
+      { actor: "coachA", sql: `insert into public.request_suggestions (coach_id, client_id, key, decision) values (${q(F.coachA)}, ${q(F.clientA1)}, 'x', 'auto_sent')`, note: "a suggestion is only ever sent or dismissed by the coach" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.request_suggestions (coach_id, client_id, key, decision) values (${q(F.coachA)}, ${q(F.clientA2)}, 'week1-squat', 'dismissed')`, note: "a coach dismisses a suggestion" },
+      { actor: "coachA", sql: `delete from public.request_suggestions where client_id = ${q(F.clientA1)}`, note: "and can bring it back" },
+    ],
+  },
 };

@@ -1,4 +1,4 @@
-import { ActivityIcon, ClipboardCheckIcon, NewspaperIcon, SparklesIcon, ClipboardListIcon, DumbbellIcon, InboxIcon, LayoutDashboardIcon, MessageSquareIcon, SettingsIcon, UsersIcon, UtensilsIcon, type LucideIcon } from "lucide-react";
+import { ActivityIcon, SendIcon, ClipboardCheckIcon, NewspaperIcon, SparklesIcon, ClipboardListIcon, DumbbellIcon, InboxIcon, LayoutDashboardIcon, MessageSquareIcon, SettingsIcon, UsersIcon, UtensilsIcon, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -7,16 +7,17 @@ export interface NavItem {
   /** Match nested routes too (everything except the root "Today"). */
   exact?: boolean;
   /** Which live count (if any) to show next to the label. */
-  badge?: "inbox" | "messages";
+  badge?: "inbox" | "messages" | "requests";
 }
 
-export type NavBadges = Record<"inbox" | "messages", number>;
+export type NavBadges = Record<"inbox" | "messages" | "requests", number>;
 
 
 export const COACH_NAV: NavItem[] = [
   { href: "/coach", label: "Today", icon: LayoutDashboardIcon, exact: true },
   { href: "/coach/inbox", label: "Inbox", icon: InboxIcon, badge: "inbox" },
   { href: "/coach/messages", label: "Messages", icon: MessageSquareIcon, badge: "messages" },
+  { href: "/coach/requests", label: "Requests", icon: SendIcon, badge: "requests" },
   { href: "/coach/ask", label: "Ask", icon: SparklesIcon },
   { href: "/coach/digests", label: "Summaries", icon: NewspaperIcon },
   { href: "/coach/clients", label: "Clients", icon: UsersIcon },

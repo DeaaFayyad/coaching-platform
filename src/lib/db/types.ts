@@ -659,6 +659,117 @@ export type Database = {
           },
         ];
       };
+      coach_requests: {
+        Row: {
+          id: string;
+          coach_id: string;
+          client_id: string;
+          batch_id: string | null;
+          template_id: string | null;
+          type: string;
+          title: string;
+          instructions: string;
+          exercise_id: string | null;
+          exercise_label: string;
+          example_url: string | null;
+          due_kind: string;
+          due_on: string | null;
+          reminder_mode: string;
+          repeat_until_done: boolean;
+          repeat_cap: number;
+          status: string;
+          origin: string;
+          session_id: string | null;
+          created_at: string;
+          updated_at: string;
+          closed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          client_id: string;
+          batch_id?: string | null;
+          template_id?: string | null;
+          type: string;
+          title: string;
+          instructions?: string;
+          exercise_id?: string | null;
+          exercise_label?: string;
+          example_url?: string | null;
+          due_kind?: string;
+          due_on?: string | null;
+          reminder_mode?: string;
+          repeat_until_done?: boolean;
+          repeat_cap?: number;
+          status?: string;
+          origin?: string;
+          session_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          closed_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          client_id?: string;
+          batch_id?: string | null;
+          template_id?: string | null;
+          type?: string;
+          title?: string;
+          instructions?: string;
+          exercise_id?: string | null;
+          exercise_label?: string;
+          example_url?: string | null;
+          due_kind?: string;
+          due_on?: string | null;
+          reminder_mode?: string;
+          repeat_until_done?: boolean;
+          repeat_cap?: number;
+          status?: string;
+          origin?: string;
+          session_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          closed_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "coach_requests_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "coach_requests_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "coach_requests_exercise_id_fkey";
+            columns: ["exercise_id"];
+            isOneToOne: false;
+            referencedRelation: "exercises";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "coach_requests_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "coach_requests_template_id_fkey";
+            columns: ["template_id"];
+            isOneToOne: false;
+            referencedRelation: "request_templates";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       coach_settings: {
         Row: {
           coach_id: string;
@@ -2357,6 +2468,231 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "recipes_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      request_events: {
+        Row: {
+          id: string;
+          request_id: string;
+          client_id: string;
+          session_id: string | null;
+          kind: string;
+          reason: string | null;
+          surface: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          request_id: string;
+          client_id: string;
+          session_id?: string | null;
+          kind: string;
+          reason?: string | null;
+          surface: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          request_id?: string;
+          client_id?: string;
+          session_id?: string | null;
+          kind?: string;
+          reason?: string | null;
+          surface?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "request_events_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_events_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "coach_requests";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_events_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      request_submissions: {
+        Row: {
+          id: string;
+          request_id: string;
+          client_id: string;
+          kind: string;
+          body: string;
+          value: number | null;
+          unit: string | null;
+          storage_path: string | null;
+          thumb_path: string | null;
+          mime_type: string | null;
+          bytes: number | null;
+          duration_seconds: number | null;
+          status: string;
+          verdict: string | null;
+          review_comment: string;
+          reviewed_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          request_id: string;
+          client_id: string;
+          kind: string;
+          body?: string;
+          value?: number | null;
+          unit?: string | null;
+          storage_path?: string | null;
+          thumb_path?: string | null;
+          mime_type?: string | null;
+          bytes?: number | null;
+          duration_seconds?: number | null;
+          status?: string;
+          verdict?: string | null;
+          review_comment?: string;
+          reviewed_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          request_id?: string;
+          client_id?: string;
+          kind?: string;
+          body?: string;
+          value?: number | null;
+          unit?: string | null;
+          storage_path?: string | null;
+          thumb_path?: string | null;
+          mime_type?: string | null;
+          bytes?: number | null;
+          duration_seconds?: number | null;
+          status?: string;
+          verdict?: string | null;
+          review_comment?: string;
+          reviewed_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "request_submissions_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_submissions_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "coach_requests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      request_suggestions: {
+        Row: {
+          coach_id: string;
+          client_id: string;
+          key: string;
+          decision: string;
+          created_at: string;
+        };
+        Insert: {
+          coach_id: string;
+          client_id: string;
+          key: string;
+          decision: string;
+          created_at?: string;
+        };
+        Update: {
+          coach_id?: string;
+          client_id?: string;
+          key?: string;
+          decision?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "request_suggestions_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_suggestions_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      request_templates: {
+        Row: {
+          id: string;
+          coach_id: string;
+          name: string;
+          type: string;
+          title: string;
+          instructions: string;
+          exercise_label: string;
+          example_url: string | null;
+          due_kind: string;
+          reminder_mode: string;
+          repeat_until_done: boolean;
+          repeat_cap: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          name: string;
+          type: string;
+          title: string;
+          instructions?: string;
+          exercise_label?: string;
+          example_url?: string | null;
+          due_kind?: string;
+          reminder_mode?: string;
+          repeat_until_done?: boolean;
+          repeat_cap?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          name?: string;
+          type?: string;
+          title?: string;
+          instructions?: string;
+          exercise_label?: string;
+          example_url?: string | null;
+          due_kind?: string;
+          reminder_mode?: string;
+          repeat_until_done?: boolean;
+          repeat_cap?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "request_templates_coach_id_fkey";
             columns: ["coach_id"];
             isOneToOne: false;
             referencedRelation: "coaches";
