@@ -54,6 +54,12 @@ const PREVIEWS: Screen[] = [
   { name: "requests-form", path: "/dev/requests?view=form", scheme: "light" },
   { name: "requests-client", path: "/dev/requests?view=client", scheme: "dark", only: "390" },
   { name: "requests-workout", path: "/dev/requests?view=workout", scheme: "dark", only: "390" },
+  { name: "training-calendar", path: "/dev/calendar", scheme: "light" },
+  { name: "training-calendar-dark", path: "/dev/calendar", scheme: "dark" },
+  { name: "client-today", path: "/dev/today?state=start", scheme: "dark" },
+  { name: "client-today-light", path: "/dev/today?state=log", scheme: "light" },
+  { name: "coach-client-page", path: "/dev/client-page", scheme: "light" },
+  { name: "coach-clients-table", path: "/dev/clients", scheme: "light" },
   { name: "design-system", path: "/dev/design", scheme: "light" },
   { name: "design-system-dark", path: "/dev/design", scheme: "dark" },
 ];

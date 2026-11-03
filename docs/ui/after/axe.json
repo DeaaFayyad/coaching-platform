@@ -70,6 +70,16 @@
     "violations": []
   },
   {
+    "screen": "training-calendar-dark",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "client-today",
+    "size": "390",
+    "violations": []
+  },
+  {
     "screen": "design-system-dark",
     "size": "390",
     "violations": []
@@ -96,6 +106,26 @@
   },
   {
     "screen": "requests-form",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "training-calendar",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "client-today-light",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "coach-client-page",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "coach-clients-table",
     "size": "390",
     "violations": []
   },
@@ -160,6 +190,16 @@
     "violations": []
   },
   {
+    "screen": "training-calendar-dark",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "client-today",
+    "size": "1440",
+    "violations": []
+  },
+  {
     "screen": "design-system-dark",
     "size": "1440",
     "violations": []
@@ -186,6 +226,26 @@
   },
   {
     "screen": "requests-form",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "training-calendar",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "client-today-light",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "coach-client-page",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "coach-clients-table",
     "size": "1440",
     "violations": []
   },

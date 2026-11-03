@@ -29,12 +29,12 @@ export default async function ClientLayout({ children }: { children: React.React
 
   return (
     <ThemeProvider defaultTheme="dark" nonce={nonce}>
-      <BrandScope colour={ctx.coach.brand_colour} className="min-h-dvh bg-background">
+      <BrandScope colour={ctx.coach.brand_colour} className="min-h-dvh bg-background md:bg-muted/40">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2">
           Skip to content
         </a>
-        <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-          <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
+        <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur md:bg-muted/70" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+          <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4 md:max-w-xl md:px-6">
             <Link href="/client" className="flex min-w-0 items-center gap-2 font-semibold tracking-tight" title={ctx.coachName}>
               {logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a small public image from the project's own bucket; next/image adds nothing here
@@ -58,7 +58,7 @@ export default async function ClientLayout({ children }: { children: React.React
             </div>
           </div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-lg px-4 pb-28 pt-5">
+        <main id="main" className="mx-auto w-full max-w-lg px-4 pb-28 pt-5 md:max-w-xl md:px-6">
           <TrackOnce name="app_opened" />
           {children}
         </main>

@@ -117,11 +117,14 @@ export default async function ClientDetailPage({ params, searchParams }: { param
     if (flag) noteHighlight = { id: flag.source_id, phrase: flag.via === "text" ? flag.matched : null };
   }
 
+  const railRequests = joined ? await listCoachRequests(supabase, { clientId: id, limit: 6 }) : [];
   const recaps = tab === "overview" && joined ? await listRecapsForCoach(supabase, id) : [];
   const shares = await shareCounts(supabase, recaps.filter((r) => r.status === "released").map((r) => r.id));
 
   return (
     <div className="grid gap-6">
+      {/* The name and the tabs stay in view while the page scrolls. */}
+      <div className="sticky top-0 z-20 -mx-4 -mt-4 grid gap-3 bg-background/95 px-4 pt-4 backdrop-blur sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
       <div>
         <Link href="/coach/clients" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
           <ArrowLeftIcon className="size-4" aria-hidden /> Clients
@@ -159,21 +162,16 @@ export default async function ClientDetailPage({ params, searchParams }: { param
           </Link>
         ))}
       </nav>
+      </div>
 
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+      <div className="grid min-w-0 gap-6">
       {tab === "overview" ? (
         <>
           {overview ? <ClientSummary o={overview} today={today} firstName={client.full_name.split(/\s+/)[0]} /> : null}
-          {weekStory?.[2].data ? (
-            <ClientWeekStory
-              checkInId={weekStory[2].data.id}
-              firstName={client.full_name.split(/\s+/)[0]}
-              week={{ patterns: weekStory[0].patterns.map((p) => p.summary), worth: weekStory[0].mismatches.map((m) => m.note), daysLogged: weekStory[0].logs.length, ai: { available: weekStory[1].ok, message: weekStory[1].ok ? undefined : weekStory[1].message } }}
-            />
-          ) : null}
           {hub ? <Hub d={hub} basePath={`/coach/clients/${id}`} /> : null}
           <ClientRecaps firstName={client.full_name.split(/\s+/)[0]} recaps={recaps} shares={shares} />
           {notes ? <ClientNotes firstName={client.full_name.split(/\s+/)[0]} journal={notes[0].journal} quickLogs={notes[0].quickLogs} activity={notes[1].get(id)} release={notes[2].data?.journal_release === "immediately" ? "immediately" : "at_check_in"} today={today} highlight={noteHighlight} /> : null}
-          <div className="grid gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader>
                 <CardTitle>Profile</CardTitle>
@@ -183,16 +181,6 @@ export default async function ClientDetailPage({ params, searchParams }: { param
                 <ClientProfileForm id={client.id} fullName={client.full_name} goalText={client.goal_text} goalType={client.goal_type} startDate={client.start_date} status={client.status} heightCm={client.height_cm} />
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Private notes</CardTitle>
-                <CardDescription>Visible only to you.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ClientPrivateForm clientId={client.id} notes={priv?.notes ?? ""} tags={priv?.tags ?? []} renewalDate={priv?.renewal_date ?? null} aiExcluded={priv?.ai_excluded ?? false} />
-              </CardContent>
-            </Card>
-          </div>
           {!joined ? (
             <Card>
               <CardHeader>
@@ -212,6 +200,46 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       {tab === "habits" ? <HabitsTab clientId={id} today={today} /> : null}
       {tab === "checkins" ? <CheckInsTab clientId={id} today={today} joined={joined} /> : null}
       {tab === "requests" ? <RequestsTab clientId={id} startDate={client.start_date} today={today} joined={joined} /> : null}
+      </div>
+
+      {joined ? (
+        <aside aria-label="Brief, requests and notes" className="grid content-start gap-4 lg:sticky lg:top-28">
+          {tab === "overview" && weekStory?.[2].data ? (
+            <ClientWeekStory
+              checkInId={weekStory[2].data.id}
+              firstName={client.full_name.split(/\s+/)[0]}
+              week={{ patterns: weekStory[0].patterns.map((p) => p.summary), worth: weekStory[0].mismatches.map((m) => m.note), daysLogged: weekStory[0].logs.length, ai: { available: weekStory[1].ok, message: weekStory[1].ok ? undefined : weekStory[1].message } }}
+            />
+          ) : null}
+          {tab !== "requests" ? (
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle>Requests</CardTitle>
+                <RequestButton clientId={client.id} label="New" />
+              </div>
+              <CardDescription>What you&apos;ve asked this client for.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              <RequestRows items={railRequests.slice(0, 4)} showClient={false} empty="Nothing asked for yet." />
+              <Link href={`/coach/clients/${id}?tab=requests`} className="w-fit text-sm font-medium underline-offset-4 hover:underline">
+                Everything sent to {client.full_name.split(/\s+/)[0]}
+              </Link>
+            </CardContent>
+          </Card>
+          ) : null}
+          <Card>
+            <CardHeader>
+              <CardTitle>Private notes</CardTitle>
+              <CardDescription>Visible only to you.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ClientPrivateForm clientId={client.id} notes={priv?.notes ?? ""} tags={priv?.tags ?? []} renewalDate={priv?.renewal_date ?? null} aiExcluded={priv?.ai_excluded ?? false} />
+            </CardContent>
+          </Card>
+        </aside>
+      ) : null}
+      </div>
     </div>
   );
 }

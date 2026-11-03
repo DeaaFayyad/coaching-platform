@@ -8,7 +8,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ProgramCalendar } from "@/components/coach/program-calendar";
+import { SegmentedControl } from "@/components/ds/segmented-control";
 import { ExercisePicker, type PickerExercise } from "@/components/training/exercise-picker";
+import { moveDay } from "@/lib/training/program-calendar";
 import type { ExerciseType } from "@/lib/training/exercise-types";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -165,6 +168,8 @@ export function ProgramBuilder({ initial, exercises, context, recentIds = [], fa
   const [tree, setTree] = useState<ProgramTree>(initial);
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(initial));
   const [weekIndex, setWeekIndex] = useState(0);
+  const [view, setView] = useState<"builder" | "calendar">("builder");
+  const [focusDay, setFocusDay] = useState<string | null>(null);
   const [picker, setPicker] = useState<string | null>(null); // day id the picker is adding to
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
@@ -221,6 +226,11 @@ export function ProgramBuilder({ initial, exercises, context, recentIds = [], fa
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  useEffect(() => {
+    if (view !== "builder" || !focusDay) return;
+    document.getElementById(`day-card-${focusDay}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [view, focusDay]);
 
   const addExercise = (dayId: string, exerciseId: string) => {
     update((d) => {
@@ -306,6 +316,23 @@ export function ProgramBuilder({ initial, exercises, context, recentIds = [], fa
         </CardContent>
       </Card>
 
+      <SegmentedControl<"builder" | "calendar"> label="View" value={view} onChange={setView} options={[{ value: "builder", label: "Builder" }, { value: "calendar", label: "Calendar" }]} className="w-fit" />
+
+      {view === "calendar" ? (
+        <ProgramCalendar
+          tree={tree}
+          groupOf={(id) => names.get(id)?.muscle_group}
+          onMove={(from, to) => setTree((t) => moveDay(t, from, to))}
+          onOpenDay={(w, dayId) => {
+            setWeekIndex(w);
+            setFocusDay(dayId);
+            setView("builder");
+          }}
+        />
+      ) : null}
+
+      {view === "builder" ? (
+      <>
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Weeks" className="flex max-w-full gap-1 overflow-x-auto pb-1">
           {tree.weeks.map((w, i) => (
@@ -375,7 +402,7 @@ export function ProgramBuilder({ initial, exercises, context, recentIds = [], fa
           {week.days.length === 0 ? <p className="text-sm text-muted-foreground">No days in this week: it&apos;s a rest week. Add a day if you want training.</p> : null}
 
           {week.days.map((day, di) => (
-            <Card key={day.id}>
+            <Card key={day.id} id={`day-card-${day.id}`} className="scroll-mt-24">
               <CardContent className="grid gap-3 pt-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="secondary">Day {di + 1}</Badge>
@@ -441,6 +468,9 @@ export function ProgramBuilder({ initial, exercises, context, recentIds = [], fa
             </Button>
           </div>
         </section>
+      ) : null}
+
+      </>
       ) : null}
 
       <ExercisePicker

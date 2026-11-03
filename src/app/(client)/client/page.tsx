@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheckIcon, ChevronRightIcon, DumbbellIcon, UtensilsIcon } from "lucide-react";
+import { CalendarCheckIcon, UtensilsIcon } from "lucide-react";
 import { HabitList } from "@/components/habits/habit-list";
 import { StatsRow } from "@/components/ai/digest-card";
 import { InstallPromptLoader } from "@/components/pwa/install-prompt-loader";
 import { RequestsCard } from "@/components/client/requests/requests-card";
-import { StartSessionButton } from "@/components/client/start-session-button";
+import { TodayHero, type TodayHeroState } from "@/components/client/today-hero";
 import { NewMilestoneCard, QuickLogCard, SupportRow } from "@/components/honest/today-cards";
 import { CalorieRing, MacroBar } from "@/components/nutrition/macro-widgets";
 import { MetricsForm } from "@/components/progress/metrics-form";
-import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireClient } from "@/lib/auth/session";
 import { getPendingCheckIn } from "@/lib/data/checkins";
@@ -22,6 +22,7 @@ import type { DigestStats } from "@/lib/digests/types";
 import { addDays, formatDMY, todayIn } from "@/lib/format/au";
 import type { LogState } from "@/lib/honest/constants";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -50,12 +51,28 @@ export default async function ClientTodayPage() {
   const t = day.targets;
   const total = day.totals.total;
 
+  // The one thing to do now (see TodayHero): the workout if there is one, otherwise log the day.
+  const logged = loggedToday.data !== null;
+  const program = training.program;
+  const hero: TodayHeroState =
+    !program || !week
+      ? { kind: "empty", title: "Start a workout", subtitle: `${ctx.coachName} hasn't assigned a program yet. You can still log one of your own.` }
+      : week.phase === "not_started"
+        ? { kind: "log", logged, title: `Your program starts ${formatDMY(program.startDate)}`, subtitle: "Until then, a quick log keeps the picture honest." }
+        : week.phase === "finished"
+          ? { kind: "log", logged, title: "You've finished this program", subtitle: `Ask ${ctx.coachName} what's next.` }
+          : nextDay
+            ? { kind: nextDay.state === "in_progress" ? ("resume" as const) : ("start" as const), dayId: nextDay.dayId, title: nextDay.name, subtitle: `${program.name} · week ${week.weekIndex + 1} of ${week.totalWeeks}` }
+            : { kind: "log", logged, title: `All ${week.days.length} workouts done this week`, subtitle: "Nice work. Log how today went, or take the rest." };
+
   return (
     <div className="grid gap-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Hi {firstName}</h1>
         <p className="text-sm text-muted-foreground">{formatDMY(today)}</p>
       </div>
+
+      <TodayHero state={hero} />
 
       <InstallPromptLoader />
 
@@ -70,7 +87,7 @@ export default async function ClientTodayPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Link href="/client/check-in" className="inline-flex h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-base font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <Link href="/client/check-in" className={cn(buttonVariants({ variant: "outline" }), "h-12 w-full text-base")}>
               Start check-in
             </Link>
           </CardContent>
@@ -103,40 +120,8 @@ export default async function ClientTodayPage() {
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <DumbbellIcon className="size-5 text-primary" aria-hidden /> Today&apos;s workout
-          </CardTitle>
-          <CardDescription>
-            {training.program && week ? `${training.program.name}${week.phase === "active" ? ` · week ${week.weekIndex + 1} of ${week.totalWeeks}` : ""}` : "No program yet"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3">
-          {!training.program || !week ? (
-            <p className="text-sm text-muted-foreground">{ctx.coachName} hasn&apos;t assigned a program yet. You can still log your own workout.</p>
-          ) : week.phase === "not_started" ? (
-            <p className="text-sm text-muted-foreground">Your program starts on {formatDMY(training.program.startDate)}.</p>
-          ) : week.phase === "finished" ? (
-            <p className="text-sm text-muted-foreground">You&apos;ve finished this program. Ask {ctx.coachName} what&apos;s next.</p>
-          ) : nextDay ? (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-lg font-semibold">{nextDay.name}</p>
-                <Badge variant="secondary">{nextDay.state === "due_today" ? "Today" : nextDay.state === "in_progress" ? "In progress" : nextDay.state === "missed" ? "Ready when you are" : "Up next"}</Badge>
-              </div>
-              <StartSessionButton dayId={nextDay.dayId}>{nextDay.state === "in_progress" ? "Resume workout" : "Start workout"}</StartSessionButton>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">All {week.days.length} workouts done this week. Nice work!</p>
-          )}
-          <Link href="/client/train" className="inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline">
-            See your week <ChevronRightIcon className="size-4" aria-hidden />
-          </Link>
-        </CardContent>
-      </Card>
-
-      <QuickLogCard today={loggedToday.data ? { training: loggedToday.data.training as LogState | null, nutrition: loggedToday.data.nutrition as LogState | null } : null} coachName={ctx.coachName} />
+      {/* When the hero is already "Log today", this card would only repeat it. */}
+      {hero.kind !== "log" || logged ? <QuickLogCard today={loggedToday.data ? { training: loggedToday.data.training as LogState | null, nutrition: loggedToday.data.nutrition as LogState | null } : null} coachName={ctx.coachName} secondary /> : null}
 
       <Card>
         <CardHeader>
@@ -154,7 +139,7 @@ export default async function ClientTodayPage() {
               <MacroBar label="Fat" eaten={total.fatG} target={t?.fatG ?? null} />
             </div>
           </div>
-          <Link href="/client/food" className="inline-flex h-12 items-center justify-center rounded-lg bg-primary px-4 text-base font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <Link href="/client/food" className={cn(buttonVariants({ variant: "outline" }), "h-12 text-base")}>
             Log food
           </Link>
         </CardContent>

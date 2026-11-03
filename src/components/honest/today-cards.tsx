@@ -5,10 +5,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { LOG_STATE_LABELS, type LogState } from "@/lib/honest/constants";
 
 const link = "inline-flex h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-base font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+const outline = "inline-flex h-12 w-full items-center justify-center rounded-lg border border-border bg-background px-4 text-base font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
 const quiet = "inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline";
 
 /** Ten seconds in the evening. Once it is done the card says so, warmly, and stays out of the way. */
-export function QuickLogCard({ today, coachName }: { today: { training: LogState | null; nutrition: LogState | null } | null; coachName: string }) {
+export function QuickLogCard({ today, coachName, secondary = false }: { today: { training: LogState | null; nutrition: LogState | null } | null; coachName: string; /** When another card holds the screen's one main button, this one is a quieter outline. */ secondary?: boolean }) {
   const first = coachName.split(/\s+/)[0];
   return (
     <Card>
@@ -28,7 +29,7 @@ export function QuickLogCard({ today, coachName }: { today: { training: LogState
             See or change it
           </Link>
         ) : (
-          <Link href="/client/log" className={link}>
+          <Link href="/client/log" className={secondary ? outline : link}>
             Log today
           </Link>
         )}

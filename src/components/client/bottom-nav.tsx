@@ -26,10 +26,10 @@ export function BottomNav({ chatUnread = 0 }: { chatUnread?: number }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur md:inset-x-auto md:bottom-4 md:left-1/2 md:w-[36rem] md:-translate-x-1/2 md:rounded-2xl md:border md:shadow-pop"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="mx-auto flex max-w-lg">
+      <ul className="mx-auto flex max-w-lg md:max-w-none">
         {CLIENT_TABS.map((tab) => {
           const active = tab.exact ? pathname === tab.href : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
           return (

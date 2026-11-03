@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SearchIcon, UsersIcon } from "lucide-react";
 import { AddClientDialog } from "@/components/coach/add-client-dialog";
-import { GOAL_LABEL, InviteBadge, StatusBadge } from "@/components/coach/client-badges";
+import { ClientsTable } from "@/components/coach/clients-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireCoach } from "@/lib/auth/session";
+import { loadClientTable } from "@/lib/data/client-table";
 import { listClients } from "@/lib/data/clients";
-import { formatDMY } from "@/lib/format/au";
+import { todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +25,7 @@ const FILTERS = [
 type Filter = (typeof FILTERS)[number]["key"];
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
-  await requireCoach();
+  const ctx = await requireCoach();
   const params = await searchParams;
   const filter: Filter = FILTERS.some((f) => f.key === params.status) ? (params.status as Filter) : "active";
   const q = (params.q ?? "").trim().slice(0, 80).toLowerCase();
@@ -44,6 +43,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const rows = all
     .filter((c) => filter === "all" || c.status === filter)
     .filter((c) => !q || c.full_name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || c.tags.some((t) => t.toLowerCase().includes(q)));
+
+  // The numbers beside each name (weight trend, this week, last active, risk) for the clients being shown.
+  const stats = await loadClientTable(supabase, rows.map((c) => c.id), todayIn(ctx.profile.timezone), ctx.profile.timezone);
 
   const href = (status: Filter) => {
     const p = new URLSearchParams();
@@ -85,51 +87,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       ) : rows.length === 0 ? (
         <EmptyState icon={SearchIcon} title="No matching clients" description="Try a different filter or search." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Client</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="hidden md:table-cell">Goal</TableHead>
-                <TableHead className="hidden lg:table-cell">Tags</TableHead>
-                <TableHead className="hidden sm:table-cell">Started</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell>
-                    <Link href={`/coach/clients/${c.id}`} className="font-medium underline-offset-4 hover:underline">
-                      {c.full_name}
-                    </Link>
-                    <div className="text-xs text-muted-foreground">{c.email}</div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="flex flex-wrap gap-1">
-                      <StatusBadge status={c.status} />
-                      <InviteBadge state={c.invite} />
-                    </span>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    <div>{GOAL_LABEL[c.goal_type]}</div>
-                    {c.goal_text ? <div className="max-w-64 truncate text-xs text-muted-foreground">{c.goal_text}</div> : null}
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell">
-                    <span className="flex flex-wrap gap-1">
-                      {c.tags.map((t) => (
-                        <Badge key={t} variant="outline">
-                          {t}
-                        </Badge>
-                      ))}
-                    </span>
-                  </TableCell>
-                  <TableCell className="hidden tabular-nums sm:table-cell">{formatDMY(c.start_date)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <ClientsTable clients={rows} stats={stats} />
       )}
     </>
   );
