@@ -106,7 +106,7 @@ export function assembleHub(raw: HubRaw): HubComputed {
   const prs = prTimeline(raw.records, raw.exerciseNames, today).slice(0, 10);
 
   // Milestones: PR milestones are one per exercise per day, whichever kinds of record that day set.
-  const realPrs = raw.records.filter((r) => !r.isBaseline);
+  const realPrs = raw.records.filter((r) => !r.isBaseline && r.type !== "best_set_volume");
   const prDays = new Map<string, { id: string; exerciseName: string; achievedOn: YMD }>();
   for (const r of realPrs) prDays.set(`${r.exerciseId}:${r.achievedOn}`, { id: `${r.exerciseId}:${r.achievedOn}`, exerciseName: raw.exerciseNames.get(r.exerciseId) ?? "Exercise", achievedOn: r.achievedOn });
   const detected = detectMilestones({

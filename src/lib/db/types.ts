@@ -782,6 +782,30 @@ export type Database = {
           },
         ];
       };
+      exercise_import_map: {
+        Row: { source: string; external_id: string; exercise_id: string; imported_at: string };
+        Insert: { source: string; external_id: string; exercise_id: string; imported_at?: string };
+        Update: { source?: string; external_id?: string; exercise_id?: string; imported_at?: string };
+        Relationships: [];
+      };
+      exercise_favourites: {
+        Row: { profile_id: string; exercise_id: string; created_at: string };
+        Insert: { profile_id: string; exercise_id: string; created_at?: string };
+        Update: { profile_id?: string; exercise_id?: string; created_at?: string };
+        Relationships: [];
+      };
+      exercise_coach_notes: {
+        Row: { coach_id: string; exercise_id: string; cues: string; video_url: string | null; updated_at: string };
+        Insert: { coach_id: string; exercise_id: string; cues?: string; video_url?: string | null; updated_at?: string };
+        Update: { coach_id?: string; exercise_id?: string; cues?: string; video_url?: string | null; updated_at?: string };
+        Relationships: [];
+      };
+      exercise_requests: {
+        Row: { id: string; coach_id: string; name: string; note: string; status: string; created_at: string };
+        Insert: { id?: string; coach_id: string; name: string; note?: string; status?: string; created_at?: string };
+        Update: { id?: string; coach_id?: string; name?: string; note?: string; status?: string; created_at?: string };
+        Relationships: [];
+      };
       exercises: {
         Row: {
           id: string;
@@ -794,6 +818,20 @@ export type Database = {
           archived_at: string | null;
           created_at: string;
           updated_at: string;
+          exercise_type: Database["public"]["Enums"]["exercise_type"];
+          source: string;
+          license: string | null;
+          external_id: string | null;
+          aliases: string[];
+          level: string | null;
+          category: string | null;
+          force: string | null;
+          mechanic: string | null;
+          primary_muscles: string[];
+          secondary_muscles: string[];
+          equipment_detail: string | null;
+          steps: string[];
+          images: string[];
         };
         Insert: {
           id?: string;
@@ -806,6 +844,20 @@ export type Database = {
           archived_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          exercise_type?: Database["public"]["Enums"]["exercise_type"];
+          source?: string;
+          license?: string | null;
+          external_id?: string | null;
+          aliases?: string[];
+          level?: string | null;
+          category?: string | null;
+          force?: string | null;
+          mechanic?: string | null;
+          primary_muscles?: string[];
+          secondary_muscles?: string[];
+          equipment_detail?: string | null;
+          steps?: string[];
+          images?: string[];
         };
         Update: {
           id?: string;
@@ -818,6 +870,20 @@ export type Database = {
           archived_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          exercise_type?: Database["public"]["Enums"]["exercise_type"];
+          source?: string;
+          license?: string | null;
+          external_id?: string | null;
+          aliases?: string[];
+          level?: string | null;
+          category?: string | null;
+          force?: string | null;
+          mechanic?: string | null;
+          primary_muscles?: string[];
+          secondary_muscles?: string[];
+          equipment_detail?: string | null;
+          steps?: string[];
+          images?: string[];
         };
         Relationships: [
           {
@@ -2472,6 +2538,9 @@ export type Database = {
           is_warmup: boolean;
           note: string;
           created_at: string;
+          duration_seconds: number | null;
+          distance_m: number | null;
+          set_type: string;
         };
         Insert: {
           id?: string;
@@ -2487,6 +2556,9 @@ export type Database = {
           is_warmup?: boolean;
           note?: string;
           created_at?: string;
+          duration_seconds?: number | null;
+          distance_m?: number | null;
+          set_type?: string;
         };
         Update: {
           id?: string;
@@ -2502,6 +2574,9 @@ export type Database = {
           is_warmup?: boolean;
           note?: string;
           created_at?: string;
+          duration_seconds?: number | null;
+          distance_m?: number | null;
+          set_type?: string;
         };
         Relationships: [
           {
@@ -2637,7 +2712,8 @@ export type Database = {
       meal_type: "breakfast" | "lunch" | "dinner" | "snacks";
       muscle_group: "chest" | "back" | "shoulders" | "biceps" | "triceps" | "forearms" | "quads" | "hamstrings" | "glutes" | "calves" | "core" | "full_body";
       photo_pose: "front" | "side" | "back" | "other";
-      pr_type: "max_weight" | "est_1rm" | "max_reps";
+      pr_type: "max_weight" | "est_1rm" | "max_reps" | "best_set_volume" | "max_duration" | "max_distance" | "min_assist";
+      exercise_type: "weight_reps" | "bodyweight_reps" | "weighted_bodyweight" | "assisted_bodyweight" | "duration" | "distance_duration" | "weight_duration";
       program_status: "active" | "completed" | "cancelled";
       review_status: "new" | "reviewed" | "needs_follow_up";
       risk_level: "low" | "medium" | "high" | "critical";
@@ -2668,7 +2744,8 @@ export const Constants = {
       meal_type: ["breakfast", "lunch", "dinner", "snacks"],
       muscle_group: ["chest", "back", "shoulders", "biceps", "triceps", "forearms", "quads", "hamstrings", "glutes", "calves", "core", "full_body"],
       photo_pose: ["front", "side", "back", "other"],
-      pr_type: ["max_weight", "est_1rm", "max_reps"],
+      pr_type: ["max_weight", "est_1rm", "max_reps", "best_set_volume", "max_duration", "max_distance", "min_assist"],
+      exercise_type: ["weight_reps", "bodyweight_reps", "weighted_bodyweight", "assisted_bodyweight", "duration", "distance_duration", "weight_duration"],
       program_status: ["active", "completed", "cancelled"],
       review_status: ["new", "reviewed", "needs_follow_up"],
       risk_level: ["low", "medium", "high", "critical"],

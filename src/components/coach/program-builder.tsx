@@ -8,7 +8,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { ExercisePicker, type PickerExercise } from "@/components/training/exercise-picker";
+import type { ExerciseType } from "@/lib/training/exercise-types";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { saveProgram } from "@/lib/actions/programs";
@@ -22,6 +23,10 @@ export interface BuilderExercise {
   muscle_group: string;
   equipment: string;
   archived: boolean;
+  exercise_type?: ExerciseType;
+  aliases?: string[];
+  source?: string;
+  owner_coach_id?: string | null;
 }
 
 interface BuilderContext {
@@ -156,46 +161,7 @@ function ExerciseRow({
   );
 }
 
-function ExercisePicker({
-  open,
-  onOpenChange,
-  exercises,
-  onPick,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  exercises: BuilderExercise[];
-  onPick: (exerciseId: string) => void;
-}) {
-  const groups = useMemo(() => {
-    const map = new Map<string, BuilderExercise[]>();
-    for (const e of exercises) if (!e.archived) map.set(e.muscle_group, [...(map.get(e.muscle_group) ?? []), e]);
-    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [exercises]);
-
-  return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Add exercise" description="Search the exercise library">
-      <Command>
-        <CommandInput placeholder="Search exercises…" />
-        <CommandList>
-          <CommandEmpty>No exercise found. Add a custom one on the Exercises page.</CommandEmpty>
-          {groups.map(([muscle, items]) => (
-            <CommandGroup key={muscle} heading={pretty(muscle)}>
-              {items.map((e) => (
-                <CommandItem key={e.id} value={`${e.name} ${muscle} ${e.equipment}`} onSelect={() => onPick(e.id)}>
-                  {e.name}
-                  <span className="ml-auto text-xs text-muted-foreground">{pretty(e.equipment)}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          ))}
-        </CommandList>
-      </Command>
-    </CommandDialog>
-  );
-}
-
-export function ProgramBuilder({ initial, exercises, context }: { initial: ProgramTree; exercises: BuilderExercise[]; context: BuilderContext }) {
+export function ProgramBuilder({ initial, exercises, context, recentIds = [], favouriteIds = [] }: { initial: ProgramTree; exercises: BuilderExercise[]; context: BuilderContext; recentIds?: string[]; favouriteIds?: string[] }) {
   const [tree, setTree] = useState<ProgramTree>(initial);
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(initial));
   const [weekIndex, setWeekIndex] = useState(0);
@@ -203,7 +169,9 @@ export function ProgramBuilder({ initial, exercises, context }: { initial: Progr
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
 
-  const names = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
+  const [created, setCreated] = useState<BuilderExercise[]>([]);
+  const names = useMemo(() => new Map([...exercises, ...created].map((e) => [e.id, e])), [exercises, created]);
+  const pickerExercises = useMemo<PickerExercise[]>(() => exercises.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type ?? "weight_reps", aliases: e.aliases ?? [], source: e.source, owner_coach_id: e.owner_coach_id ?? null, archived: e.archived })), [exercises]);
   const dirty = JSON.stringify(tree) !== savedJson;
   const wi = Math.min(weekIndex, tree.weeks.length - 1);
   const week = tree.weeks[wi];
@@ -475,7 +443,19 @@ export function ProgramBuilder({ initial, exercises, context }: { initial: Progr
         </section>
       ) : null}
 
-      <ExercisePicker open={picker !== null} onOpenChange={(o) => !o && setPicker(null)} exercises={exercises} onPick={(id) => picker && addExercise(picker, id)} />
+      <ExercisePicker
+        open={picker !== null}
+        onOpenChange={(o) => !o && setPicker(null)}
+        exercises={pickerExercises}
+        recentIds={recentIds}
+        favouriteIds={favouriteIds}
+        role="coach"
+        onPick={(e) => {
+          // An exercise made in the picker is new to this page: remember its name so the row can show it.
+          setCreated((c) => (c.some((x) => x.id === e.id) ? c : [...c, { id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, archived: false }]));
+          if (picker) addExercise(picker, e.id);
+        }}
+      />
     </div>
   );
 }

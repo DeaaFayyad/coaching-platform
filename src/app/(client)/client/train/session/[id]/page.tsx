@@ -35,7 +35,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
     );
   }
 
-  const data = await getLoggerData(supabase, id, ctx.client.id);
+  const data = await getLoggerData(supabase, id, ctx.client.id, ctx.coachName);
   if (!data) notFound();
   return (
     <>

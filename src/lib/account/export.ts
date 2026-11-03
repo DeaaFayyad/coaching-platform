@@ -47,6 +47,8 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
   if (clientRow.error) throw clientRow.error;
 
   await Promise.all(BY_CLIENT.map((t) => fetchRows(t, () => db.from(t).select("*").eq("client_id", client.id).limit(LIMIT) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>)));
+  // Exercises they starred (kept by profile, not by client).
+  await fetchRows("exercise_favourites", () => db.from("exercise_favourites").select("*").eq("profile_id", profileId).limit(LIMIT));
   await fetchRows("programs", () => db.from("programs").select("*").eq("client_id", client.id).limit(LIMIT));
   await fetchRows("meal_plans", () => db.from("meal_plans").select("*").eq("client_id", client.id).limit(LIMIT));
   const programIds = tables.programs.map((p) => p.id as string);

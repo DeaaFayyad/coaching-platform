@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Enums, Tables } from "@/lib/db/types";
+import { isExerciseType, type ExerciseType } from "@/lib/training/exercise-types";
 import { pickLastSessions, type LastSessionSets } from "@/lib/training/last-session";
 import { groupRecordsByExercise, type ExerciseRecord, type PrType } from "@/lib/training/pr";
 import { weekStatus, type SessionRef, type WeekStatus } from "@/lib/training/schedule";
@@ -18,13 +19,21 @@ export interface ExerciseRow {
   instructions: string | null;
   video_url: string | null;
   archived: boolean;
+  /** How a set of it is logged. */
+  exercise_type: ExerciseType;
+  /** 'builtin', 'free-exercise-db' or 'coach'. */
+  source: string;
+  /** Everyday alternative names ("rdl"), for search. */
+  aliases: string[];
+  primary_muscles: string[];
+  category: string | null;
 }
 
 /** Everything the caller can see: the built-in library plus their coach's custom exercises. */
 export async function listExercises(supabase: Db, opts: { includeArchived?: boolean } = {}): Promise<ExerciseRow[]> {
   const { data, error } = await supabase
     .from("exercises")
-    .select("id, name, muscle_group, equipment, owner_coach_id, instructions, video_url, archived_at")
+    .select("id, name, muscle_group, equipment, owner_coach_id, instructions, video_url, archived_at, exercise_type, source, aliases, primary_muscles, category")
     .order("name")
     .limit(2000);
   if (error) throw error;
@@ -38,6 +47,11 @@ export async function listExercises(supabase: Db, opts: { includeArchived?: bool
       instructions: e.instructions,
       video_url: e.video_url,
       archived: e.archived_at !== null,
+      exercise_type: e.exercise_type,
+      source: e.source,
+      aliases: e.aliases,
+      primary_muscles: e.primary_muscles,
+      category: e.category,
     }))
     .filter((e) => opts.includeArchived || !e.archived);
 }
@@ -200,6 +214,7 @@ export interface LoggerExercise {
   exerciseId: string;
   name: string;
   equipment: Enums<"equipment_type">;
+  exerciseType: ExerciseType;
   programExerciseId: string | null;
   targetSets: number;
   targetReps: string;
@@ -221,26 +236,45 @@ export interface SavedSet {
   weightKg: number | null;
   rpe: number | null;
   isWarmup: boolean;
+  setType: "normal" | "warmup" | "drop" | "failure";
+  durationSeconds: number | null;
+  distanceM: number | null;
 }
 
 export interface LoggerData {
+  /** Exercises this client used most recently (newest first), and the ones they have starred, for the picker. */
+  recentExerciseIds: string[];
+  favouriteExerciseIds: string[];
+  coachName: string;
   sessionId: string;
   title: string;
   performedOn: string;
   notes: string;
   exercises: LoggerExercise[];
   saved: SavedSet[];
-  catalog: { id: string; name: string; muscle_group: Enums<"muscle_group">; equipment: Enums<"equipment_type">; cues: string; videoUrl: string | null }[];
+  catalog: LoggerCatalogEntry[];
 }
 
-export async function getLoggerData(supabase: Db, sessionId: string, clientId: string): Promise<LoggerData | null> {
+export interface LoggerCatalogEntry {
+  id: string;
+  name: string;
+  muscle_group: Enums<"muscle_group">;
+  equipment: Enums<"equipment_type">;
+  exercise_type: ExerciseType;
+  aliases: string[];
+  source: string;
+  cues: string;
+  videoUrl: string | null;
+}
+
+export async function getLoggerData(supabase: Db, sessionId: string, clientId: string, coachName = "your coach"): Promise<LoggerData | null> {
   const { data: session, error } = await supabase.from("workout_sessions").select("*").eq("id", sessionId).eq("client_id", clientId).maybeSingle();
   if (error) throw error;
   if (!session) return null;
 
-  const [catalog, saved, planned] = await Promise.all([
+  const [catalog, saved, planned, coachNotes, recentSets, favourites] = await Promise.all([
     listExercises(supabase),
-    supabase.from("workout_sets").select("exercise_id, position, set_number, reps, weight_kg, rpe, is_warmup").eq("session_id", sessionId).order("position").order("set_number"),
+    supabase.from("workout_sets").select("exercise_id, position, set_number, reps, weight_kg, rpe, is_warmup, set_type, duration_seconds, distance_m").eq("session_id", sessionId).order("position").order("set_number"),
     session.program_day_id
       ? supabase
           .from("program_exercises")
@@ -248,11 +282,21 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
           .eq("day_id", session.program_day_id)
           .order("position")
       : Promise.resolve({ data: [], error: null }),
+    // The client's own coach's cues and video links, which win over the library's (row-level security shows only their coach's).
+    supabase.from("exercise_coach_notes").select("exercise_id, cues, video_url").limit(2000),
+    supabase.from("workout_sets").select("exercise_id").eq("client_id", clientId).order("created_at", { ascending: false }).limit(300),
+    supabase.from("exercise_favourites").select("exercise_id").limit(500),
   ]);
   if (saved.error) throw saved.error;
   if (planned.error) throw planned.error;
+  if (coachNotes.error) throw coachNotes.error;
+  if (recentSets.error) throw recentSets.error;
+  if (favourites.error) throw favourites.error;
 
   const info = new Map(catalog.map((e) => [e.id, e]));
+  const noteOf = new Map(coachNotes.data.map((n) => [n.exercise_id, n]));
+  const cuesFor = (id: string) => noteOf.get(id)?.cues || info.get(id)?.instructions || "";
+  const videoFor = (id: string) => noteOf.get(id)?.video_url ?? info.get(id)?.video_url ?? null;
   const savedSets: SavedSet[] = saved.data.map((s) => ({
     exerciseId: s.exercise_id,
     position: s.position,
@@ -261,6 +305,9 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
     weightKg: s.weight_kg === null ? null : Number(s.weight_kg),
     rpe: s.rpe === null ? null : Number(s.rpe),
     isWarmup: s.is_warmup,
+    setType: (["normal", "warmup", "drop", "failure"] as const).find((t) => t === s.set_type) ?? (s.is_warmup ? "warmup" : "normal"),
+    durationSeconds: s.duration_seconds,
+    distanceM: s.distance_m === null ? null : Number(s.distance_m),
   }));
 
   // Exercise ids to look history up for: planned ones plus anything already logged in this session.
@@ -274,6 +321,7 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
       exerciseId: p.exercise_id,
       name: e?.name ?? "Exercise",
       equipment: e?.equipment ?? "other",
+      exerciseType: isExerciseType(e?.exercise_type) ? e.exercise_type : "weight_reps",
       programExerciseId: p.id,
       targetSets: p.sets,
       targetReps: p.reps,
@@ -281,8 +329,8 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
       targetRpe: p.target_rpe === null ? null : Number(p.target_rpe),
       restSeconds: p.rest_seconds,
       notes: p.notes,
-      cues: e?.instructions ?? "",
-      videoUrl: e?.video_url ?? null,
+      cues: cuesFor(p.exercise_id),
+      videoUrl: videoFor(p.exercise_id),
       last: last[p.exercise_id] ?? null,
     };
   });
@@ -296,6 +344,7 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
       exerciseId: s.exerciseId,
       name: e?.name ?? "Exercise",
       equipment: e?.equipment ?? "other",
+      exerciseType: isExerciseType(e?.exercise_type) ? e.exercise_type : "weight_reps",
       programExerciseId: null,
       targetSets: 3,
       targetReps: "",
@@ -303,20 +352,23 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
       targetRpe: null,
       restSeconds: 90,
       notes: "",
-      cues: e?.instructions ?? "",
-      videoUrl: e?.video_url ?? null,
+      cues: cuesFor(s.exerciseId),
+      videoUrl: videoFor(s.exerciseId),
       last: last[s.exerciseId] ?? null,
     });
   }
 
   return {
+    recentExerciseIds: [...new Set(recentSets.data.map((r) => r.exercise_id))].slice(0, 40),
+    favouriteExerciseIds: favourites.data.map((f) => f.exercise_id),
+    coachName,
     sessionId,
     title: session.title,
     performedOn: session.performed_on,
     notes: session.notes,
     exercises,
     saved: savedSets,
-    catalog: catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, cues: e.instructions ?? "", videoUrl: e.video_url })),
+    catalog: catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, cues: cuesFor(e.id), videoUrl: videoFor(e.id) })),
   };
 }
 
@@ -325,7 +377,7 @@ export async function lastSessionFor(supabase: Db, clientId: string, exerciseIds
   if (exerciseIds.length === 0) return {};
   const { data: sets, error } = await supabase
     .from("workout_sets")
-    .select("exercise_id, session_id, set_number, reps, weight_kg, is_warmup")
+    .select("exercise_id, session_id, set_number, reps, weight_kg, is_warmup, duration_seconds, distance_m")
     .eq("client_id", clientId)
     .in("exercise_id", exerciseIds)
     .neq("session_id", excludeSessionId)
@@ -403,4 +455,28 @@ export async function getClientTraining(supabase: Db, clientId: string, today: s
     recent,
     recentPrs,
   };
+}
+
+// --- the exercise picker's personal lists --------------------------------------------------------------
+export interface PickerContext {
+  recentIds: string[];
+  favouriteIds: string[];
+}
+
+/**
+ * What a coach has starred, and what they used in the programs they touched most recently (the picker's "Recent" tab). Read as
+ * the coach, so only their own programs and stars come back.
+ */
+export async function getCoachPickerContext(supabase: Db): Promise<PickerContext> {
+  const [favourites, programs] = await Promise.all([
+    supabase.from("exercise_favourites").select("exercise_id").limit(500),
+    supabase.from("programs").select("id, updated_at").order("updated_at", { ascending: false }).limit(6),
+  ]);
+  if (favourites.error) throw favourites.error;
+  if (programs.error) throw programs.error;
+  const rank = new Map(programs.data.map((p, i) => [p.id, i]));
+  const { data: used, error } = programs.data.length > 0 ? await supabase.from("program_exercises").select("exercise_id, program_id").in("program_id", programs.data.map((p) => p.id)).limit(400) : { data: [], error: null };
+  if (error) throw error;
+  const ordered = [...(used ?? [])].sort((a, b) => (rank.get(a.program_id) ?? 99) - (rank.get(b.program_id) ?? 99));
+  return { recentIds: [...new Set(ordered.map((u) => u.exercise_id))].slice(0, 40), favouriteIds: favourites.data.map((f) => f.exercise_id) };
 }

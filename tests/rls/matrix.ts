@@ -1383,4 +1383,94 @@ export const matrix: Record<string, TableSpec> = {
       { actor: "coachA", sql: `insert into public.analytics_events (client_id, name) values (${q(F.clientA1)}, 'coach_congrats_sent')`, note: "a coach records an event about their own client" },
     ],
   },
+
+  // ------------------------------------------------------------------------------------------
+  exercise_import_map: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `source = 'free-exercise-db'`, expect: "none" },
+      { actor: "a1", where: `source = 'free-exercise-db'`, expect: "none" },
+      { actor: "stranger", where: `source = 'free-exercise-db'`, expect: "none" },
+      { actor: "anon", where: `source = 'free-exercise-db'`, expect: "none" },
+    ],
+    denied: [
+      { actor: "coachA", sql: `insert into public.exercise_import_map (source, external_id, exercise_id) values ('free-exercise-db', 'Planted', ${q(F.exA)})`, note: "import bookkeeping is the server's alone" },
+      { actor: "a1", sql: `delete from public.exercise_import_map where external_id = 'Test_Global_Move'`, note: "and cannot be cleared by a client" },
+    ],
+    allowed: [],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  exercise_favourites: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "a1", where: `profile_id = ${q(F.a1)}`, expect: "some" },
+      { actor: "a1", where: `profile_id = ${q(F.coachA)}`, expect: "none" },
+      { actor: "coachA", where: `profile_id = ${q(F.coachA)}`, expect: "some" },
+      { actor: "coachA", where: `profile_id = ${q(F.a1)}`, expect: "none" }, // a coach does not see what a client starred
+      { actor: "coachB", where: `profile_id = ${q(F.coachA)}`, expect: "none" },
+      { actor: "stranger", where: `profile_id = ${q(F.a1)}`, expect: "none" },
+      { actor: "anon", where: `profile_id = ${q(F.a1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.exercise_favourites (profile_id, exercise_id) values (${q(F.a2)}, ${q(F.exGlobal)})`, note: "cannot star on someone else's behalf" },
+      { actor: "a1", sql: `insert into public.exercise_favourites (profile_id, exercise_id) values (${q(F.a1)}, ${q(F.exB)})`, note: "cannot star an exercise they cannot see" },
+      { actor: "a2", sql: `delete from public.exercise_favourites where profile_id = ${q(F.a1)}`, note: "cannot remove another person's stars" },
+      { actor: "stranger", sql: `insert into public.exercise_favourites (profile_id, exercise_id) values (${q(F.stranger)}, ${q(F.exGlobal)})`, note: "no profile, no stars" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.exercise_favourites (profile_id, exercise_id) values (${q(F.a1)}, ${q(F.exA)})`, note: "a client stars their coach's exercise" },
+      { actor: "coachA", sql: `delete from public.exercise_favourites where profile_id = ${q(F.coachA)} and exercise_id = ${q(F.exGlobal)}`, note: "a coach un-stars" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  exercise_coach_notes: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `coach_id = ${q(F.coachA)}`, expect: "some" },
+      { actor: "a1", where: `coach_id = ${q(F.coachA)}`, expect: "some" }, // their coach's cues
+      { actor: "a2", where: `coach_id = ${q(F.coachA)}`, expect: "some" },
+      { actor: "b1", where: `coach_id = ${q(F.coachA)}`, expect: "none" },
+      { actor: "coachB", where: `coach_id = ${q(F.coachA)}`, expect: "none" },
+      { actor: "stranger", where: `coach_id = ${q(F.coachA)}`, expect: "none" },
+      { actor: "anon", where: `coach_id = ${q(F.coachA)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.exercise_coach_notes (coach_id, exercise_id, cues) values (${q(F.coachA)}, ${q(F.exA)}, 'Client wrote this')`, note: "a client cannot write their coach's cues" },
+      { actor: "a1", sql: `update public.exercise_coach_notes set cues = 'changed' where coach_id = ${q(F.coachA)}`, note: "or edit them" },
+      { actor: "coachB", sql: `insert into public.exercise_coach_notes (coach_id, exercise_id, cues) values (${q(F.coachA)}, ${q(F.exGlobal)}, 'Planted')`, note: "a coach cannot write another coach's cues" },
+      { actor: "coachA", sql: `insert into public.exercise_coach_notes (coach_id, exercise_id, cues) values (${q(F.coachA)}, ${q(F.exB)}, 'x')`, note: "cannot annotate an exercise they cannot see" },
+      { actor: "coachA", sql: `insert into public.exercise_coach_notes (coach_id, exercise_id, cues, video_url) values (${q(F.coachA)}, ${q(F.exA)}, '', 'http://example.com/v')`, note: "video links must be https" },
+      { actor: "coachA", sql: `update public.exercise_coach_notes set exercise_id = ${q(F.exA)} where coach_id = ${q(F.coachA)} and exercise_id = ${q(F.exGlobal)}`, note: "a note cannot be moved to another exercise" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.exercise_coach_notes (coach_id, exercise_id, cues, video_url) values (${q(F.coachA)}, ${q(F.exA)}, 'Drive the elbows back', 'https://vimeo.com/123')`, note: "a coach adds cues and a video link to an exercise" },
+      { actor: "coachA", sql: `update public.exercise_coach_notes set cues = 'Brace, then lower' where coach_id = ${q(F.coachA)} and exercise_id = ${q(F.exGlobal)}`, note: "and edits them" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  exercise_requests: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.exReqA)}`, expect: "some" },
+      { actor: "coachB", where: `id = ${q(F.exReqA)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.exReqB)}`, expect: "some" },
+      { actor: "a1", where: `id = ${q(F.exReqA)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.exReqA)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.exReqA)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.exercise_requests (coach_id, name) values (${q(F.coachA)}, 'Client asks')`, note: "only coaches ask for exercises" },
+      { actor: "coachA", sql: `insert into public.exercise_requests (coach_id, name) values (${q(F.coachB)}, 'On behalf of B')`, note: "not on behalf of another coach" },
+      { actor: "coachA", sql: `insert into public.exercise_requests (coach_id, name, status) values (${q(F.coachA)}, 'Self-approved', 'done')`, note: "a coach cannot mark their own request done" },
+      { actor: "coachA", sql: `update public.exercise_requests set status = 'done' where id = ${q(F.exReqA)}`, note: "only the platform resolves requests" },
+      { actor: "coachB", sql: `delete from public.exercise_requests where id = ${q(F.exReqA)}`, note: "cannot withdraw another coach's request" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.exercise_requests (coach_id, name, note) values (${q(F.coachA)}, 'Sissy Squat', 'A client asked for it')`, note: "a coach asks for an exercise to be added" },
+      { actor: "coachA", sql: `delete from public.exercise_requests where id = ${q(F.exReqA)}`, note: "and withdraws an open request" },
+    ],
+  },
 };

@@ -1,4 +1,5 @@
 import { CoachShell } from "@/components/coach/shell";
+import { BrandScope } from "@/components/ds/brand-scope";
 import { requireCoach } from "@/lib/auth/session";
 import { inboxCounts } from "@/lib/data/checkins";
 import { unreadMessageCount } from "@/lib/data/messages";
@@ -18,15 +19,17 @@ export default async function CoachLayout({ children }: { children: React.ReactN
   ]);
 
   return (
-    <CoachShell
-      appName={appName()}
-      displayName={ctx.coach.business_name || ctx.profile.full_name}
-      userId={ctx.user.id}
-      clients={clients ?? []}
-      notifications={notifications}
-      badges={{ inbox: counts.new + counts.followUp, messages: unreadMessages }}
-    >
-      {children}
-    </CoachShell>
+    <BrandScope colour={ctx.coach.brand_colour} className="contents">
+      <CoachShell
+        appName={appName()}
+        displayName={ctx.coach.business_name || ctx.profile.full_name}
+        userId={ctx.user.id}
+        clients={clients ?? []}
+        notifications={notifications}
+        badges={{ inbox: counts.new + counts.followUp, messages: unreadMessages }}
+      >
+        {children}
+      </CoachShell>
+    </BrandScope>
   );
 }

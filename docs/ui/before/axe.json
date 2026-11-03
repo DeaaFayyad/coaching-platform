@@ -1,0 +1,134 @@
+[
+  {
+    "screen": "hub-client",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "hub-client-comeback",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "honest-today",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "honest-log",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "honest-journal",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "honest-support",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "honest-recap",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "coach-today",
+    "size": "390",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 11
+      },
+      {
+        "id": "definition-list",
+        "impact": "serious",
+        "nodes": 1
+      },
+      {
+        "id": "dlitem",
+        "impact": "serious",
+        "nodes": 8
+      }
+    ]
+  },
+  {
+    "screen": "hub-coach",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "honest-coach-notes",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "hub-client",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "hub-client-comeback",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "honest-today",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "honest-log",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "honest-journal",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "honest-support",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "honest-recap",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "coach-today",
+    "size": "1440",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 11
+      },
+      {
+        "id": "definition-list",
+        "impact": "serious",
+        "nodes": 1
+      },
+      {
+        "id": "dlitem",
+        "impact": "serious",
+        "nodes": 8
+      }
+    ]
+  },
+  {
+    "screen": "hub-coach",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "honest-coach-notes",
+    "size": "1440",
+    "violations": []
+  }
+]

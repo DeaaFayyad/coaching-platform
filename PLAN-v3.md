@@ -2,6 +2,8 @@
 
 Written after reading PLAN.md, PLAN-v2.md, DECISIONS.md (D-001 to D-142), every migration, and the code each part touches. Rule for the whole plan: **extend what exists, never rebuild it, and never run a destructive migration** (every migration below only adds; the few that replace a trigger re-create it with the same behaviour plus the new column).
 
+**Status:** Part 1 delivered (D-143 to D-152). Part 2's design system and Part 3 delivered (D-153 to D-158): tokens, brand roles, the component set, `/dev/design`, `npm run ui:shots`; the exercise types, library migration, import, search, picker and sheet (`docs/exercise-data.md`). Next: Part 4. The Part 2 restyle of the real screens finishes after Parts 4 and 5.
+
 Order, as asked: Part 1 (P0 first) -> stop for "continue" -> Part 2 design system -> Part 3 -> stop for "continue" -> Part 4 -> Part 5 -> Part 2 screen restyles -> Part 6. Never cut: the privacy fix, RLS tests, private media storage rules, the no-shame copy rules.
 
 ## What already exists and is reused

@@ -5,7 +5,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { ProgramBuilder } from "@/components/coach/program-builder";
 import { Badge } from "@/components/ui/badge";
 import { requireCoach } from "@/lib/auth/session";
-import { getProgram, listExercises } from "@/lib/data/training";
+import { getCoachPickerContext, getProgram, listExercises } from "@/lib/data/training";
 import { formatDMY } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 import { uuidField } from "@/lib/validation/common";
@@ -22,9 +22,10 @@ export default async function ProgramBuilderPage({ params }: { params: Promise<{
   if (!loaded) notFound();
   const { program, tree } = loaded;
 
-  const [exercises, client] = await Promise.all([
+  const [exercises, client, pickerContext] = await Promise.all([
     listExercises(supabase, { includeArchived: true }),
     program.client_id ? supabase.from("clients").select("id, full_name").eq("id", program.client_id).maybeSingle() : Promise.resolve({ data: null }),
+    getCoachPickerContext(supabase),
   ]);
 
   return (
@@ -45,7 +46,9 @@ export default async function ProgramBuilderPage({ params }: { params: Promise<{
         // Remount if the server copy changes identity (e.g. navigating between programs).
         key={program.id}
         initial={tree}
-        exercises={exercises.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, archived: e.archived }))}
+        exercises={exercises.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, archived: e.archived, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, owner_coach_id: e.owner_coach_id }))}
+        recentIds={pickerContext.recentIds}
+        favouriteIds={pickerContext.favouriteIds}
         context={{ isTemplate: program.is_template, clientName: client.data?.full_name ?? null, status: program.status }}
       />
     </>

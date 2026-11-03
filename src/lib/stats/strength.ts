@@ -66,7 +66,8 @@ export const NEW_PR_DAYS = 14;
 
 /** Records newest first, one row per exercise per day, flagged "new" for two weeks. Baselines (first-ever values) are not records. */
 export function prTimeline(records: { exerciseId: string; type: PrType; value: number; achievedOn: YMD; isBaseline: boolean }[], names: Map<string, string>, today: YMD): PrRow[] {
-  const real = records.filter((r) => !r.isBaseline);
+  // The biggest single set is celebrated in the session summary, but is not a "personal record" for the progress story.
+  const real = records.filter((r) => !r.isBaseline && r.type !== "best_set_volume");
   const byDay = new Map<string, typeof real>();
   for (const r of real) byDay.set(`${r.exerciseId}|${r.achievedOn}`, [...(byDay.get(`${r.exerciseId}|${r.achievedOn}`) ?? []), r]);
   const rows: PrRow[] = [];

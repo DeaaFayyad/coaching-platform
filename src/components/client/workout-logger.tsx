@@ -5,14 +5,16 @@ import { useRouter } from "next/navigation";
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { FormMessage } from "@/components/shared/form-fields";
+import { ExercisePicker, type PickerExercise } from "@/components/training/exercise-picker";
+import { ExerciseSheet } from "@/components/training/exercise-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { discardSession, finishWorkout, type FinishedWorkout } from "@/lib/actions/workouts";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
 import type { LoggerData, LoggerExercise } from "@/lib/data/training";
+import { TYPE_SPECS, formatDuration, parseDuration, parseKm, type ExerciseType } from "@/lib/training/exercise-types";
 import { summariseLast } from "@/lib/training/last-session";
 import { describePr } from "@/lib/training/pr";
 import { cn } from "@/lib/utils";
@@ -22,6 +24,9 @@ interface SetDraft {
   weight: string;
   reps: string;
   rpe: string;
+  /** Time, as typed ("1:30", "90"), and distance in kilometres, as typed. Only shown for the types that use them. */
+  duration: string;
+  distance: string;
   done: boolean;
   warmup: boolean;
 }
@@ -39,8 +44,7 @@ interface Draft {
 const uid = () => crypto.randomUUID();
 // Wall-clock reads live at module scope: components stay pure, and timers read the clock only in handlers/effects.
 const nowMs = () => Date.now();
-const blankSet = (): SetDraft => ({ id: uid(), weight: "", reps: "", rpe: "", done: false, warmup: false });
-const pretty = (v: string) => v.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const blankSet = (): SetDraft => ({ id: uid(), weight: "", reps: "", rpe: "", duration: "", distance: "", done: false, warmup: false });
 
 /** Accepts "62,5" as well as "62.5"; blank or junk becomes null. */
 const parseNumber = (v: string): number | null => {
@@ -57,7 +61,7 @@ function initialDraft(data: LoggerData): Draft {
     const saved = data.saved.filter((s) => s.exerciseId === e.exerciseId).sort((a, b) => a.setNumber - b.setNumber);
     const sets: SetDraft[] =
       saved.length > 0
-        ? saved.map((s) => ({ id: uid(), weight: s.weightKg === null ? "" : String(s.weightKg), reps: s.reps === null ? "" : String(s.reps), rpe: s.rpe === null ? "" : String(s.rpe), done: true, warmup: s.isWarmup }))
+        ? saved.map((s) => ({ id: uid(), weight: s.weightKg === null ? "" : String(s.weightKg), reps: s.reps === null ? "" : String(s.reps), rpe: s.rpe === null ? "" : String(s.rpe), duration: s.durationSeconds === null ? "" : formatDuration(s.durationSeconds), distance: s.distanceM === null ? "" : String(s.distanceM / 1000), done: true, warmup: s.isWarmup }))
         : Array.from({ length: Math.max(1, e.targetSets) }, blankSet);
     return { ...e, sets };
   });
@@ -77,9 +81,12 @@ function loadDraft(data: LoggerData): Draft {
     // Keep the server's plan/last-session info but restore what the client typed.
     const restored = fresh.exercises.map((e) => {
       const saved = parsed.draft!.exercises.find((x) => x.key === e.key);
-      return saved ? { ...e, sets: saved.sets } : e;
+      // Drafts saved before time and distance existed have no such boxes: they read as empty ones.
+      return saved ? { ...e, sets: saved.sets.map((x) => ({ ...blankSet(), ...x })) } : e;
     });
-    const adHoc = parsed.draft.exercises.filter((x) => !fresh.exercises.some((e) => e.key === x.key));
+    const adHoc = parsed.draft.exercises
+      .filter((x) => !fresh.exercises.some((e) => e.key === x.key))
+      .map((x) => ({ ...x, exerciseType: x.exerciseType ?? ("weight_reps" as ExerciseType), sets: x.sets.map((y) => ({ ...blankSet(), ...y })) }));
     return { exercises: [...restored, ...adHoc], notes: parsed.draft.notes ?? "", trackRpe: parsed.draft.trackRpe ?? fresh.trackRpe };
   } catch {
     return fresh;
@@ -150,11 +157,14 @@ function RestTimer({ endsAt, onAdjust, onStop }: { endsAt: number; onAdjust: (de
   );
 }
 
-function SetRow({
+export function SetRow({
   index,
   set,
+  type,
   placeholderWeight,
   placeholderReps,
+  placeholderDuration,
+  placeholderDistance,
   trackRpe,
   exerciseName,
   onChange,
@@ -162,16 +172,23 @@ function SetRow({
 }: {
   index: number;
   set: SetDraft;
+  type: ExerciseType;
   placeholderWeight: string;
   placeholderReps: string;
+  placeholderDuration: string;
+  placeholderDistance: string;
   trackRpe: boolean;
   exerciseName: string;
   onChange: (patch: Partial<SetDraft>) => void;
   onToggleDone: () => void;
 }) {
   const cell = "h-12 px-2 text-center text-base tabular-nums";
+  const spec = TYPE_SPECS[type];
+  const label = `${exerciseName} set ${index + 1}`;
+  const weightWords = spec.weightMeaning === "added" ? "added weight in kilograms" : spec.weightMeaning === "assistance" ? "assistance in kilograms" : "weight in kilograms";
+  const boxes = spec.fields.length + (trackRpe && spec.fields.includes("reps") ? 1 : 0);
   return (
-    <li className={cn("grid items-center gap-2", trackRpe ? "grid-cols-[2.25rem_1fr_1fr_3.75rem_3rem]" : "grid-cols-[2.25rem_1fr_1fr_3rem]")}>
+    <li className={cn("grid items-center gap-2", boxes === 1 ? "grid-cols-[2.25rem_1fr_3rem]" : boxes === 2 ? "grid-cols-[2.25rem_1fr_1fr_3rem]" : "grid-cols-[2.25rem_1fr_1fr_3.75rem_3rem]")}>
       <button
         type="button"
         onClick={() => onChange({ warmup: !set.warmup })}
@@ -181,16 +198,13 @@ function SetRow({
       >
         {set.warmup ? "W" : index + 1}
       </button>
-      <Input
-        value={set.weight}
-        onChange={(e) => onChange({ weight: e.target.value })}
-        inputMode="decimal"
-        placeholder={placeholderWeight || "kg"}
-        aria-label={`${exerciseName} set ${index + 1} weight in kilograms`}
-        className={cell}
-      />
-      <Input value={set.reps} onChange={(e) => onChange({ reps: e.target.value })} inputMode="numeric" placeholder={placeholderReps || "reps"} aria-label={`${exerciseName} set ${index + 1} reps`} className={cell} />
-      {trackRpe ? <Input value={set.rpe} onChange={(e) => onChange({ rpe: e.target.value })} inputMode="decimal" placeholder="RPE" aria-label={`${exerciseName} set ${index + 1} RPE`} className={cell} /> : null}
+      {spec.fields.map((field) => {
+        if (field === "weight") return <Input key={field} value={set.weight} onChange={(e) => onChange({ weight: e.target.value })} inputMode="decimal" placeholder={placeholderWeight || spec.weightLabel || "kg"} aria-label={`${label} ${weightWords}`} className={cell} />;
+        if (field === "reps") return <Input key={field} value={set.reps} onChange={(e) => onChange({ reps: e.target.value })} inputMode="numeric" placeholder={placeholderReps || "reps"} aria-label={`${label} reps`} className={cell} />;
+        if (field === "duration") return <Input key={field} value={set.duration} onChange={(e) => onChange({ duration: e.target.value })} inputMode="numeric" placeholder={placeholderDuration || "m:ss"} aria-label={`${label} time, minutes and seconds`} className={cell} />;
+        return <Input key={field} value={set.distance} onChange={(e) => onChange({ distance: e.target.value })} inputMode="decimal" placeholder={placeholderDistance || "km"} aria-label={`${label} distance in kilometres`} className={cell} />;
+      })}
+      {trackRpe && spec.fields.includes("reps") ? <Input value={set.rpe} onChange={(e) => onChange({ rpe: e.target.value })} inputMode="decimal" placeholder="RPE" aria-label={`${label} RPE`} className={cell} /> : null}
       <Button
         type="button"
         onClick={onToggleDone}
@@ -266,6 +280,7 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
   const [openKey, setOpenKey] = useState<string | null>(() => data.exercises[0]?.key ?? null);
   const [rest, setRest] = useState<{ endsAt: number } | null>(null);
   const [picker, setPicker] = useState(false);
+  const [sheet, setSheet] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<FinishedWorkout | null>(null);
   const [saving, startSaving] = useTransition();
@@ -284,7 +299,7 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
 
   const loggedSets = draft.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
 
-  function toggleDone(ei: number, si: number, placeholders: { weight: string; reps: string }) {
+  function toggleDone(ei: number, si: number, placeholders: { weight: string; reps: string; duration: string; distance: string }) {
     const ex = draft.exercises[ei];
     const becomingDone = !ex.sets[si].done;
     update((d) => {
@@ -294,6 +309,8 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
         // Tapping the tick accepts the suggestion shown in the grey placeholders.
         if (s.weight.trim() === "" && parseNumber(placeholders.weight) !== null) s.weight = placeholders.weight;
         if (s.reps.trim() === "" && firstInt(placeholders.reps) !== null) s.reps = String(firstInt(placeholders.reps));
+        if (s.duration.trim() === "" && parseDuration(placeholders.duration) !== null) s.duration = placeholders.duration;
+        if (s.distance.trim() === "" && parseNumber(placeholders.distance) !== null) s.distance = placeholders.distance;
       }
     });
     if (becomingDone && !ex.sets[si].warmup) {
@@ -312,10 +329,14 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
           program_exercise_id: e.programExerciseId,
           position,
           set_number: i + 1,
-          reps: parseNumber(s.reps) === null ? null : Math.round(parseNumber(s.reps) as number),
-          weight_kg: parseNumber(s.weight),
-          rpe: draft.trackRpe ? parseNumber(s.rpe) : null,
+          // Only the boxes this kind of exercise shows are sent; the others stay empty.
+          reps: TYPE_SPECS[e.exerciseType].fields.includes("reps") && parseNumber(s.reps) !== null ? Math.round(parseNumber(s.reps) as number) : null,
+          weight_kg: TYPE_SPECS[e.exerciseType].fields.includes("weight") ? parseNumber(s.weight) : null,
+          rpe: draft.trackRpe && TYPE_SPECS[e.exerciseType].fields.includes("reps") ? parseNumber(s.rpe) : null,
           is_warmup: s.warmup,
+          set_type: s.warmup ? ("warmup" as const) : ("normal" as const),
+          duration_seconds: TYPE_SPECS[e.exerciseType].fields.includes("duration") ? parseDuration(s.duration) : null,
+          distance_m: TYPE_SPECS[e.exerciseType].fields.includes("distance") ? parseKm(s.distance) : null,
           note: "",
         })),
     );
@@ -340,11 +361,7 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
     });
   }
 
-  const catalogGroups = useMemo(() => {
-    const map = new Map<string, LoggerData["catalog"]>();
-    for (const e of data.catalog) map.set(e.muscle_group, [...(map.get(e.muscle_group) ?? []), e]);
-    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [data.catalog]);
+  const pickerList = useMemo<PickerExercise[]>(() => data.catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, owner_coach_id: e.source === "coach" ? "coach" : null })), [data.catalog]);
 
   function addExercise(id: string) {
     const info = data.catalog.find((e) => e.id === id);
@@ -356,6 +373,7 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
         exerciseId: id,
         name: info.name,
         equipment: info.equipment,
+        exerciseType: info.exercise_type,
         programExerciseId: null,
         targetSets: 3,
         targetReps: "",
@@ -397,7 +415,7 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
         {draft.exercises.map((ex, ei) => {
           const open = openKey === ex.key;
           const doneCount = ex.sets.filter((s) => s.done).length;
-          const lastSummary = ex.last ? summariseLast(ex.last) : "";
+          const lastSummary = ex.last ? summariseLast(ex.last, ex.exerciseType) : "";
           const lastWorking = ex.last ? ex.last.sets.filter((s) => !s.isWarmup) : [];
           return (
             <li key={ex.key} className="rounded-2xl border bg-card">
@@ -423,6 +441,9 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
 
               {open ? (
                 <div className="grid gap-3 border-t px-4 pb-4 pt-3">
+                  <Button type="button" variant="ghost" size="sm" className="w-fit -ml-2" onClick={() => setSheet({ id: ex.exerciseId, name: ex.name })}>
+                    About {ex.name}: steps, history and records
+                  </Button>
                   {ex.notes ? <p className="rounded-lg bg-muted p-3 text-sm">{ex.notes}</p> : null}
                   {ex.cues || ex.videoUrl ? (
                     <div className="grid gap-1.5 rounded-lg border p-3 text-sm">
@@ -449,17 +470,23 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
                       const last = lastWorking[si] ?? lastWorking[lastWorking.length - 1];
                       const placeholderWeight = last?.weightKg ? String(last.weightKg) : ex.targetLoadKg ? String(ex.targetLoadKg) : "";
                       const placeholderReps = last?.reps != null ? String(last.reps) : ex.targetReps;
+                      // For a timed exercise the plan's "reps" box holds the time ("45", "1:00"); the last session's own values win.
+                      const placeholderDuration = last?.durationSeconds ? formatDuration(last.durationSeconds) : parseDuration(ex.targetReps) !== null && TYPE_SPECS[ex.exerciseType].fields.includes("duration") ? ex.targetReps : "";
+                      const placeholderDistance = last?.distanceM ? String(last.distanceM / 1000) : "";
                       return (
                         <SetRow
                           key={s.id}
                           index={si}
                           set={s}
+                          type={ex.exerciseType}
                           trackRpe={draft.trackRpe}
                           exerciseName={ex.name}
                           placeholderWeight={placeholderWeight}
                           placeholderReps={placeholderReps}
+                          placeholderDuration={placeholderDuration}
+                          placeholderDistance={placeholderDistance}
                           onChange={(patch) => update((d) => void Object.assign(d.exercises[ei].sets[si], patch))}
-                          onToggleDone={() => toggleDone(ei, si, { weight: placeholderWeight, reps: placeholderReps })}
+                          onToggleDone={() => toggleDone(ei, si, { weight: placeholderWeight, reps: placeholderReps, duration: placeholderDuration, distance: placeholderDistance })}
                         />
                       );
                     })}
@@ -541,23 +568,17 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
         />
       ) : null}
 
-      <CommandDialog open={picker} onOpenChange={setPicker} title="Add exercise" description="Search the exercise library">
-        <Command>
-          <CommandInput placeholder="Search exercises…" />
-          <CommandList>
-            <CommandEmpty>No exercise found.</CommandEmpty>
-            {catalogGroups.map(([muscle, items]) => (
-              <CommandGroup key={muscle} heading={pretty(muscle)}>
-                {items.map((e) => (
-                  <CommandItem key={e.id} value={`${e.name} ${muscle} ${e.equipment}`} onSelect={() => addExercise(e.id)} className="min-h-11">
-                    {e.name}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ))}
-          </CommandList>
-        </Command>
-      </CommandDialog>
+      <ExercisePicker
+        open={picker}
+        onOpenChange={setPicker}
+        exercises={pickerList}
+        recentIds={data.recentExerciseIds}
+        favouriteIds={data.favouriteExerciseIds}
+        role="client"
+        coachName={data.coachName}
+        onPick={(e) => addExercise(e.id)}
+      />
+      <ExerciseSheet exerciseId={sheet?.id ?? null} name={sheet?.name} open={sheet !== null} onOpenChange={(o) => !o && setSheet(null)} />
 
       {result ? (
         <Celebration

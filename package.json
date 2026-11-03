@@ -19,7 +19,9 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "job:daily": "tsx --env-file=.env.local scripts/run-daily-job.ts",
     "jobs:daily": "npm run job:daily",
-    "check:bundle": "tsx scripts/check-bundle-secrets.ts"
+    "check:bundle": "tsx scripts/check-bundle-secrets.ts",
+    "import:exercises": "tsx --env-file=.env.local scripts/import-exercises.ts",
+    "ui:shots": "tsx --env-file=.env.local scripts/ui-shots.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.3.0",

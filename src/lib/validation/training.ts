@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Constants } from "@/lib/db/types";
+import { EXERCISE_TYPES } from "@/lib/training/exercise-types";
 import { emptyToUndefined, optionalText, requiredText, uuidField, ymdField } from "./common";
 
 const muscleGroup = z.enum(Constants.public.Enums.muscle_group);
@@ -12,15 +13,34 @@ const httpsUrl = z
   .max(300, "That link is too long")
   .refine((v) => /^https:\/\/\S+$/i.test(v), "Use a full https:// link");
 
+export const exerciseType = z.enum(EXERCISE_TYPES, { error: "Choose how this exercise is logged" });
+
 export const createExerciseSchema = z.object({
   name: requiredText(80, "Name"),
   muscle_group: muscleGroup,
   equipment: equipment.default("other"),
+  // Every custom exercise says how it is logged; there is no default to forget.
+  exercise_type: exerciseType,
   instructions: optionalText(2000),
   video_url: z.preprocess(emptyToUndefined, httpsUrl.optional()),
 });
 
 export const updateExerciseSchema = createExerciseSchema.extend({ id: uuidField });
+
+export const requestExerciseSchema = z.object({
+  name: requiredText(80, "Exercise name"),
+  note: optionalText(500),
+});
+
+export const favouriteExerciseSchema = z.object({ exercise_id: uuidField, on: z.boolean() });
+
+export const exerciseDetailSchema = z.object({ exercise_id: uuidField, client_id: uuidField.optional() });
+
+export const coachNoteSchema = z.object({
+  exercise_id: uuidField,
+  cues: optionalText(2000),
+  video_url: z.preprocess(emptyToUndefined, httpsUrl.optional()),
+});
 
 export const archiveExerciseSchema = z.object({
   id: uuidField,
@@ -114,15 +134,22 @@ export const startSessionSchema = z.object({
 
 const nullableNumber = (min: number, max: number) => z.number().min(min).max(max).nullable();
 
+export const SET_TYPES = ["normal", "warmup", "drop", "failure"] as const;
+
 export const workoutSetSchema = z.object({
   exercise_id: uuidField,
   program_exercise_id: uuidField.nullable(),
   position: z.number().int().min(0).max(99),
   set_number: z.number().int().min(1).max(100),
   reps: z.number().int().min(0).max(500).nullable(),
+  /** The load; for a weighted bodyweight exercise the ADDED load, for an assisted one the ASSISTANCE. */
   weight_kg: nullableNumber(0, 1000),
   rpe: nullableNumber(1, 10),
   is_warmup: z.boolean(),
+  /** Older drafts do not have these; they read as a normal set with no time or distance. */
+  set_type: z.enum(SET_TYPES).default("normal"),
+  duration_seconds: z.number().int().min(0).max(86_400).nullable().default(null),
+  distance_m: nullableNumber(0, 999_000).default(null),
   note: z.string().trim().max(300),
 });
 

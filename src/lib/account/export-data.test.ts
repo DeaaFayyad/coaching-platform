@@ -62,6 +62,10 @@ const data = (): Record<string, Row[]> => ({
     { id: "b2", client_id: "c-2", weight_kg: 99 },
   ],
   daily_logs: [{ id: "d1", client_id: "c-1", note: '=HYPERLINK("http://evil")' }],
+  exercise_favourites: [
+    { profile_id: "u-1", exercise_id: "e-squat" },
+    { profile_id: "u-2", exercise_id: "e-secret" },
+  ],
   progress_photos: [{ id: "11111111-aaaa", client_id: "c-1", storage_path: "c-1/front.jpg", taken_on: "2026-10-01", pose: "front" }],
   messages: [
     { id: "22222222-bbbb", client_id: "c-1", body: "hi", attachment_path: "c-1/m.jpg", created_at: "2026-10-02T00:00:00Z" },
@@ -109,10 +113,17 @@ describe("buildClientExport", () => {
     expect(json.tables.body_metrics.map((r: Row) => r.id)).toEqual(["b1"]);
     expect(json.tables.programs.map((r: Row) => r.id)).toEqual(["p1"]);
     expect(json.tables.program_weeks.map((r: Row) => r.id)).toEqual(["w1"]);
-    const unscoped = queries.filter((q) => !["client_id=c-1", "id=c-1", "id=u-1"].includes(q.filter) && !/^(program_id|plan_id) in \d+$/.test(q.filter));
+    const unscoped = queries.filter((q) => !["client_id=c-1", "id=c-1", "id=u-1", "profile_id=u-1"].includes(q.filter) && !/^(program_id|plan_id) in \d+$/.test(q.filter));
     expect(unscoped).toEqual([]);
     // child tables are only asked about when there is a parent to ask about
     expect(queries.filter((q) => q.table === "meal_plan_days")).toEqual([]);
+  });
+
+  it("includes the exercises they starred, and nobody else's stars", async () => {
+    const { db } = fakeDb(data(), photos);
+    const json = JSON.parse(text(readZip((await buildClientExport(db, ME, "u-1", NOW)).zip), "data.json"));
+    expect(json.tables.exercise_favourites.map((r: Row) => r.exercise_id)).toEqual(["e-squat"]);
+    expect(JSON.stringify(json)).not.toContain("e-secret");
   });
 
   it("includes everything the client wrote in the honest check-in tables, private notes too, and nobody else's", async () => {

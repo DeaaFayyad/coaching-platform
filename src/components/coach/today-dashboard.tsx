@@ -4,6 +4,7 @@ import { AiLabel } from "@/components/ai/ai-bits";
 import { ExplainRiskButton } from "@/components/ai/explain-risk-button";
 import { AddClientDialog } from "@/components/coach/add-client-dialog";
 import { CelebrateCard } from "@/components/coach/celebrate-card";
+import { StatTile } from "@/components/ds/stat-tile";
 import { RecapsDueCard } from "@/components/coach/recaps-due-card";
 import { FlagBadge, ReviewBadge } from "@/components/coach/review-badge";
 import { ThemeTags } from "@/components/coach/theme-tags";
@@ -136,20 +137,13 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
             </Card>
           ) : null}
 
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="At a glance">
             {stats.map((s) => (
-              <Link key={s.label} href={s.href} className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                <Card className="h-full transition-colors hover:bg-muted/50">
-                  <CardContent className="grid gap-1 pt-4">
-                    <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                      <s.icon className="size-4" aria-hidden /> {s.label}
-                    </dt>
-                    <dd className="text-3xl font-semibold tabular-nums">{s.value}</dd>
-                  </CardContent>
-                </Card>
-              </Link>
+              <li key={s.label}>
+                <StatTile label={s.label} value={s.value} icon={s.icon} href={s.href} />
+              </li>
             ))}
-          </dl>
+          </ul>
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Card className="lg:col-span-2">

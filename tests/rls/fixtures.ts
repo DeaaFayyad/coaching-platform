@@ -156,6 +156,8 @@ export const F = {
   shareA1: id(1081),
   evA1: id(1091),
   evB1: id(1092),
+  exReqA: id(1101),
+  exReqB: id(1102),
 } as const;
 
 /** What a form looks like once frozen into a check-in. */
@@ -454,6 +456,13 @@ async function seedAi(db: PGlite): Promise<void> {
       ('${F.recapB1}', '${F.clientB1}', '${F.coachB}', 30, current_date - 30, current_date, '{"sessions":9}', '', 'released', now());
 
     insert into public.recap_shares (id, recap_id, client_id) values ('${F.shareA1}', '${F.recapA1r}', '${F.clientA1}');
+
+    insert into public.exercise_import_map (source, external_id, exercise_id) values ('free-exercise-db', 'Test_Global_Move', '${F.exGlobal}');
+    insert into public.exercise_favourites (profile_id, exercise_id) values ('${F.a1}', '${F.exGlobal}'), ('${F.coachA}', '${F.exGlobal}');
+    insert into public.exercise_coach_notes (coach_id, exercise_id, cues, video_url) values ('${F.coachA}', '${F.exGlobal}', 'Brace first, then lower', 'https://youtu.be/example');
+    insert into public.exercise_requests (id, coach_id, name, note) values
+      ('${F.exReqA}', '${F.coachA}', 'Cable Face Pull Variation', 'Please add'),
+      ('${F.exReqB}', '${F.coachB}', 'Landmine Row', '');
 
     insert into public.analytics_events (id, user_id, client_id, name) values
       ('${F.evA1}', '${F.a1}', '${F.clientA1}', 'hub_viewed'),

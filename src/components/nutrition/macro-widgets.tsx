@@ -1,39 +1,25 @@
+import { ProgressRing } from "@/components/ds/progress-ring";
 import { cn } from "@/lib/utils";
 
 const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 0 });
 
 /**
- * Calorie ring: eaten against the target. Pure SVG, no chart library. Going past the target is information, never an
- * error: the ring keeps its colour and the centre says "above target" (D-144).
+ * Calorie ring: eaten against the target. Going past the target is information, never an error: the ring keeps its colour and
+ * the centre says "above target" (D-146). Built on the design system's ProgressRing.
  */
 export function CalorieRing({ eaten, target, size = 148 }: { eaten: number; target: number | null; size?: number }) {
-  const stroke = 12;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const ratio = target && target > 0 ? Math.min(eaten / target, 1) : 0;
   const left = target === null ? null : Math.round(target - eaten);
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={target === null ? `${nf.format(eaten)} calories eaten` : `${nf.format(eaten)} of ${nf.format(target)} calories eaten`}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-muted" />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - ratio)}
-          className={cn("transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none", "text-primary")}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-2xl font-semibold tabular-nums">{left === null ? nf.format(eaten) : nf.format(Math.abs(left))}</span>
-        <span className="text-xs text-muted-foreground">{left === null ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal above target"}</span>
-      </div>
-    </div>
+    <ProgressRing
+      value={eaten}
+      max={target}
+      size={size}
+      stroke={12}
+      label={target === null ? `${nf.format(eaten)} calories eaten` : `${nf.format(eaten)} of ${nf.format(target)} calories eaten`}
+    >
+      <span className="text-2xl font-semibold tabular-nums">{left === null ? nf.format(eaten) : nf.format(Math.abs(left))}</span>
+      <span className="text-xs text-muted-foreground">{left === null ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal above target"}</span>
+    </ProgressRing>
   );
 }
 

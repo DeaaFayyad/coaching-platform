@@ -23,7 +23,7 @@ Do these in order. Each step says what you should see, so you know it worked. Th
    * **Slipping:** `olivia.demo@example.com` and `noah.demo@example.com`.
    * **Honest check-ins and the hub (new):** as Mia, open *Progress* (the hub: then vs now, wins, strength, weekly consistency, journey), *Today → Log today* (ten seconds; try "Off day" and "Just for me"), and *Today → Notes for my coach*. As the coach, open Olivia's page: *Notes from Olivia* shows what she shared and nothing she kept to herself; *Inbox → any check-in* shows *{Name}'s week* (patterns the rules found, and "worth a conversation"); *Today* has *Milestones to celebrate* and *Recaps due* (open one, release it, then see it as the client); *Engagement* is the coach-only usage page.
    * **Not joined yet:** open the invite link the seed printed in a private window to try the invite flow as Sam Rivera.
-8. **Optional:** a look at the new screens with made-up data and no database: set `ENABLE_DEV_PREVIEWS=1` in `.env.local`, then open `/dev/hub` (try `?story=quiet&viewer=coach`) and `/dev/honest` (a 404 in production builds). `AI_PROVIDER=mock` for the offline AI demo (section 6), `PERF_LOG=1` to see each database request in the server log, `npx playwright install chromium && npm run test:e2e` for the smoke tests (section 8).
+8. **Optional:** the full exercise library (105 built-ins become about 915): `npm run import:exercises -- --dry-run`, then `npm run import:exercises` (text only; read `docs/exercise-data.md` first). And a look at the new screens with made-up data and no database: set `ENABLE_DEV_PREVIEWS=1` in `.env.local`, then open `/dev/hub` (try `?story=quiet&viewer=coach`), `/dev/honest`, `/dev/dashboard` (the coach's Today), `/dev/design` (every design-system part, light and dark; `?brand=%232563eb` tries another coach's colour) and `/dev/exercises` (the exercise picker and set rows) (all 404 in production builds). `AI_PROVIDER=mock` for the offline AI demo (section 6), `PERF_LOG=1` to see each database request in the server log, `npx playwright install chromium && npm run test:e2e` for the smoke tests (section 8).
 
 ## Quick start (about 10 minutes)
 
@@ -179,6 +179,8 @@ Where you'll see it:
 | `npm run db:types` | regenerate `src/lib/db/types.ts` from the migrations (CI checks it is in sync) |
 | `npm run seed` | demo data (idempotent; checks that every area has data) |
 | `npm run seed:reset` | remove the demo people and everything under them, then seed from scratch |
+| `npm run import:exercises` | add the open exercise library (876 exercises, text only by default; `-- --dry-run` first; see `docs/exercise-data.md`) |
+| `npm run ui:shots` | screenshots at phone and desktop width, plus an accessibility check, into `docs/ui/<set>/` (`-- --set before`, `-- --auth` for the signed-in screens) |
 | `npm run job:daily` | run the daily job on a running app and print what it did (needs `CRON_SECRET`; `jobs:daily` also works) |
 
 ## How security works
