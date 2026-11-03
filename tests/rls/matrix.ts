@@ -1698,4 +1698,114 @@ export const matrix: Record<string, TableSpec> = {
       { actor: "coachA", sql: `delete from public.request_suggestions where client_id = ${q(F.clientA1)}`, note: "and can bring it back" },
     ],
   },
+
+  // ------------------------------------------------------------------------------------------
+  // v3 Part 6 extras
+  session_reactions: {
+    cls: "SPECIAL",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a2", sql: `insert into public.session_reactions (client_id, session_id, author_id, author_role, reaction) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.a2)}, 'client', 'clap')`, note: "another client cannot react to this workout" },
+      { actor: "coachB", sql: `insert into public.session_reactions (client_id, session_id, author_id, author_role, reaction) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachB)}, 'coach', 'clap')`, note: "another coach cannot either" },
+      { actor: "coachA", sql: `insert into public.session_reactions (client_id, session_id, author_id, author_role, reaction) values (${q(F.clientB1)}, ${q(F.sessB1)}, ${q(F.coachA)}, 'coach', 'clap')`, note: "a coach cannot react to another coach's client" },
+      { actor: "coachA", sql: `insert into public.session_reactions (client_id, session_id, author_id, author_role, reaction) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachB)}, 'coach', 'clap')`, note: "cannot react as someone else" },
+      { actor: "a1", sql: `insert into public.session_reactions (client_id, session_id, author_id, author_role, reaction) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.a1)}, 'coach', 'clap')`, note: "the role must be the person's real role" },
+      { actor: "coachA", sql: `insert into public.session_reactions (client_id, session_id, author_id, author_role, reaction) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachA)}, 'coach', 'skull')`, note: "only the fixed reactions" },
+      { actor: "coachA", sql: `insert into public.session_reactions (client_id, session_id, author_id, author_role, reaction) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachA)}, 'coach', 'fire')`, note: "the same reaction twice is one reaction" },
+      { actor: "a1", sql: `delete from public.session_reactions where id = ${q(F.reactA1)}`, note: "a client cannot remove the coach's reaction" },
+      { actor: "coachA", sql: `update public.session_reactions set reaction = 'clap' where id = ${q(F.reactA1)}`, note: "reactions are not edited" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.session_reactions (client_id, session_id, author_id, author_role, reaction) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachA)}, 'coach', 'clap')`, note: "a coach reacts to their client's workout" },
+      { actor: "a1", sql: `insert into public.session_reactions (client_id, session_id, author_id, author_role, reaction) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.a1)}, 'client', 'thumbs_up')`, note: "the client reacts back" },
+      { actor: "coachA", sql: `delete from public.session_reactions where id = ${q(F.reactA1)}`, note: "a coach takes their own reaction back" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  session_comments: {
+    cls: "SPECIAL",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a2", sql: `insert into public.session_comments (client_id, session_id, author_id, author_role, body) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.a2)}, 'client', 'Not my workout')`, note: "another client cannot comment" },
+      { actor: "coachB", sql: `insert into public.session_comments (client_id, session_id, author_id, author_role, body) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachB)}, 'coach', 'Not my client')`, note: "another coach cannot comment" },
+      { actor: "coachA", sql: `insert into public.session_comments (client_id, session_id, author_id, author_role, body) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachB)}, 'coach', 'As someone else')`, note: "cannot comment as someone else" },
+      { actor: "coachA", sql: `insert into public.session_comments (client_id, session_id, author_id, author_role, body) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachA)}, 'client', 'Pretending')`, note: "the role must be real" },
+      { actor: "coachA", sql: `insert into public.session_comments (client_id, session_id, author_id, author_role, body) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachA)}, 'coach', '   ')`, note: "a comment says something" },
+      { actor: "coachA", sql: `insert into public.session_comments (client_id, session_id, author_id, author_role, body) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachA)}, 'coach', ${q("x".repeat(501))})`, note: "and stays short" },
+      { actor: "a1", sql: `delete from public.session_comments where id = ${q(F.scmA1)}`, note: "a client cannot delete the coach's comment" },
+      { actor: "a1", sql: `update public.session_comments set body = 'rewritten' where id = ${q(F.scmA1)}`, note: "comments are not edited" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.session_comments (client_id, session_id, author_id, author_role, body) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.coachA)}, 'coach', 'Lovely pace on the last set')`, note: "a coach comments on a workout" },
+      { actor: "a1", sql: `insert into public.session_comments (client_id, session_id, author_id, author_role, body) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.a1)}, 'client', 'Thanks, felt good')`, note: "the client replies" },
+      { actor: "coachA", sql: `delete from public.session_comments where id = ${q(F.scmA1)}`, note: "a coach removes their own comment" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  progression_decisions: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `client_id = ${q(F.clientA1)}`, expect: "some" },
+      { actor: "coachA", where: `client_id = ${q(F.clientB1)}`, expect: "none" },
+      { actor: "coachB", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+      { actor: "a1", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+      { actor: "b1", where: `client_id = ${q(F.clientB1)}`, expect: "none" },
+      { actor: "stranger", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+      { actor: "anon", where: `client_id = ${q(F.clientA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.progression_decisions (coach_id, client_id, key, decision) values (${q(F.coachA)}, ${q(F.clientA1)}, 'x', 'approved')`, note: "a client has no part in it" },
+      { actor: "coachB", sql: `insert into public.progression_decisions (coach_id, client_id, key, decision) values (${q(F.coachB)}, ${q(F.clientA1)}, 'x', 'approved')`, note: "another coach cannot act on someone else's client" },
+      { actor: "coachA", sql: `insert into public.progression_decisions (coach_id, client_id, key, decision) values (${q(F.coachB)}, ${q(F.clientA1)}, 'x', 'approved')`, note: "or in another coach's name" },
+      { actor: "coachA", sql: `insert into public.progression_decisions (coach_id, client_id, key, decision) values (${q(F.coachA)}, ${q(F.clientA1)}, 'x', 'auto_applied')`, note: "only ever approved or dismissed by the coach" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.progression_decisions (coach_id, client_id, key, decision) values (${q(F.coachA)}, ${q(F.clientA2)}, 'ex-a:60', 'approved')`, note: "a coach approves a suggestion" },
+      { actor: "coachA", sql: `delete from public.progression_decisions where client_id = ${q(F.clientA1)}`, note: "and can bring one back" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  request_submission_notes: {
+    cls: "SPECIAL",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a1", sql: `insert into public.request_submission_notes (submission_id, client_id, author_id, at_seconds, body) values (${q(F.subA1v)}, ${q(F.clientA1)}, ${q(F.a1)}, 4, 'Own video')`, note: "a client does not annotate their own video" },
+      { actor: "coachB", sql: `insert into public.request_submission_notes (submission_id, client_id, author_id, at_seconds, body) values (${q(F.subA1v)}, ${q(F.clientA1)}, ${q(F.coachB)}, 4, 'Not my client')`, note: "another coach cannot" },
+      { actor: "coachA", sql: `insert into public.request_submission_notes (submission_id, client_id, author_id, at_seconds, body) values (${q(F.subA1v)}, ${q(F.clientA1)}, ${q(F.coachB)}, 4, 'As someone else')`, note: "cannot write as someone else" },
+      { actor: "coachA", sql: `insert into public.request_submission_notes (submission_id, client_id, author_id, at_seconds, body) values (${q(F.subA1)}, ${q(F.clientA1)}, ${q(F.coachA)}, 4, 'On a photo')`, note: "notes belong to videos" },
+      { actor: "coachA", sql: `insert into public.request_submission_notes (submission_id, client_id, author_id, at_seconds, body) values (${q(F.subA1p)}, ${q(F.clientA1)}, ${q(F.coachA)}, 4, 'Unfinished upload')`, note: "and to finished ones" },
+      { actor: "coachA", sql: `insert into public.request_submission_notes (submission_id, client_id, author_id, at_seconds, body) values (${q(F.subA1v)}, ${q(F.clientA2)}, ${q(F.coachA)}, 4, 'Wrong client')`, note: "the client must be the video's own" },
+      { actor: "coachA", sql: `insert into public.request_submission_notes (submission_id, client_id, author_id, at_seconds, body) values (${q(F.subA1v)}, ${q(F.clientA1)}, ${q(F.coachA)}, 601, 'Past the end')`, note: "a moment within a video" },
+      { actor: "coachA", sql: `insert into public.request_submission_notes (submission_id, client_id, author_id, at_seconds, body) values (${q(F.subA1v)}, ${q(F.clientA1)}, ${q(F.coachA)}, 4, '')`, note: "a note says something" },
+      { actor: "a1", sql: `delete from public.request_submission_notes where id = ${q(F.rsnA1)}`, note: "a client cannot delete the coach's note" },
+      { actor: "coachA", sql: `update public.request_submission_notes set body = 'rewritten' where id = ${q(F.rsnA1)}`, note: "notes are not edited" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.request_submission_notes (submission_id, client_id, author_id, at_seconds, body) values (${q(F.subA1v)}, ${q(F.clientA1)}, ${q(F.coachA)}, 12.5, 'Bar drifts forward here')`, note: "a coach notes a moment in the video" },
+      { actor: "coachA", sql: `delete from public.request_submission_notes where id = ${q(F.rsnA1)}`, note: "and removes it" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  readiness_checks: {
+    cls: "SPECIAL",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a1", sql: `insert into public.readiness_checks (client_id, check_date, sleep, soreness, energy) values (${q(F.clientA2)}, current_date - 1, 2, 2, 2)`, note: "cannot check in for another client" },
+      { actor: "coachA", sql: `insert into public.readiness_checks (client_id, check_date, sleep, soreness, energy) values (${q(F.clientA1)}, current_date - 1, 2, 2, 2)`, note: "a coach cannot answer for a client" },
+      { actor: "a1", sql: `insert into public.readiness_checks (client_id, check_date, sleep, soreness, energy) values (${q(F.clientA1)}, current_date - 1, 4, 2, 2)`, note: "each answer is one of three" },
+      { actor: "a1", sql: `insert into public.readiness_checks (client_id, check_date, sleep, soreness, energy) values (${q(F.clientA1)}, current_date, 2, 2, 2)`, note: "one check a day (change it instead)" },
+      { actor: "a1", sql: `update public.readiness_checks set energy = 1 where id = ${q(F.rdA2)}`, note: "cannot change another client's" },
+      { actor: "coachA", sql: `update public.readiness_checks set energy = 1 where id = ${q(F.rdA1)}`, note: "a coach reads it but cannot change it" },
+      { actor: "coachA", sql: `delete from public.readiness_checks where id = ${q(F.rdA1)}`, note: "or delete it" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.readiness_checks (client_id, check_date, sleep, soreness, energy) values (${q(F.clientA1)}, current_date - 1, 3, 2, 2)`, note: "a client taps three answers" },
+      { actor: "a1", sql: `update public.readiness_checks set energy = 2 where id = ${q(F.rdA1)}`, note: "and can change today's" },
+      { actor: "a1", sql: `delete from public.readiness_checks where id = ${q(F.rdA1)}`, note: "or take it back" },
+    ],
+  },
 };

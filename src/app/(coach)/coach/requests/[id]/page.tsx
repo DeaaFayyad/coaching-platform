@@ -84,7 +84,7 @@ export default async function RequestReviewPage({ params }: { params: Promise<{ 
         {submissions.length === 0 ? <p className="text-body text-muted-foreground">You&apos;ll get a notification when they send something.</p> : null}
         {submissions.map((s, i) => (
           <article key={s.id} className="grid gap-3 rounded-2xl border bg-card p-4" aria-label={i === 0 ? "Latest answer" : "Earlier answer"}>
-            <SubmissionBody s={s} timeZone={ctx.profile.timezone} />
+            <SubmissionBody s={s} timeZone={ctx.profile.timezone} canAnnotate />
             <ReviewLine s={s} who="Your review" />
             {i === 0 && (needsReview || (!s.verdict && r.status !== "closed")) ? <ReviewForm submissionId={s.id} /> : null}
           </article>

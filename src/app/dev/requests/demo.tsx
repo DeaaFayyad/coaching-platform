@@ -1,6 +1,7 @@
 "use client";
 
 import { FinishRequests, RequestChecklist, RequestPromptCard } from "@/components/client/requests/prompt-card";
+import { ProgressionPanel } from "@/components/coach/progression-panel";
 import { RequestForm, type RequestFormData } from "@/components/coach/requests/request-sheet";
 import type { ClientRequest } from "@/lib/requests/rules";
 
@@ -40,5 +41,19 @@ export function WorkoutDemo({ requests }: { requests: ClientRequest[] }) {
         <FinishRequests items={requests.slice(0, 2)} coachName="Sam Rivera" onNow={noop} onLater={noop} />
       </section>
     </div>
+  );
+}
+
+/** "Ready for a little more?" on a client's Training tab. */
+export function ProgressionDemo() {
+  return (
+    <ProgressionPanel
+      clientId="c1"
+      firstName="Mia"
+      suggestions={[
+        { key: "bench:62.5", exerciseId: "bench", name: "Barbell Bench Press", fromKg: 60, toKg: 62.5, reason: "Reached 10 reps on all 3 sets at 60 kg in each of their last two sessions." },
+        { key: "row:34", exerciseId: "row", name: "Dumbbell Row", fromKg: 32, toKg: 34, reason: "Reached 12 reps on all 3 sets at 32 kg in each of their last two sessions." },
+      ]}
+    />
   );
 }

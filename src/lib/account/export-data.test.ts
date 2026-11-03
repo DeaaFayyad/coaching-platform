@@ -165,6 +165,21 @@ describe("buildClientExport", () => {
     expect(zip.some((f) => f.name.startsWith("request-media/2026-10-05-rs-11111"))).toBe(true);
   });
 
+  it("includes the reactions and comments on their workouts, their video notes and their readiness taps, and nobody else's", async () => {
+    const d = data();
+    d.session_reactions = [{ id: "re-1", client_id: "c-1", reaction: "fire" }, { id: "re-2", client_id: "c-2", reaction: "clap" }];
+    d.session_comments = [{ id: "sc-1", client_id: "c-1", body: "Strong session" }, { id: "sc-2", client_id: "c-2", body: "Someone else's comment" }];
+    d.request_submission_notes = [{ id: "rn-1", client_id: "c-1", at_seconds: 8.5, body: "Hips rise first" }];
+    d.readiness_checks = [{ id: "rd-1", client_id: "c-1", sleep: 2, soreness: 1, energy: 3 }, { id: "rd-2", client_id: "c-2", sleep: 1, soreness: 1, energy: 1 }];
+    const { db } = fakeDb(d, photos);
+    const json = JSON.parse(text(readZip((await buildClientExport(db, ME, "u-1", NOW)).zip), "data.json"));
+    expect(json.tables.session_reactions.map((r: Row) => r.id)).toEqual(["re-1"]);
+    expect(json.tables.session_comments.map((r: Row) => r.id)).toEqual(["sc-1"]);
+    expect(json.tables.request_submission_notes.map((r: Row) => r.id)).toEqual(["rn-1"]);
+    expect(json.tables.readiness_checks.map((r: Row) => r.id)).toEqual(["rd-1"]);
+    expect(JSON.stringify(json)).not.toContain("Someone else");
+  });
+
   it("includes the exercises they starred, and nobody else's stars", async () => {
     const { db } = fakeDb(data(), photos);
     const json = JSON.parse(text(readZip((await buildClientExport(db, ME, "u-1", NOW)).zip), "data.json"));

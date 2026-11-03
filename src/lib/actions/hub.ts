@@ -19,7 +19,7 @@ async function subject(clientId?: string): Promise<{ clientId: string; role: "cl
 
 /** Main goal, headline metrics and the quick-log reminder. Either the client or their coach may set these. */
 export const savePreferences = jsonAction("savePreferences", savePreferencesSchema, async (input) => {
-  const { clientId } = await subject(input.client_id);
+  const { clientId, role } = await subject(input.client_id);
   const supabase = await supabaseServer();
   const patch = {
     client_id: clientId,
@@ -27,6 +27,8 @@ export const savePreferences = jsonAction("savePreferences", savePreferencesSche
     ...(input.headline_metrics !== undefined ? { headline_metrics: input.headline_metrics } : {}),
     ...(input.quick_log_time !== undefined ? { quick_log_time: input.quick_log_time } : {}),
     ...(input.quick_log_nudges !== undefined ? { quick_log_nudges: input.quick_log_nudges } : {}),
+    // A nudge to someone's phone is their own choice: a coach cannot turn it on for them.
+    ...(input.training_time_nudge !== undefined && role === "client" ? { training_time_nudge: input.training_time_nudge } : {}),
   };
   const { error } = await supabase.from("hub_preferences").upsert(patch, { onConflict: "client_id" });
   if (error) rethrowDb(error, "Those settings couldn't be saved.");

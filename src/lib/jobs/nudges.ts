@@ -1,5 +1,6 @@
 import { todayIn } from "@/lib/format/au";
 import { shouldNudge, sentToday } from "@/lib/honest/nudge";
+import { shouldNudgeTraining, usualTrainingMinutes } from "@/lib/honest/training-time";
 import { log } from "@/lib/logger";
 import { notify } from "@/lib/notifications/content";
 import { createNotification } from "@/lib/notifications/service";
@@ -62,3 +63,49 @@ export async function runNudgeJob(now: Date = new Date()): Promise<NudgeStats> {
   return { considered: clients.length, sent };
 }
 
+
+/**
+ * The opt-in nudge shortly before a client's usual training time (off until they turn it on in their settings). The usual time is
+ * worked out from when their own finished workouts began; someone with no regular pattern gets nothing. At most one a day, never to
+ * someone who has already started a workout today, never at night. Safe to run every hour, and twice.
+ */
+export async function runTrainingTimeNudges(now: Date = new Date()): Promise<NudgeStats> {
+  const admin = createAdminClient();
+  const optedIn = await admin.from("hub_preferences").select("client_id").eq("training_time_nudge", true).limit(10000);
+  if (optedIn.error) throw optedIn.error;
+  if (optedIn.data.length === 0) return { considered: 0, sent: 0 };
+  const ids = optedIn.data.map((p) => p.client_id);
+
+  const sinceSessions = new Date(now.getTime() - 56 * 86_400_000).toISOString();
+  const sinceNudges = new Date(now.getTime() - 20 * 3600_000).toISOString();
+  const clients = await admin.from("clients").select("id, profile_id").in("id", ids).eq("status", "active").not("profile_id", "is", null).limit(10000);
+  if (clients.error) throw clients.error;
+  const profileIds = clients.data.map((c) => c.profile_id as string);
+  if (profileIds.length === 0) return { considered: 0, sent: 0 };
+  const [profiles, sessions, nudges] = await Promise.all([
+    admin.from("profiles").select("id, timezone").in("id", profileIds).limit(10000),
+    admin.from("workout_sessions").select("client_id, started_at, performed_on, completed_at").in("client_id", clients.data.map((c) => c.id)).gte("started_at", sinceSessions).limit(50000),
+    admin.from("notifications").select("recipient_id").eq("type", "training_time_nudge").gte("created_at", sinceNudges).limit(20000),
+  ]);
+  if (profiles.error) throw profiles.error;
+  if (sessions.error) throw sessions.error;
+  if (nudges.error) throw nudges.error;
+
+  const tz = new Map(profiles.data.map((p) => [p.id, p.timezone]));
+  const nudged = new Set(nudges.data.map((n) => n.recipient_id));
+  const byClient = new Map<string, typeof sessions.data>();
+  for (const s of sessions.data) byClient.set(s.client_id, [...(byClient.get(s.client_id) ?? []), s]);
+
+  let sent = 0;
+  for (const c of clients.data) {
+    const profileId = c.profile_id as string;
+    const zone = tz.get(profileId) ?? "Australia/Sydney";
+    const mine = byClient.get(c.id) ?? [];
+    const today = todayIn(zone, now);
+    const usual = usualTrainingMinutes(mine.filter((s) => s.completed_at !== null).map((s) => s.started_at), zone);
+    const go = shouldNudgeTraining({ now, timeZone: zone, usualMinutes: usual, enabled: true, trainedToday: mine.some((s) => s.performed_on === today), sentToday: nudged.has(profileId) });
+    if (go && (await createNotification(profileId, notify.trainingTimeNudge()))) sent += 1;
+  }
+  log.info("job.training_time_nudges", { considered: clients.data.length, sent });
+  return { considered: clients.data.length, sent };
+}

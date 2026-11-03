@@ -71,12 +71,16 @@ export interface SubmissionView {
   reviewedAt: string | null;
   thumbUrl: string | null;
   url: string | null;
+  /** The coach's notes at moments of a video, in order. */
+  notes: { id: string; at: number; body: string }[];
 }
 
 async function submissionsFor(db: Db, requestId: string): Promise<SubmissionView[]> {
   const { data: rows, error } = await db.from("request_submissions").select("id, kind, body, value, unit, duration_seconds, created_at, status, verdict, review_comment, reviewed_at, storage_path, thumb_path").eq("request_id", requestId).order("created_at", { ascending: false }).limit(30);
   if (error) throw error;
   const paths = rows.flatMap((r) => [r.storage_path, r.thumb_path]).filter((p): p is string => !!p);
+  const noteRows = rows.length > 0 ? await db.from("request_submission_notes").select("id, submission_id, at_seconds, body").in("submission_id", rows.map((r) => r.id)).order("at_seconds").limit(300) : { data: [], error: null };
+  if (noteRows.error) throw noteRows.error;
   const urlOf = new Map<string, string>();
   if (paths.length > 0) {
     const { data: signed } = await db.storage.from(REQUEST_MEDIA_BUCKET).createSignedUrls(paths, MEDIA_LIMITS.signedUrlSeconds);
@@ -96,6 +100,7 @@ async function submissionsFor(db: Db, requestId: string): Promise<SubmissionView
     reviewedAt: r.reviewed_at,
     thumbUrl: (r.thumb_path ? urlOf.get(r.thumb_path) : undefined) ?? (r.kind === "photo" && r.storage_path ? urlOf.get(r.storage_path) : undefined) ?? null,
     url: r.storage_path ? (urlOf.get(r.storage_path) ?? null) : null,
+    notes: noteRows.data!.filter((n) => n.submission_id === r.id).map((n) => ({ id: n.id, at: Number(n.at_seconds), body: n.body })),
   }));
 }
 

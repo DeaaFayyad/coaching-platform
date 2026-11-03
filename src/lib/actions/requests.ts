@@ -14,8 +14,10 @@ import { createNotification } from "@/lib/notifications/service";
 import { TYPE_SPECS } from "@/lib/requests/spec";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import {
+  addVideoNoteSchema,
   beginRequestUploadSchema,
   createRequestsSchema,
+  deleteVideoNoteSchema,
   finishRequestUploadSchema,
   numberAnswerSchema,
   requestEventSchema,
@@ -284,4 +286,26 @@ export const loadRequestForm = jsonAction("loadRequestForm", z.object({}), async
     templates,
     clients: clients.data.map((c) => ({ id: c.id, name: c.full_name })),
   };
+});
+
+/** A coach's note at one moment of a client's form-check video. The client reads it with the rest of the review. */
+export const addVideoNote = jsonAction("addVideoNote", addVideoNoteSchema, async ({ submission_id, at_seconds, body }) => {
+  const ctx = await requireCoach();
+  const supabase = await supabaseServer();
+  const { data: sub } = await supabase.from("request_submissions").select("id, client_id, request_id").eq("id", submission_id).maybeSingle();
+  if (!sub) throw new UserError("That video wasn't found.");
+  const { data, error } = await supabase.from("request_submission_notes").insert({ submission_id, client_id: sub.client_id, author_id: ctx.user.id, at_seconds: Math.round(at_seconds * 10) / 10, body }).select("id, at_seconds, body").single();
+  if (error) rethrowDb(error, "You can't add a note to that.");
+  revalidatePath(`/coach/requests/${sub.request_id}`);
+  revalidatePath(`/client/requests/${sub.request_id}`);
+  return { id: data.id, at: Number(data.at_seconds), body: data.body };
+});
+
+export const deleteVideoNote = jsonAction("deleteVideoNote", deleteVideoNoteSchema, async ({ note_id }) => {
+  await requireCoach();
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.from("request_submission_notes").delete().eq("id", note_id).select("submission_id").maybeSingle();
+  if (error) rethrowDb(error);
+  if (!data) throw new UserError("That note wasn't found.");
+  return { id: note_id };
 });

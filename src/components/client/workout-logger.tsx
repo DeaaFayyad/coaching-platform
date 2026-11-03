@@ -8,6 +8,7 @@ import { Confetti } from "@/components/ds/confetti";
 import { StickyActionBar } from "@/components/ds/sticky-action-bar";
 import { FormMessage } from "@/components/shared/form-fields";
 import { AnswerSheet } from "@/components/client/requests/answer-panel";
+import { ReadinessCard } from "@/components/client/workout/readiness-card";
 import { FinishRequests, RequestChecklist, RequestPromptCard } from "@/components/client/requests/prompt-card";
 import { useWorkoutRequests } from "@/components/client/requests/use-workout-requests";
 import { ExercisePicker, type PickerExercise } from "@/components/training/exercise-picker";
@@ -16,6 +17,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { discardSession, finishWorkout, type FinishedWorkout } from "@/lib/actions/workouts";
+import type { Readiness } from "@/lib/readiness/spec";
 import type { ClientRequest } from "@/lib/requests/rules";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
 import type { LoggerData } from "@/lib/data/training";
@@ -198,7 +200,7 @@ interface SavePayload {
   sets: ReturnType<typeof draftToSaveSets>;
 }
 
-export default function WorkoutLogger({ data, media, requests, shownCounts, timeZone }: { data: LoggerData; media: SessionMediaView[]; requests: ClientRequest[]; shownCounts: Record<string, number>; timeZone: string }) {
+export default function WorkoutLogger({ data, media, requests, shownCounts, timeZone, readiness }: { data: LoggerData; media: SessionMediaView[]; requests: ClientRequest[]; shownCounts: Record<string, number>; timeZone: string; readiness: Readiness | null }) {
   const router = useRouter();
   const online = useOnline();
   const [draft, setDraft] = useState<Draft>(() => loadDraft(data));
@@ -438,6 +440,8 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
         {data.repeatOfTitle ? <p className="text-caption text-muted-foreground">Repeating {data.repeatOfTitle}. Last time&apos;s weights are your starting point.</p> : null}
         {data.completed ? <p className="text-caption text-muted-foreground">Editing a finished workout. Save to update it.</p> : null}
       </div>
+
+      {data.completed ? null : <ReadinessCard initial={readiness} />}
 
       {req.cardsAt("start").map((r) => (
         <RequestPromptCard key={r.id} request={r} coachName={data.coachName} lead={`${data.coachName.split(/\s+/)[0]} asked`} onNow={() => req.answer(r)} onLater={() => req.later(r.id)} onNotToday={() => req.silence(r.id)} />

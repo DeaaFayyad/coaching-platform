@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { RequestsCard } from "@/components/client/requests/requests-card";
 import { RequestRows } from "@/components/coach/requests/request-rows";
 import { ReviewLine, SubmissionBody } from "@/components/coach/requests/submission-view";
-import { Demo, WorkoutDemo } from "./demo";
+import { Demo, ProgressionDemo, WorkoutDemo } from "./demo";
 import type { CoachRequestItem, SubmissionView } from "@/lib/data/requests";
 import type { ClientRequest } from "@/lib/requests/rules";
 
@@ -19,9 +19,11 @@ const COACH_ROWS: CoachRequestItem[] = [
   { id: "3", clientId: "c1", clientName: "Mia Chen", type: "photo", title: "Post-workout pump photo", status: "reviewed", createdAt: "2026-10-20T00:00:00Z", updatedAt: "2026-10-22T00:00:00Z", dueKind: "no_rush", dueOn: null, exerciseLabel: "", submittedAt: "2026-10-21T00:00:00Z", cantCount: 0, lastReason: null },
 ];
 
+const VIDEO: SubmissionView = { id: "v1", kind: "video", body: "", value: null, unit: null, durationSeconds: 24, createdAt: "2026-11-02T01:00:00Z", status: "uploaded", verdict: null, reviewComment: "", reviewedAt: null, thumbUrl: null, url: "about:blank", notes: [{ id: "n1", at: 4.5, body: "Hips rise first here. Try driving the chest up." }, { id: "n2", at: 12, body: "Lovely depth on this rep." }] };
+
 const SUBS: SubmissionView[] = [
-  { id: "s1", kind: "text", body: "5 minutes on the bike, then bar-only squats and some hip circles.", value: null, unit: null, durationSeconds: null, createdAt: "2026-11-02T01:00:00Z", status: "uploaded", verdict: "redo", reviewComment: "Thanks! Could you film it from further back so I can see your feet?", reviewedAt: "2026-11-02T03:00:00Z", thumbUrl: null, url: null },
-  { id: "s2", kind: "number", body: "", value: 81.4, unit: "kg", durationSeconds: null, createdAt: "2026-11-02T01:00:00Z", status: "uploaded", verdict: "looks_good", reviewComment: "", reviewedAt: "2026-11-02T03:00:00Z", thumbUrl: null, url: null },
+  { id: "s1", kind: "text", body: "5 minutes on the bike, then bar-only squats and some hip circles.", value: null, unit: null, durationSeconds: null, createdAt: "2026-11-02T01:00:00Z", status: "uploaded", verdict: "redo", reviewComment: "Thanks! Could you film it from further back so I can see your feet?", reviewedAt: "2026-11-02T03:00:00Z", thumbUrl: null, url: null, notes: [] },
+  { id: "s2", kind: "number", body: "", value: 81.4, unit: "kg", durationSeconds: null, createdAt: "2026-11-02T01:00:00Z", status: "uploaded", verdict: "looks_good", reviewComment: "", reviewedAt: "2026-11-02T03:00:00Z", thumbUrl: null, url: null, notes: [] },
 ];
 
 /** The Coach Requests screens with made-up data and no database: the form, the lists, an answer and its review, the client's cards. */
@@ -41,6 +43,10 @@ export default async function RequestsPreview({ searchParams }: { searchParams: 
         <>
           <h1 className="text-title">Requests</h1>
           <RequestRows items={COACH_ROWS} />
+          <ProgressionDemo />
+          <section aria-label="A video with notes" className="grid gap-3 rounded-2xl border bg-card p-4">
+            <SubmissionBody s={VIDEO} timeZone="Australia/Sydney" canAnnotate />
+          </section>
           <section aria-labelledby="ans" className="grid gap-3 rounded-2xl border bg-card p-4">
             <h2 id="ans" className="text-headline">
               Their answers

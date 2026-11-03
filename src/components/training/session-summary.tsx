@@ -26,7 +26,7 @@ function Figure({ label, value }: { label: string; value: string }) {
  * signed per viewer) the photos and videos. Shared by the client's history and the coach's view of a client. `actions` are the
  * buttons that only suit one viewer ("Repeat this workout", "Edit").
  */
-export function SessionSummary({ detail, actions, media }: { detail: SessionDetail; actions?: ReactNode; media?: ReactNode }) {
+export function SessionSummary({ detail, actions, media, feedback, prReactions, readiness }: { detail: SessionDetail; actions?: ReactNode; media?: ReactNode; /** Comments on the workout. */ feedback?: ReactNode; /** Reactions under one personal best, by its record id. */ prReactions?: (recordId: string) => ReactNode; /** How they said they arrived (their own three taps), as one plain line. */ readiness?: string | null }) {
   const { session, exercises, prs, totals, elapsedSeconds, muscles } = detail;
   const realPrs = prs.filter((p) => !p.isBaseline);
 
@@ -47,6 +47,8 @@ export function SessionSummary({ detail, actions, media }: { detail: SessionDeta
         <Figure label="Lifted" value={totals.volumeKg > 0 ? `${nf.format(totals.volumeKg)} kg` : "–"} />
       </dl>
 
+      {readiness ? <p className="text-caption text-muted-foreground">How they arrived: {readiness}</p> : null}
+
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
 
       {realPrs.length > 0 ? (
@@ -56,9 +58,12 @@ export function SessionSummary({ detail, actions, media }: { detail: SessionDeta
           </h2>
           <ul className="grid gap-1.5 text-sm">
             {realPrs.map((p) => (
-              <li key={`${p.exerciseId}-${p.type}`}>
-                <span className="font-medium">{p.name}</span>: {describePr(p.type, p.value)}
-                {p.previousValue !== null ? <span className="text-muted-foreground"> (was {nf.format(p.previousValue)}{p.type === "max_reps" || p.type === "max_duration" || p.type === "max_distance" ? "" : " kg"})</span> : null}
+              <li key={`${p.exerciseId}-${p.type}`} className="grid gap-1.5">
+                <span>
+                  <span className="font-medium">{p.name}</span>: {describePr(p.type, p.value)}
+                  {p.previousValue !== null ? <span className="text-muted-foreground"> (was {nf.format(p.previousValue)}{p.type === "max_reps" || p.type === "max_duration" || p.type === "max_distance" ? "" : " kg"})</span> : null}
+                </span>
+                {prReactions ? prReactions(p.id) : null}
               </li>
             ))}
           </ul>
@@ -108,6 +113,7 @@ export function SessionSummary({ detail, actions, media }: { detail: SessionDeta
       ) : null}
 
       {media}
+      {feedback}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { WorkoutLoggerLoader } from "@/components/client/workout-logger-loader";
 import { RecordsView } from "@/components/training/records-view";
 import { MonthCalendar } from "@/components/training/month-calendar";
 import { SessionSummary } from "@/components/training/session-summary";
+import { ReactionBar, SessionComments } from "@/components/training/session-feedback";
 import type { ClientRequest } from "@/lib/requests/rules";
 import type { SessionMediaView } from "@/lib/data/session-media";
 import type { SessionDetail, LoggerData, LoggerExercise } from "@/lib/data/training";
@@ -43,7 +44,7 @@ const DETAIL: SessionDetail = {
     { exerciseId: "e4", name: "Plank", type: "duration", muscleGroup: "core", note: "", skipped: false, sets: [set("6", 1, { weightKg: null, reps: null, durationSeconds: 52 })] },
     { exerciseId: "e5", name: "Cable Fly", type: "weight_reps", muscleGroup: "chest", note: "Skipped, short on time.", skipped: true, sets: [] },
   ],
-  prs: [{ exerciseId: "e1", name: "Barbell Bench Press", type: "max_weight", value: 62.5, previousValue: 60, isBaseline: false }],
+  prs: [{ id: "pr1", exerciseId: "e1", name: "Barbell Bench Press", type: "max_weight", value: 62.5, previousValue: 60, isBaseline: false }],
   totals: { sets: 5, reps: 40, volumeKg: 1295, durationSeconds: 52, distanceM: 0 },
   elapsedSeconds: 3120,
   muscles: [{ group: "chest", sets: 4, volumeKg: 1295 }, { group: "core", sets: 1, volumeKg: 0 }],
@@ -62,8 +63,21 @@ export default async function WorkoutPreview({ searchParams }: { searchParams: P
           </a>
         ))}
       </nav>
-      {view === "logger" ? <WorkoutLoggerLoader data={DATA} media={MEDIA} requests={REQUESTS} shownCounts={{}} timeZone="Australia/Sydney" /> : null}
-      {view === "summary" ? <SessionSummary detail={DETAIL} media={null} /> : null}
+      {view === "logger" ? <WorkoutLoggerLoader data={DATA} media={MEDIA} requests={REQUESTS} shownCounts={{}} timeZone="Australia/Sydney" readiness={null} /> : null}
+      {view === "summary" ? (
+        <SessionSummary
+          detail={DETAIL}
+          media={null}
+          readiness="Sleep ok · Soreness fresh · Energy high"
+          prReactions={(id) => <ReactionBar sessionId="s" recordId={id} initial={[{ reaction: "fire", recordId: id, mine: false }]} label="Reactions to this personal best" />}
+          feedback={
+            <div className="grid gap-4">
+              <ReactionBar sessionId="s" initial={[{ reaction: "strong", recordId: null, mine: false }, { reaction: "clap", recordId: null, mine: true }]} label="Reactions to this workout" />
+              <SessionComments sessionId="s" viewer="client" otherName="Sam" initial={[{ id: "c1", authorRole: "coach", body: "Lovely pace on the bench top set.", createdAt: "2026-11-02T03:00:00Z", recordId: null, mine: false }]} />
+            </div>
+          }
+        />
+      ) : null}
       {view === "records" ? (
         <RecordsView
           data={{

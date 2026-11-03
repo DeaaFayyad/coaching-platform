@@ -3,7 +3,7 @@
  * the rule is simple and tested: names and counts only. Never a message's text, a check-in answer, or why a
  * client was flagged. A coach's phone lock screen or a shared mailbox must not show health information.
  */
-export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left", "quick_log_nudge", "help_now", "recap_ready", "media_comment", "request_new", "request_submitted", "request_reviewed"] as const;
+export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left", "quick_log_nudge", "help_now", "recap_ready", "media_comment", "request_new", "request_submitted", "request_reviewed", "session_feedback", "training_time_nudge"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export interface NotificationContent {
@@ -136,6 +136,30 @@ export const notify = {
     title: `${firstName(clientName)} replied about their workout`,
     body: "",
     link: `/coach/clients/${clientId}/sessions/${sessionId}`,
+  }),
+
+  /** A coach reacted to or commented on a finished workout. Names only: never the comment. */
+  sessionFeedbackToClient: (coachName: string, sessionId: string): NotificationContent => ({
+    type: "session_feedback",
+    title: `${firstName(coachName)} left something on your workout`,
+    body: "Open it to see.",
+    link: `/client/train/session/${sessionId}`,
+  }),
+
+  /** The client reacted or replied on their own workout. */
+  sessionFeedbackToCoach: (clientName: string, clientId: string, sessionId: string): NotificationContent => ({
+    type: "session_feedback",
+    title: `${firstName(clientName)} replied on their workout`,
+    body: "",
+    link: `/coach/clients/${clientId}/sessions/${sessionId}`,
+  }),
+
+  /** The opt-in nudge near their usual training time. Warm, one line, no streaks and nothing about what they have not done. */
+  trainingTimeNudge: (): NotificationContent => ({
+    type: "training_time_nudge",
+    title: "Your usual training time is coming up",
+    body: "Ready when you are.",
+    link: "/client/train",
   }),
 
   /** Deliberately says nothing about WHY. The coach sees the reason inside the app, behind sign-in. */

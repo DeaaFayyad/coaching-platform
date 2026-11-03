@@ -20,6 +20,8 @@ import { listSharedNotes, quickLogActivity } from "@/lib/data/honest";
 import { parseRange } from "@/lib/stats/range";
 import { ReviewBadge } from "@/components/coach/review-badge";
 import { ClientNutrition } from "@/components/coach/client-nutrition";
+import { ProgressionPanel } from "@/components/coach/progression-panel";
+import { getProgressionSuggestions } from "@/lib/data/progression";
 import { RequestRows } from "@/components/coach/requests/request-rows";
 import { RequestButton } from "@/components/coach/requests/request-sheet";
 import { SuggestionsPanel } from "@/components/coach/requests/suggestions-panel";
@@ -248,7 +250,13 @@ async function TrainingTab({ clientId, clientName, today }: { clientId: string; 
   const supabase = await createClient();
   const [training, templates] = await Promise.all([getClientTraining(supabase, clientId, today), supabase.from("programs").select("id, name").eq("is_template", true).order("name").limit(500)]);
   if (templates.error) throw templates.error;
-  return <ClientTrainingCard clientId={clientId} clientName={clientName} training={training} templates={templates.data} today={today} />;
+  const progression = await getProgressionSuggestions(supabase, clientId, today, training);
+  return (
+    <div className="grid gap-5">
+      <ProgressionPanel clientId={clientId} firstName={clientName.split(/\s+/)[0]} suggestions={progression.suggestions} />
+      <ClientTrainingCard clientId={clientId} clientName={clientName} training={training} templates={templates.data} today={today} />
+    </div>
+  );
 }
 
 async function NutritionTab({ clientId, clientName, today, weekParam }: { clientId: string; clientName: string; today: string; weekParam?: string }) {

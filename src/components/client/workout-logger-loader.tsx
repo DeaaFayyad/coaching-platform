@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SessionMediaView } from "@/lib/data/session-media";
+import type { Readiness } from "@/lib/readiness/spec";
 import type { ClientRequest } from "@/lib/requests/rules";
 import type { LoggerData } from "@/lib/data/training";
 
@@ -19,6 +20,6 @@ const WorkoutLogger = dynamic(() => import("./workout-logger"), {
   ),
 });
 
-export function WorkoutLoggerLoader({ data, media, requests, shownCounts, timeZone }: { data: LoggerData; media: SessionMediaView[]; requests: ClientRequest[]; shownCounts: Record<string, number>; timeZone: string }) {
-  return <WorkoutLogger data={data} media={media} requests={requests} shownCounts={shownCounts} timeZone={timeZone} />;
+export function WorkoutLoggerLoader({ data, media, requests, shownCounts, timeZone, readiness }: { data: LoggerData; media: SessionMediaView[]; requests: ClientRequest[]; shownCounts: Record<string, number>; timeZone: string; readiness: Readiness | null }) {
+  return <WorkoutLogger data={data} media={media} requests={requests} shownCounts={shownCounts} timeZone={timeZone} readiness={readiness} />;
 }

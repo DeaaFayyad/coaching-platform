@@ -6,13 +6,17 @@ import { RepeatWorkoutButton } from "@/components/client/repeat-workout-button";
 import { WorkoutLoggerLoader } from "@/components/client/workout-logger-loader";
 import { MediaGallery } from "@/components/client/workout/media-ui";
 import { SessionSummary } from "@/components/training/session-summary";
+import { ReactionBar, SessionComments } from "@/components/training/session-feedback";
 import { buttonVariants } from "@/components/ui/button";
 import { requireClient } from "@/lib/auth/session";
+import { getSessionFeedback } from "@/lib/data/feedback";
+import { getReadiness } from "@/lib/data/readiness";
 import { listClientRequests, shownInSession } from "@/lib/data/requests";
 import { listSessionMedia } from "@/lib/data/session-media";
 import { getLoggerData, getSessionDetail } from "@/lib/data/training";
 import { createClient } from "@/lib/supabase/server";
 import { needsAnswer } from "@/lib/requests/rules";
+import { todayIn } from "@/lib/format/au";
 import { cn } from "@/lib/utils";
 import { uuidField } from "@/lib/validation/common";
 
@@ -38,6 +42,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
   // A finished workout can be opened again to fix a weight or add a note (`?edit=1`); saving it re-checks the records.
   if (detail.session.completed_at && edit !== "1") {
     const names = Object.fromEntries(detail.exercises.map((e) => [e.exerciseId, e.name]));
+    const feedback = await getSessionFeedback(supabase, id, ctx.profile.id);
     return (
       <>
         {back}
@@ -52,6 +57,13 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
             </>
           }
           media={<MediaGallery media={media} names={names} role="client" timeZone={ctx.profile.timezone} />}
+          prReactions={(recordId) => <ReactionBar sessionId={id} recordId={recordId} initial={feedback.reactions} label="Reactions to this personal best" />}
+          feedback={
+            <div className="grid gap-4">
+              <ReactionBar sessionId={id} initial={feedback.reactions} label="Reactions to this workout" />
+              <SessionComments sessionId={id} initial={feedback.comments} viewer="client" otherName={ctx.coachName.split(/\s+/)[0]} timeZone={ctx.profile.timezone} />
+            </div>
+          }
         />
       </>
     );
@@ -60,11 +72,11 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
   const data = await getLoggerData(supabase, id, ctx.client.id, ctx.coachName);
   if (!data) notFound();
   // What the coach has asked for and how often each has already come up in this workout (so a refresh cannot reset the cap).
-  const [allRequests, shownCounts] = await Promise.all([listClientRequests(supabase, ctx.client.id), shownInSession(supabase, id)]);
+  const [allRequests, shownCounts, readiness] = await Promise.all([listClientRequests(supabase, ctx.client.id), shownInSession(supabase, id), getReadiness(supabase, ctx.client.id, todayIn(ctx.profile.timezone))]);
   return (
     <>
       {back}
-      <WorkoutLoggerLoader data={data} media={media} requests={allRequests.filter(needsAnswer)} shownCounts={shownCounts} timeZone={ctx.profile.timezone} />
+      <WorkoutLoggerLoader data={data} media={media} requests={allRequests.filter(needsAnswer)} shownCounts={shownCounts} timeZone={ctx.profile.timezone} readiness={readiness} />
     </>
   );
 }

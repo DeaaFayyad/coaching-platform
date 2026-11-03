@@ -4,6 +4,7 @@ import { DeleteAccountForm } from "@/components/client/delete-account-form";
 import { ChangePasswordForm, ProfileForm } from "@/components/shared/account-forms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { clockLabel, usualTrainingMinutes } from "@/lib/honest/training-time";
 import { ReminderForm } from "@/components/honest/reminder-form";
 import { aiClientSentence } from "@/lib/ai/disclosure";
 import { getReleaseView } from "@/lib/data/honest";
@@ -22,10 +23,13 @@ export default async function ClientAccountPage() {
   const ctx = await requireClient();
   const { profile, user } = ctx;
   const db = await createClient();
-  const [release, prefs] = await Promise.all([
+  const [release, prefs, recentSessions] = await Promise.all([
     getReleaseView(db, ctx.client.id, { today: todayIn(profile.timezone), timeZone: profile.timezone }),
-    db.from("hub_preferences").select("quick_log_time, quick_log_nudges").eq("client_id", ctx.client.id).maybeSingle(),
+    db.from("hub_preferences").select("quick_log_time, quick_log_nudges, training_time_nudge").eq("client_id", ctx.client.id).maybeSingle(),
+    // Their own finished workouts, to say what their usual training time looks like (shown to them only).
+    db.from("workout_sessions").select("started_at").eq("client_id", ctx.client.id).not("completed_at", "is", null).order("started_at", { ascending: false }).limit(20),
   ]);
+  const usual = usualTrainingMinutes((recentSessions.data ?? []).map((s) => s.started_at), profile.timezone);
 
   return (
     <div className="grid gap-5">
@@ -66,7 +70,7 @@ export default async function ClientAccountPage() {
             <li>This app is a coaching tool, not a crisis service.</li>
             <li>Your notes and logs are included when you download your data, and deleted when you delete your account.</li>
           </ul>
-          <ReminderForm time={prefs.data?.quick_log_time ?? "19:30"} enabled={prefs.data?.quick_log_nudges ?? true} />
+          <ReminderForm time={prefs.data?.quick_log_time ?? "19:30"} enabled={prefs.data?.quick_log_nudges ?? true} trainingNudge={prefs.data?.training_time_nudge ?? false} usualTime={usual === null ? null : clockLabel(usual)} />
         </CardContent>
       </Card>
 

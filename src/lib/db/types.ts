@@ -1505,6 +1505,7 @@ export type Database = {
           quick_log_nudges: boolean;
           created_at: string;
           updated_at: string;
+          training_time_nudge: boolean;
         };
         Insert: {
           client_id: string;
@@ -1515,6 +1516,7 @@ export type Database = {
           quick_log_nudges?: boolean;
           created_at?: string;
           updated_at?: string;
+          training_time_nudge?: boolean;
         };
         Update: {
           client_id?: string;
@@ -1525,6 +1527,7 @@ export type Database = {
           quick_log_nudges?: boolean;
           created_at?: string;
           updated_at?: string;
+          training_time_nudge?: boolean;
         };
         Relationships: [
           {
@@ -2288,6 +2291,45 @@ export type Database = {
           },
         ];
       };
+      progression_decisions: {
+        Row: {
+          coach_id: string;
+          client_id: string;
+          key: string;
+          decision: string;
+          created_at: string;
+        };
+        Insert: {
+          coach_id: string;
+          client_id: string;
+          key: string;
+          decision: string;
+          created_at?: string;
+        };
+        Update: {
+          coach_id?: string;
+          client_id?: string;
+          key?: string;
+          decision?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "progression_decisions_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "progression_decisions_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       quick_logs: {
         Row: {
           id: string;
@@ -2328,6 +2370,44 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "quick_logs_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      readiness_checks: {
+        Row: {
+          id: string;
+          client_id: string;
+          check_date: string;
+          sleep: number;
+          soreness: number;
+          energy: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          check_date: string;
+          sleep: number;
+          soreness: number;
+          energy: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          check_date?: string;
+          sleep?: number;
+          soreness?: number;
+          energy?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "readiness_checks_client_id_fkey";
             columns: ["client_id"];
             isOneToOne: false;
             referencedRelation: "clients";
@@ -2526,6 +2606,58 @@ export type Database = {
             columns: ["session_id"];
             isOneToOne: false;
             referencedRelation: "workout_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      request_submission_notes: {
+        Row: {
+          id: string;
+          submission_id: string;
+          client_id: string;
+          author_id: string;
+          at_seconds: number;
+          body: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          submission_id: string;
+          client_id: string;
+          author_id: string;
+          at_seconds: number;
+          body: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          submission_id?: string;
+          client_id?: string;
+          author_id?: string;
+          at_seconds?: number;
+          body?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "request_submission_notes_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_submission_notes_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_submission_notes_submission_id_fkey";
+            columns: ["submission_id"];
+            isOneToOne: false;
+            referencedRelation: "request_submissions";
             referencedColumns: ["id"];
           },
         ];
@@ -2786,6 +2918,61 @@ export type Database = {
           },
         ];
       };
+      session_comments: {
+        Row: {
+          id: string;
+          client_id: string;
+          session_id: string;
+          record_id: string | null;
+          author_id: string;
+          author_role: string;
+          body: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          session_id: string;
+          record_id?: string | null;
+          author_id: string;
+          author_role: string;
+          body: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          session_id?: string;
+          record_id?: string | null;
+          author_id?: string;
+          author_role?: string;
+          body?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "session_comments_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_comments_record_id_fkey";
+            columns: ["record_id"];
+            isOneToOne: false;
+            referencedRelation: "personal_records";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_comments_session_id_client_id_fkey";
+            columns: ["session_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_sessions";
+            referencedColumns: ["id", "client_id"];
+          },
+        ];
+      };
       session_media: {
         Row: {
           id: string;
@@ -2891,6 +3078,61 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "session_media";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      session_reactions: {
+        Row: {
+          id: string;
+          client_id: string;
+          session_id: string;
+          record_id: string | null;
+          author_id: string;
+          author_role: string;
+          reaction: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          session_id: string;
+          record_id?: string | null;
+          author_id: string;
+          author_role: string;
+          reaction: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          session_id?: string;
+          record_id?: string | null;
+          author_id?: string;
+          author_role?: string;
+          reaction?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "session_reactions_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_reactions_record_id_fkey";
+            columns: ["record_id"];
+            isOneToOne: false;
+            referencedRelation: "personal_records";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_reactions_session_id_client_id_fkey";
+            columns: ["session_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_sessions";
+            referencedColumns: ["id", "client_id"];
           },
         ];
       };

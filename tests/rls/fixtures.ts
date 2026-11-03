@@ -178,6 +178,21 @@ export const F = {
   rqEvA1: id(1161),
   rqEvA2: id(1162),
   rqEvB1: id(1163),
+  // part 6 extras
+  reactA1: id(1171),
+  reactA2: id(1172),
+  reactB1: id(1173),
+  scmA1: id(1174),
+  scmA2: id(1175),
+  scmB1: id(1176),
+  subA1v: id(1155),
+  reqA1v: id(1146),
+  rsnA1: id(1181),
+  rsnA2: id(1182),
+  rsnB1: id(1183),
+  rdA1: id(1184),
+  rdA2: id(1185),
+  rdB1: id(1186),
 } as const;
 
 /** What a form looks like once frozen into a check-in. */
@@ -513,6 +528,29 @@ async function seedAi(db: PGlite): Promise<void> {
       ('${F.coachB}', '${F.clientB1}', 'week1-squat', 'sent');
     insert into storage.objects (bucket_id, name) values
       ('request-media', '${F.clientA1}/${F.reqA1s}/${F.subA1}.jpg'), ('request-media', '${F.clientA2}/${F.reqA2}/${F.subA2}.jpg'), ('request-media', '${F.clientB1}/${F.reqB1}/${F.subB1}.jpg');
+
+    insert into public.coach_requests (id, coach_id, client_id, type, title, status) values ('${F.reqA1v}', '${F.coachA}', '${F.clientA1}', 'form_check_video', 'Deadlift form video', 'submitted');
+    insert into public.request_submissions (id, request_id, client_id, kind, storage_path, mime_type, bytes, status) values
+      ('${F.subA1v}', '${F.reqA1v}', '${F.clientA1}', 'video', '${F.clientA1}/${F.reqA1v}/${F.subA1v}.mp4', 'video/mp4', 7000000, 'uploaded');
+    insert into public.session_reactions (id, client_id, session_id, author_id, author_role, reaction) values
+      ('${F.reactA1}', '${F.clientA1}', '${F.sessA1}', '${F.coachA}', 'coach', 'fire'),
+      ('${F.reactA2}', '${F.clientA2}', '${F.sessA2}', '${F.coachA}', 'coach', 'strong'),
+      ('${F.reactB1}', '${F.clientB1}', '${F.sessB1}', '${F.coachB}', 'coach', 'clap');
+    insert into public.session_comments (id, client_id, session_id, author_id, author_role, body) values
+      ('${F.scmA1}', '${F.clientA1}', '${F.sessA1}', '${F.coachA}', 'coach', 'Strong session'),
+      ('${F.scmA2}', '${F.clientA2}', '${F.sessA2}', '${F.coachA}', 'coach', 'Nice and steady'),
+      ('${F.scmB1}', '${F.clientB1}', '${F.sessB1}', '${F.coachB}', 'coach', 'Good work');
+    insert into public.request_submission_notes (id, submission_id, client_id, author_id, at_seconds, body) values
+      ('${F.rsnA1}', '${F.subA1v}', '${F.clientA1}', '${F.coachA}', 8.5, 'Hips rise first here'),
+      ('${F.rsnA2}', '${F.subA2}', '${F.clientA2}', '${F.coachA}', 3, 'Nice'),
+      ('${F.rsnB1}', '${F.subB1}', '${F.clientB1}', '${F.coachB}', 2, 'Good');
+    insert into public.readiness_checks (id, client_id, check_date, sleep, soreness, energy) values
+      ('${F.rdA1}', '${F.clientA1}', current_date, 2, 1, 3),
+      ('${F.rdA2}', '${F.clientA2}', current_date, 3, 2, 2),
+      ('${F.rdB1}', '${F.clientB1}', current_date, 1, 3, 1);
+    insert into public.progression_decisions (coach_id, client_id, key, decision) values
+      ('${F.coachA}', '${F.clientA1}', 'ex-a:62.5', 'dismissed'),
+      ('${F.coachB}', '${F.clientB1}', 'ex-b:60', 'approved');
 
     insert into public.exercise_import_map (source, external_id, exercise_id) values ('free-exercise-db', 'Test_Global_Move', '${F.exGlobal}');
     insert into public.exercise_favourites (profile_id, exercise_id) values ('${F.a1}', '${F.exGlobal}'), ('${F.coachA}', '${F.exGlobal}');

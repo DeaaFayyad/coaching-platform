@@ -18,7 +18,7 @@ const LIMIT = 20000;
 /** Tables whose rows carry the client's own `client_id`. Read with the CLIENT'S session, so RLS decides what is theirs. */
 const BY_CLIENT = [
   "body_metrics", "progress_photos", "habits", "habit_logs", "daily_logs", "food_log_entries", "favourite_foods", "saved_meals",
-  "nutrition_targets", "workout_sessions", "workout_sets", "workout_exercise_notes", "session_media", "coach_requests", "request_submissions", "request_events", "personal_records", "check_ins", "check_in_answers", "threads", "messages", "weekly_digests",
+  "nutrition_targets", "workout_sessions", "workout_sets", "workout_exercise_notes", "session_media", "coach_requests", "request_submissions", "request_events", "request_submission_notes", "session_reactions", "session_comments", "readiness_checks", "personal_records", "check_ins", "check_in_answers", "threads", "messages", "weekly_digests",
   // The progress hub and honest check-ins: everything the client wrote, including notes marked "Just for me" (theirs to take with them).
   "quick_logs", "journal_entries", "hub_preferences", "milestones", "hub_notes", "recaps", "recap_shares",
 ] as const;

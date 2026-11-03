@@ -167,7 +167,7 @@ export interface SessionDetail {
     skipped: boolean;
     sets: { id: string; setNumber: number; reps: number | null; weightKg: number | null; rpe: number | null; isWarmup: boolean; setType: "normal" | "warmup" | "drop" | "failure"; durationSeconds: number | null; distanceM: number | null }[];
   }[];
-  prs: { exerciseId: string; name: string; type: PrType; value: number; previousValue: number | null; isBaseline: boolean }[];
+  prs: { id: string; exerciseId: string; name: string; type: PrType; value: number; previousValue: number | null; isBaseline: boolean }[];
   /** Worked out from the sets: working sets, kg lifted, and how long it took. */
   totals: SessionTotals;
   elapsedSeconds: number | null;
@@ -181,7 +181,7 @@ export async function getSessionDetail(supabase: Db, sessionId: string): Promise
 
   const [sets, prs, notes] = await Promise.all([
     supabase.from("workout_sets").select("id, exercise_id, position, set_number, reps, weight_kg, rpe, is_warmup, set_type, duration_seconds, distance_m").eq("session_id", sessionId).order("position").order("set_number"),
-    supabase.from("personal_records").select("exercise_id, type, value, previous_value, is_baseline").eq("session_id", sessionId),
+    supabase.from("personal_records").select("id, exercise_id, type, value, previous_value, is_baseline").eq("session_id", sessionId),
     supabase.from("workout_exercise_notes").select("exercise_id, note, skipped").eq("session_id", sessionId).limit(100),
   ]);
   if (sets.error) throw sets.error;
@@ -228,6 +228,7 @@ export async function getSessionDetail(supabase: Db, sessionId: string): Promise
     session,
     exercises: grouped,
     prs: prs.data.map((p) => ({
+      id: p.id,
       exerciseId: p.exercise_id,
       name: info.get(p.exercise_id)?.name ?? "Exercise",
       type: p.type,

@@ -15,6 +15,8 @@ export const savePreferencesSchema = z.object({
   headline_metrics: z.array(z.enum(HEADLINE_METRICS)).max(3).optional(),
   quick_log_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 19:30").optional(),
   quick_log_nudges: z.boolean().optional(),
+  /** Only the client can turn this on; a coach's attempt is ignored. */
+  training_time_nudge: z.boolean().optional(),
 });
 
 export const markSeenSchema = z.object({ keys: z.array(z.string().min(3).max(80)).min(1).max(20) });

@@ -187,3 +187,5 @@ export const mediaCommentSchema = z.object({ media_id: uuidField, body: z.string
 export const discardSessionSchema = z.object({ session_id: uuidField });
 
 export type FinishWorkoutInput = z.infer<typeof finishWorkoutSchema>;
+
+export const progressionDecisionSchema = z.object({ client_id: uuidField, key: z.string().trim().min(1).max(120), decision: z.enum(["approved", "dismissed"]) });

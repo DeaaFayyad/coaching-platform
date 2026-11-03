@@ -1,19 +1,17 @@
 import { CheckCircle2Icon, RotateCcwIcon } from "lucide-react";
+import { AnnotatedVideo } from "@/components/coach/requests/annotated-video";
 import type { SubmissionView } from "@/lib/data/requests";
 import { formatDateTime } from "@/lib/format/au";
 
 const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 });
 
 /** One answer: the video to play, the photo to see, the words or the number. The same for the coach and the client (links are signed per viewer). */
-export function SubmissionBody({ s, timeZone }: { s: SubmissionView; timeZone: string }) {
+export function SubmissionBody({ s, timeZone, canAnnotate = false }: { s: SubmissionView; timeZone: string; /** The coach can pin notes to moments of a video. */ canAnnotate?: boolean }) {
   return (
     <div className="grid gap-2">
       {s.kind === "video" ? (
         s.url ? (
-          <video controls playsInline preload="metadata" poster={s.thumbUrl ?? undefined} className="max-h-[70dvh] w-full rounded-xl bg-black" aria-label={`Video sent ${formatDateTime(s.createdAt, timeZone)}`}>
-            <source src={s.url} />
-            Your browser can&apos;t play this video.
-          </video>
+          <AnnotatedVideo submissionId={s.id} url={s.url} poster={s.thumbUrl} label={`Video sent ${formatDateTime(s.createdAt, timeZone)}`} initial={s.notes} canAnnotate={canAnnotate} />
         ) : (
           <p className="text-body text-muted-foreground">The video isn&apos;t available right now.</p>
         )

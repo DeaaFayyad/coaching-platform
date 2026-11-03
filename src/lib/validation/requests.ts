@@ -88,3 +88,6 @@ export type RequestEventInput = z.infer<typeof requestEventSchema>;
 export const suggestionDecisionSchema = z.object({ client_id: uuidField, key: z.string().trim().min(1).max(80), decision: z.enum(["sent", "dismissed"]) });
 
 export const listRequestsFilter = z.enum(["all", ...REQUEST_STATUSES]).default("all");
+
+export const addVideoNoteSchema = z.object({ submission_id: uuidField, at_seconds: z.number().min(0).max(600), body: z.string().trim().min(1, "Write a note first").max(300, "Keep it under 300 characters") });
+export const deleteVideoNoteSchema = z.object({ note_id: uuidField });
