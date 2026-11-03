@@ -7,7 +7,7 @@ import { AddClientDialog } from "@/components/coach/add-client-dialog";
 import { CelebrateCard } from "@/components/coach/celebrate-card";
 import { StatTile } from "@/components/ds/stat-tile";
 import { RecapsDueCard } from "@/components/coach/recaps-due-card";
-import { FlagBadge, ReviewBadge } from "@/components/coach/review-badge";
+import { FlagBadge } from "@/components/coach/review-badge";
 import { ThemeTags } from "@/components/coach/theme-tags";
 import { RiskBadge } from "@/components/coach/risk-badge";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -83,6 +83,11 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground">{f.context.where}</p>
+                      {f.via === "ai" ? (
+                        <p className="text-sm">
+                          <span className="font-medium">Why the AI flagged it:</span> {f.context.aiReason ?? "it didn't keep a reason for this one. Open the check-in and run the brief again to see why."}
+                        </p>
+                      ) : null}
                       {f.context.excerpt ? (
                         <blockquote className="border-l-2 pl-3 text-sm">
                           {f.context.excerpt.before}
@@ -199,14 +204,14 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
                   <p className="text-sm text-muted-foreground">You&apos;re all caught up.</p>
                 ) : (
                   <ul className="divide-y">
-                    {d.toReview.map((i) => (
-                      <li key={i.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                        <Link href={`/coach/inbox?filter=new&open=${i.id}`} className={link}>
-                          {i.clientName}
+                    {d.toReview.map((g) => (
+                      <li key={g.clientId} className="flex items-center justify-between gap-2 py-2 text-sm">
+                        <Link href={g.count > 1 ? `/coach/inbox?filter=new&client=${g.clientId}` : `/coach/inbox?filter=new&open=${g.newestId}`} className={link}>
+                          {g.clientName}
                         </Link>
                         <span className="flex items-center gap-2">
-                          {i.flags.length > 0 ? <FlagBadge category={i.flags[0]} /> : null}
-                          <ReviewBadge state={i.state} status={i.reviewStatus} />
+                          {g.flag ? <FlagBadge category={g.flag} /> : null}
+                          <span className="text-xs text-muted-foreground">{g.count > 1 ? `${g.count} check-ins` : "1 check-in"}</span>
                         </span>
                       </li>
                     ))}

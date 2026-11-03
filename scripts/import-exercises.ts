@@ -77,7 +77,11 @@ async function main() {
   }
 }
 
-/** Copies each exercise's pictures into the `exercise-images` bucket (our own storage, never hotlinked) and records their paths. */
+/**
+ * Copies each exercise's pictures into the `exercise-images` bucket (our own storage, never hotlinked) and records their paths. The
+ * first picture of an exercise is its start position and the second its end position. A few downloads run at once, and an exercise
+ * that already has pictures is left alone, so a run that was interrupted simply carries on.
+ */
 async function copyImages(client: pg.Client, dataset: DatasetExercise[], map: { externalId: string; exerciseId: string }[]) {
   const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -86,25 +90,40 @@ async function copyImages(client: pg.Client, dataset: DatasetExercise[], map: { 
   const byExternal = new Map(map.map((m) => [m.externalId, m.exerciseId]));
   const { rows: have } = await client.query<{ id: string }>("select id from public.exercises where cardinality(images) > 0");
   const done = new Set(have.map((r) => r.id));
+  const todo = dataset.filter((d) => {
+    const id = byExternal.get(d.id);
+    return id && !done.has(id) && d.images.length > 0;
+  });
+  console.log(`Copying pictures for ${todo.length} exercises (${have.length} already have them)...`);
   let copied = 0;
-  for (const d of dataset) {
-    const exerciseId = byExternal.get(d.id);
-    if (!exerciseId || done.has(exerciseId) || d.images.length === 0) continue;
-    const paths: string[] = [];
-    for (const [i, image] of d.images.slice(0, 6).entries()) {
-      const res = await fetch(IMAGE_URL(image, value("ref") ?? DATASET_REF));
-      if (!res.ok) continue;
-      const ext = /\.png$/i.test(image) ? "png" : /\.webp$/i.test(image) ? "webp" : "jpg";
-      const path = `${exerciseId}/${i}.${ext}`;
-      const { error } = await storage.upload(path, Buffer.from(await res.arrayBuffer()), { contentType: ext === "jpg" ? "image/jpeg" : `image/${ext}`, upsert: true });
-      if (!error) paths.push(path);
+  let failed = 0;
+  let next = 0;
+  const worker = async () => {
+    while (next < todo.length) {
+      const d = todo[next++];
+      const exerciseId = byExternal.get(d.id) as string;
+      const paths: string[] = [];
+      for (const [i, image] of d.images.slice(0, 6).entries()) {
+        try {
+          const res = await fetch(IMAGE_URL(image, value("ref") ?? DATASET_REF));
+          if (!res.ok) continue;
+          const ext = /\.png$/i.test(image) ? "png" : /\.webp$/i.test(image) ? "webp" : "jpg";
+          const path = `${exerciseId}/${i}.${ext}`;
+          const { error } = await storage.upload(path, Buffer.from(await res.arrayBuffer()), { contentType: ext === "jpg" ? "image/jpeg" : `image/${ext}`, upsert: true });
+          if (!error) paths.push(path);
+        } catch {
+          failed++;
+        }
+      }
+      if (paths.length > 0) {
+        await client.query("update public.exercises set images = $2 where id = $1", [exerciseId, paths]);
+        copied++;
+        if (copied % 50 === 0) console.log(`  ${copied} of ${todo.length}...`);
+      }
     }
-    if (paths.length > 0) {
-      await client.query("update public.exercises set images = $2 where id = $1", [exerciseId, paths]);
-      copied++;
-    }
-  }
-  console.log(`Copied pictures for ${copied} exercises into the exercise-images bucket (${SOURCE}).`);
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  console.log(`Copied pictures for ${copied} exercises into the exercise-images bucket (${SOURCE})${failed ? `; ${failed} downloads failed, run again to fill them in` : ""}.`);
 }
 
 main().catch((e) => {

@@ -15,6 +15,8 @@ export const briefSchema = z.object({
   wins: z.array(line(160)).max(3),
   struggles: z.array(line(160)).max(3),
   needs_attention: z.array(z.enum(ATTENTION_CATEGORIES)).max(4),
+  /** For each flagged category: the client's own words it points to and why, in one plain sentence. Older briefs have none. */
+  attention_notes: z.array(z.object({ category: z.enum(ATTENTION_CATEGORIES), quote: line(200), why: line(200) })).max(4).default([]),
   talking_point: z.string().trim().max(240).nullable(),
   themes: z.array(z.enum(THEMES)).max(4),
   sentiment: z.enum(["positive", "neutral", "negative"]),

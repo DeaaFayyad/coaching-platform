@@ -284,7 +284,7 @@ export const loadRequestForm = jsonAction("loadRequestForm", z.object({}), async
   ]);
   if (clients.error) rethrowDb(clients.error);
   return {
-    exercises: exercises.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, archived: e.archived, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, owner_coach_id: e.owner_coach_id })),
+    exercises: exercises.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, archived: e.archived, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, popular: e.popular, owner_coach_id: e.owner_coach_id })),
     recentIds: picker.recentIds,
     favouriteIds: picker.favouriteIds,
     templates,

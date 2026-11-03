@@ -158,6 +158,14 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai
           </AlertTitle>
           <AlertDescription className="grid gap-2">
             <p className="text-foreground">{SAFETY_COACH_NOTE[f.category]}</p>
+            {f.via === "ai" ? (
+              <div className="grid gap-1.5 text-xs text-muted-foreground">
+                <p>
+                  <span className="font-medium text-foreground">AI-detected.</span> Why the AI flagged it: {f.aiReason ?? "it didn't keep a reason for this one. Run the brief again below to see why."}
+                </p>
+                {f.aiExcerpt ? <blockquote className="border-l-2 pl-3 text-sm text-foreground">&ldquo;{f.aiExcerpt}&rdquo;</blockquote> : <p>No exact words were kept, so read the answers below. This is an automatic reading, not a judgement.</p>}
+              </div>
+            ) : null}
             {f.matched && f.via === "text" ? <p className="text-xs text-muted-foreground">Picked up from the words: &ldquo;{f.matched}&rdquo;. This is an automatic keyword check, not a judgement.</p> : null}
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" variant="outline" onClick={() => replyBox.current?.focus()}>

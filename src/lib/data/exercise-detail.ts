@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
 import { parseVideoLink, type VideoLink } from "@/lib/exercises/video";
-import { formatDistance, formatDuration, isExerciseType, setVolumeKg, type ExerciseType } from "@/lib/training/exercise-types";
+import { isExerciseType, type ExerciseType } from "@/lib/training/exercise-types";
 import { describeRecord, estimate1RM, groupRecordsByExercise, type ExerciseRecord, type PrType } from "@/lib/training/pr";
 import { summariseLast } from "@/lib/training/last-session";
 

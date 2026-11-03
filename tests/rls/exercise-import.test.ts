@@ -100,7 +100,7 @@ describe("importing the open exercise library", () => {
     await applyImportPlan(q, await planFromDb());
     const [mine] = await rows<{ source: string; instructions: string; steps: string[]; external_id: string | null }>(`select source, instructions, steps, external_id from public.exercises where owner_coach_id = $1 and name = 'Wide-Grip Lat Pulldown'`, [F.coachA]);
     expect(mine).toEqual({ source: "coach", instructions: "my cue", steps: [], external_id: null });
-    expect((await rows<{ n: number }>(`select count(*)::int as n from public.exercises where name = 'Wide-Grip Lat Pulldown'`))[0].n).toBe(2);
+    expect((await rows<{ n: number }>(`select count(*)::int as n from public.exercises where name in ('Wide-Grip Lat Pulldown', 'Cable Wide-Grip Lat Pulldown')`))[0].n).toBe(2); // theirs, and the imported one (named with its implement first)
   });
 
   it("is readable by coaches and clients, and by nobody without a profile", async () => {

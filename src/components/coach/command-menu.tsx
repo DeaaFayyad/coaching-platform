@@ -35,7 +35,7 @@ export function CommandMenu({ clients }: { clients: CommandClient[] }) {
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} className="w-full justify-start gap-2 text-muted-foreground" aria-label="Search and jump to (Command K)">
+      <Button variant="outline" onClick={() => setOpen(true)} className="w-full justify-start gap-2 text-muted-foreground">
         <SearchIcon aria-hidden />
         <span className="flex-1 text-left">Jump to…</span>
         <kbd className="hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline">⌘K</kbd>

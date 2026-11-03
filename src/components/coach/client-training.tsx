@@ -9,15 +9,8 @@ import type { ClientTraining } from "@/lib/data/training";
 import { formatDMY } from "@/lib/format/au";
 import { describeRecord } from "@/lib/training/pr";
 import { cn } from "@/lib/utils";
+import { ClientTrainingCalendar } from "./client-training-calendar";
 import { AssignToClientDialog } from "./program-dialogs";
-
-const STATE: Record<string, { label: string; variant: "default" | "secondary" | "outline" | "destructive" }> = {
-  done: { label: "Done", variant: "default" },
-  due_today: { label: "Due today", variant: "secondary" },
-  in_progress: { label: "In progress", variant: "secondary" },
-  missed: { label: "Missed", variant: "destructive" },
-  upcoming: { label: "Upcoming", variant: "outline" },
-};
 
 /** The coach's view of one client's training: current week, recent sessions and PRs. */
 export function ClientTrainingCard({
@@ -55,27 +48,32 @@ export function ClientTrainingCard({
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        {week && week.days.length > 0 ? (
+        {training.tree && program ? (
           <div className="grid gap-2">
-            <h3 className="text-sm font-medium">This week: {week.doneCount} of {week.days.length} done</h3>
-            <ul className="grid gap-1.5">
-              {week.days.map((d) => (
-                <li key={d.dayId} className="flex items-center justify-between gap-2 text-sm">
-                  <span>
-                    {d.name}
-                    {d.scheduledOn ? <span className="text-muted-foreground"> · {formatDMY(d.scheduledOn).slice(0, 5)}</span> : null}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    {d.state === "done" && d.sessionId ? (
-                      <Link href={`/coach/clients/${clientId}/sessions/${d.sessionId}`} className="text-xs underline-offset-4 hover:underline">
-                        View
+            {week && week.days.length > 0 ? <h3 className="text-sm font-medium">This week: {week.doneCount} of {week.days.length} done</h3> : null}
+            <ClientTrainingCalendar
+              key={program.id}
+              programId={program.id}
+              initial={training.tree}
+              exerciseInfo={training.exerciseInfo}
+              currentWeek={week?.phase === "active" ? week.weekIndex : undefined}
+              dayStates={Object.fromEntries((week?.days ?? []).map((d) => [d.dayId, d.state]))}
+            />
+            {week && week.days.some((d) => d.state === "done" && d.sessionId) ? (
+              <p className="text-caption text-muted-foreground">
+                Finished this week:{" "}
+                {week.days
+                  .filter((d) => d.state === "done" && d.sessionId)
+                  .map((d, i) => (
+                    <span key={d.dayId}>
+                      {i > 0 ? ", " : ""}
+                      <Link href={`/coach/clients/${clientId}/sessions/${d.sessionId}`} className="underline underline-offset-4">
+                        {d.name}
                       </Link>
-                    ) : null}
-                    <Badge variant={STATE[d.state].variant}>{STATE[d.state].label}</Badge>
-                  </span>
-                </li>
-              ))}
-            </ul>
+                    </span>
+                  ))}
+              </p>
+            ) : null}
           </div>
         ) : null}
 

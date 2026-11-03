@@ -136,7 +136,7 @@ export function ExerciseLibrary({ exercises, coachId, favouriteIds = [] }: { exe
 
   const rows = useMemo(() => {
     const hits = searchExercises(
-      exercises.map((e) => ({ id: e.id, name: e.name, aliases: e.aliases, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type, owner_coach_id: e.owner_coach_id, source: e.source, archived: showArchived ? false : e.archived })),
+      exercises.map((e) => ({ id: e.id, name: e.name, aliases: e.aliases, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type, owner_coach_id: e.owner_coach_id, source: e.source, popular: e.popular, archived: showArchived ? false : e.archived })),
       query,
       { muscle: muscle === "all" ? null : muscle, equipment: equipment === "all" ? null : equipment, type: type === "all" ? null : type, scope },
       { favourites: stars },

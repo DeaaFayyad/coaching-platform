@@ -31,6 +31,7 @@ export interface BuilderExercise {
   aliases?: string[];
   source?: string;
   owner_coach_id?: string | null;
+  popular?: boolean;
 }
 
 interface BuilderContext {
@@ -177,7 +178,7 @@ export function ProgramBuilder({ initial, exercises, context, recentIds = [], fa
 
   const [created, setCreated] = useState<BuilderExercise[]>([]);
   const names = useMemo(() => new Map([...exercises, ...created].map((e) => [e.id, e])), [exercises, created]);
-  const pickerExercises = useMemo<PickerExercise[]>(() => exercises.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type ?? "weight_reps", aliases: e.aliases ?? [], source: e.source, owner_coach_id: e.owner_coach_id ?? null, archived: e.archived })), [exercises]);
+  const pickerExercises = useMemo<PickerExercise[]>(() => exercises.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type ?? "weight_reps", aliases: e.aliases ?? [], source: e.source, popular: e.popular, owner_coach_id: e.owner_coach_id ?? null, archived: e.archived })), [exercises]);
   const dirty = JSON.stringify(tree) !== savedJson;
   const wi = Math.min(weekIndex, tree.weeks.length - 1);
   const week = tree.weeks[wi];

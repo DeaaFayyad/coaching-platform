@@ -32,17 +32,17 @@ export async function applyImportPlan(q: Query, plan: ImportPlan): Promise<Impor
 
   for (const part of chunks([...plan.create, ...plan.refresh].map(row))) {
     await q(
-      `insert into public.exercises (id, name, muscle_group, equipment, exercise_type, source, license, external_id, aliases, level, category, "force", mechanic, primary_muscles, secondary_muscles, equipment_detail, steps, images)
-       select x.id, x.name, x.muscle_group::public.muscle_group, x.equipment::public.equipment_type, x.exercise_type::public.exercise_type, '${SOURCE}', $2, x.external_id,
+      `insert into public.exercises (id, name, popular, muscle_group, equipment, exercise_type, source, license, external_id, aliases, level, category, "force", mechanic, primary_muscles, secondary_muscles, equipment_detail, steps, images)
+       select x.id, x.name, x.popular, x.muscle_group::public.muscle_group, x.equipment::public.equipment_type, x.exercise_type::public.exercise_type, '${SOURCE}', $2, x.external_id,
               ${ARRAYS(["aliases"])[0]}, x.level, x.category, x."force", x.mechanic, ${ARRAYS(["primary_muscles", "secondary_muscles"]).join(", ")}, x.equipment_detail, ${ARRAYS(["steps", "images"]).join(", ")}
-       from jsonb_to_recordset($1::jsonb) as x(id uuid, name text, muscle_group text, equipment text, exercise_type text, external_id text, aliases jsonb, level text, category text, "force" text, mechanic text, primary_muscles jsonb, secondary_muscles jsonb, equipment_detail text, steps jsonb, images jsonb)
+       from jsonb_to_recordset($1::jsonb) as x(id uuid, name text, popular boolean, muscle_group text, equipment text, exercise_type text, external_id text, aliases jsonb, level text, category text, "force" text, mechanic text, primary_muscles jsonb, secondary_muscles jsonb, equipment_detail text, steps jsonb, images jsonb)
        on conflict (id) do update set
-         name = excluded.name, muscle_group = excluded.muscle_group, equipment = excluded.equipment, exercise_type = excluded.exercise_type, license = excluded.license,
+         name = excluded.name, popular = excluded.popular, muscle_group = excluded.muscle_group, equipment = excluded.equipment, exercise_type = excluded.exercise_type, license = excluded.license,
          level = excluded.level, category = excluded.category, "force" = excluded."force", mechanic = excluded.mechanic, primary_muscles = excluded.primary_muscles,
          secondary_muscles = excluded.secondary_muscles, equipment_detail = excluded.equipment_detail, steps = excluded.steps
          -- images are left as they are (only the image step sets them), and a row that is already right is not written at all
-       where (exercises.name, exercises.muscle_group, exercises.equipment, exercises.exercise_type, exercises.license, exercises.level, exercises.category, exercises."force", exercises.mechanic, exercises.primary_muscles, exercises.secondary_muscles, exercises.equipment_detail, exercises.steps)
-         is distinct from (excluded.name, excluded.muscle_group, excluded.equipment, excluded.exercise_type, excluded.license, excluded.level, excluded.category, excluded."force", excluded.mechanic, excluded.primary_muscles, excluded.secondary_muscles, excluded.equipment_detail, excluded.steps)
+       where (exercises.name, exercises.popular, exercises.muscle_group, exercises.equipment, exercises.exercise_type, exercises.license, exercises.level, exercises.category, exercises."force", exercises.mechanic, exercises.primary_muscles, exercises.secondary_muscles, exercises.equipment_detail, exercises.steps)
+         is distinct from (excluded.name, excluded.popular, excluded.muscle_group, excluded.equipment, excluded.exercise_type, excluded.license, excluded.level, excluded.category, excluded."force", excluded.mechanic, excluded.primary_muscles, excluded.secondary_muscles, excluded.equipment_detail, excluded.steps)
       `,
       [JSON.stringify(part), LICENSE],
     );

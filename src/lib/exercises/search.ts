@@ -17,6 +17,8 @@ export interface SearchableExercise {
   owner_coach_id?: string | null;
   /** 'builtin' ones are the curated core lifts and win ties against the big imported list. */
   source?: string;
+  /** A common, hand-checked lift: ranks ahead of look-alikes. */
+  popular?: boolean;
   archived?: boolean;
 }
 
@@ -140,7 +142,7 @@ export function searchExercises<T extends SearchableExercise>(list: T[], query: 
     return pool
       .map((exercise): SearchHit<T> => {
         const r = recentRank.get(exercise.id);
-        const score = (filters.scope === "recent" ? 1000 - (r ?? 999) : 0) + (ctx.favourites?.has(exercise.id) ? 50 : 0) + (exercise.source === "builtin" ? 5 : 0) + (r !== undefined ? 20 - Math.min(20, r) : 0);
+        const score = (filters.scope === "recent" ? 1000 - (r ?? 999) : 0) + (ctx.favourites?.has(exercise.id) ? 50 : 0) + (exercise.source === "builtin" ? 5 : 0) + (exercise.popular ? 25 : 0) + (r !== undefined ? 20 - Math.min(20, r) : 0);
         return { exercise, score, matchedAlias: null };
       })
       .sort((a, b) => b.score - a.score || a.exercise.name.localeCompare(b.exercise.name))
@@ -175,6 +177,7 @@ export function searchExercises<T extends SearchableExercise>(list: T[], query: 
     if (ctx.favourites?.has(exercise.id)) best += 40;
     if (r !== undefined) best += Math.max(0, 30 - r);
     if (exercise.source === "builtin") best += 120;
+    if (exercise.popular) best += 60;
     if (exercise.owner_coach_id) best += 10;
     hits.push({ exercise, score: best, matchedAlias: alias });
   }

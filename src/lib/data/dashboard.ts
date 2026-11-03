@@ -10,7 +10,8 @@ import { SAFETY_CATEGORIES, type SafetyCategory } from "@/lib/safety/screen";
 import type { MilestoneKind } from "@/lib/stats/milestones";
 import type { RecapView } from "@/lib/recaps/view";
 import { groupMissed, type MissedGroup } from "@/lib/checkins/missed";
-import { inboxCounts, listInbox, type InboxCounts, type InboxItem } from "./checkins";
+import { groupToReview, type ReviewGroup } from "@/lib/checkins/review-groups";
+import { inboxCounts, listInbox, type InboxCounts } from "./checkins";
 import { THEME_DAYS } from "./messages";
 import { loadFlagContext, type FlagContext, type FlagSource, type FlagVia } from "./flag-context";
 import { listDraftRecaps } from "./recaps-read";
@@ -79,7 +80,7 @@ export interface TodayDashboard {
   atRisk: AtRiskClient[];
   /** Who "Clients to look at" leaves out, so the list can say so instead of silently showing fewer than "active". */
   riskCoverage: { onTrack: number; notJoined: number; notShown: number };
-  toReview: InboxItem[];
+  toReview: ReviewGroup[];
   /** One entry per client, whatever number of check-ins they missed. */
   missedCheckIns: MissedGroup[];
   quiet: QuietClient[];
@@ -119,7 +120,7 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
     inboxCounts(db, today),
     // One read; the "to review" and "missed" lists are filtered from it.
     listInbox(db, "all", today),
-    db.from("attention_flags").select("id, client_id, category, source_type, source_id, created_at, via, matched").eq("status", "open").order("created_at", { ascending: false }).limit(50),
+    db.from("attention_flags").select("id, client_id, category, source_type, source_id, created_at, via, matched, ai_reason, ai_excerpt").eq("status", "open").order("created_at", { ascending: false }).limit(50),
     db.from("messages").select("client_id").eq("sender_role", "client").is("read_at", null).limit(5000),
     // One row per client per day, not one per entry: a whole roster's food entries run past the API's 1,000-row limit.
     joined.length > 0 ? db.rpc("nutrition_day_totals", { p_client_ids: joined.map((c) => c.id), p_from: addDays(today, -14), p_to: today }) : Promise.resolve({ data: [], error: null }),
@@ -212,7 +213,7 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
   const rank = (c: string) => SAFETY_CATEGORIES.indexOf(c as SafetyCategory);
   const flagContext = await loadFlagContext(
     db,
-    flags.data.map((f) => ({ id: f.id, clientId: f.client_id, sourceType: f.source_type as FlagSource, sourceId: f.source_id, matched: f.matched, via: f.via as FlagVia })),
+    flags.data.map((f) => ({ id: f.id, clientId: f.client_id, sourceType: f.source_type as FlagSource, sourceId: f.source_id, matched: f.matched, via: f.via as FlagVia, aiReason: f.ai_reason, aiExcerpt: f.ai_excerpt })),
   );
   return {
     counts,
@@ -225,7 +226,7 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
       notJoined: clientRows.filter((c) => c.profile_id === null && c.status === "active").length,
       notShown: needingALook.length - top.length,
     },
-    toReview: toReview.slice(0, 6),
+    toReview: groupToReview(toReview).slice(0, 6),
     missedCheckIns: groupMissed(missed).slice(0, 5),
     quiet,
     unread: [...unreadBy.entries()].map(([clientId, count]) => ({ clientId, name: nameOf.get(clientId) ?? "Client", count })).sort((a, b) => b.count - a.count).slice(0, 6),

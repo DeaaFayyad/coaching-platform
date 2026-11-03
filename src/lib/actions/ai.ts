@@ -5,6 +5,7 @@ import { rethrowDb } from "@/lib/actions/db-errors";
 import { formAction, jsonAction, UserError } from "@/lib/actions/safe-action";
 import { askData } from "@/lib/ai/features/ask";
 import { generateBrief } from "@/lib/ai/features/brief";
+import { checkNotes } from "@/lib/ai/attention-notes";
 import { draftReply } from "@/lib/ai/features/draft";
 import { explainRisk } from "@/lib/ai/features/risk";
 import { draftRecapCaption } from "@/lib/ai/features/recap";
@@ -26,13 +27,23 @@ export const generateBriefAction = jsonAction("generateBrief", checkInAiSchema, 
   const db = await supabaseServer();
   const out = await generateBrief(db, ctx.coach.id, check_in_id, { fresh });
   if (out.status === "ok") {
-    // A category the model found that the keyword screen didn't becomes a flag too: flags are the union of both (D-090).
+    // A category the model found that the keyword screen didn't becomes a flag too: flags are the union of both (D-090). It keeps the
+    // model's reason and, only if they really appear in what the client wrote, the client's own words it pointed to.
     const { data: ci } = await db.from("check_ins").select("client_id").eq("id", check_in_id).maybeSingle();
     if (ci && out.brief.needs_attention.length > 0) {
+      const { data: written } = await db.from("check_in_answers").select("value_text").eq("check_in_id", check_in_id).eq("question_type", "text").limit(100);
+      const checked = checkNotes(out.brief.needs_attention, out.brief.attention_notes ?? [], (written ?? []).map((a) => a.value_text).filter((t): t is string => !!t));
       await db.from("attention_flags").upsert(
-        out.brief.needs_attention.map((category) => ({ coach_id: ctx.coach.id, client_id: ci.client_id, source_type: "check_in" as const, source_id: check_in_id, category, detected_by: "llm" as const, via: "ai" as const })),
+        out.brief.needs_attention.map((category) => ({ coach_id: ctx.coach.id, client_id: ci.client_id, source_type: "check_in" as const, source_id: check_in_id, category, detected_by: "llm" as const, via: "ai" as const, ai_reason: checked.get(category)?.reason ?? null, ai_excerpt: checked.get(category)?.excerpt ?? null })),
         { onConflict: "source_type,source_id,category", ignoreDuplicates: true },
       );
+      // A flag the AI raised before it kept reasons gets them now (a keyword flag is never touched).
+      for (const category of out.brief.needs_attention) {
+        const note = checked.get(category);
+        if (note) await db.from("attention_flags").update({ ai_reason: note.reason, ai_excerpt: note.excerpt }).eq("source_type", "check_in").eq("source_id", check_in_id).eq("category", category).eq("via", "ai");
+      }
+      revalidatePath("/coach");
+      revalidatePath("/coach/inbox");
     }
   }
   return out;

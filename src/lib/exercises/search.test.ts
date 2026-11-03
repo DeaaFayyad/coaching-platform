@@ -128,6 +128,22 @@ describe("ranking", () => {
   });
 });
 
+describe("popular lifts", () => {
+  const lib = [imp("a", "Cable Chest Press", "chest", "cable"), imp("b", "Cable Chest Press Variation", "chest", "cable"), imp("c", "Chest Press Machine", "chest", "machine", { popular: true })];
+  it("a popular exercise ranks above an imported look-alike with the same kind of match", () => {
+    const ids = searchExercises(lib, "chest press").map((h) => h.exercise.id);
+    expect(ids[0]).toBe("c");
+  });
+  it("with no query the popular ones come before the rest, still A to Z within each", () => {
+    const names = searchExercises([imp("x", "Aardvark Row", "back", "cable"), imp("y", "Zottman Curl", "biceps", "dumbbell", { popular: true }), imp("z", "Bicep Curl", "biceps", "dumbbell", { popular: true })], "", { scope: "all" }, {}, 5).map((h) => h.exercise.name);
+    expect(names.slice(0, 2)).toEqual(["Bicep Curl", "Zottman Curl"]);
+  });
+  it("never lifts it above a clearly better match", () => {
+    const ids = searchExercises([imp("p", "Popular Fly", "chest", "cable", { popular: true }), imp("q", "Cable Fly", "chest", "cable")], "cable fly").map((h) => h.exercise.id);
+    expect(ids[0]).toBe("q");
+  });
+});
+
 describe("filters and tabs", () => {
   it("filters by muscle group and equipment, together with a query", () => {
     expect(searchExercises(LIB, "", { muscle: "biceps" }).map((h) => h.exercise.id).sort()).toEqual(["bbcurl", "dbcurl", "hcurl", "idbc"]);

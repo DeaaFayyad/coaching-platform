@@ -1,3 +1,4 @@
+import { CURATED, curatedGroup, normaliseName, titleCase } from "./curation";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BUILT_IN_ALIASES } from "./aliases";
@@ -76,7 +77,7 @@ describe("what the import will write", () => {
     expect(plan.enrich.find((e) => e.builtInName === "Romanian Deadlift")?.aliases).toContain("rdl");
   });
   it("creates the rest, with stable ids", () => {
-    const wide = plan.create.find((c) => c.fields.name === "Wide-Grip Lat Pulldown");
+    const wide = plan.create.find((c) => c.fields.name === "Cable Wide-Grip Lat Pulldown"); // the implement comes first, consistently
     expect(wide?.id).toBe(importedId("Wide-Grip_Lat_Pulldown"));
     expect(importedId("x")).toBe(importedId("x"));
     expect(importedId("x")).not.toBe(importedId("y"));
@@ -106,16 +107,16 @@ describe("what the import will write", () => {
   });
 
   it("leaves coaches' own exercises alone: a coach's 'Plank Variation' never blocks or is touched by an import", () => {
-    const withCoach: ExistingExercise[] = [...BUILT_INS, { id: "coach-1", name: "Wide-Grip Lat Pulldown", owner_coach_id: "coach", source: "coach" }];
+    const withCoach: ExistingExercise[] = [...BUILT_INS, { id: "coach-1", name: "Cable Wide-Grip Lat Pulldown", owner_coach_id: "coach", source: "coach" }];
     const p = planImport(sample, withCoach);
-    expect(p.create.some((c) => c.fields.name === "Wide-Grip Lat Pulldown")).toBe(true);
+    expect(p.create.some((c) => c.fields.name === "Cable Wide-Grip Lat Pulldown")).toBe(true);
     expect([...p.create, ...p.refresh].every((c) => c.id !== "coach-1")).toBe(true);
   });
   it("skips (rather than duplicates) a name another platform exercise already has", () => {
     const existing: ExistingExercise[] = [...BUILT_INS, { id: "x", name: "Wide-Grip Lat Pulldown", owner_coach_id: null, source: "builtin" }];
     // an exact-name built-in is treated as the same exercise
     const p = planImport(sample, existing);
-    expect(p.create.some((c) => c.fields.name === "Wide-Grip Lat Pulldown")).toBe(false);
+    expect(p.create.some((c) => c.fields.name.includes("Wide-Grip Lat Pulldown"))).toBe(false);
     expect(p.enrich.some((e) => e.id === "x")).toBe(true);
   });
   it("with two dataset entries for one built-in, only the first supplies its details", () => {
@@ -124,6 +125,48 @@ describe("what the import will write", () => {
     expect(p.enrich.filter((e) => e.builtInName === "Push-Up")).toHaveLength(1);
     expect(p.map.filter((m) => m.exerciseId === builtInId("Push-Up"))).toHaveLength(2);
     expect(p.create).toEqual([]);
+  });
+});
+
+describe("names, muscles and common lifts", () => {
+  it("tidies a name: Title Case, DB and BB spelled out, and the implement first when the dataset says which", () => {
+    expect(normaliseName("Bench Press - Powerlifting", "barbell")).toBe("Barbell Bench Press - Powerlifting");
+    expect(normaliseName("Bench Press with Chains", "barbell")).toBe("Barbell Bench Press with Chains");
+    expect(normaliseName("Hanging Bar Good Morning", "barbell")).toBe("Hanging Bar Good Morning"); // a bar is already named
+    expect(normaliseName("Hammer Grip Incline DB Bench Press", "dumbbell")).toBe("Hammer Grip Incline Dumbbell Bench Press");
+    expect(normaliseName("one arm lat pulldown", "cable")).toBe("Cable One Arm Lat Pulldown");
+    expect(normaliseName("Bent Over Barbell Row", "barbell")).toBe("Bent Over Barbell Row"); // already says which
+    expect(normaliseName("EZ-Bar Curl", "e-z curl bar")).toBe("EZ-Bar Curl");
+    expect(normaliseName("Smith Machine Squat", "barbell")).toBe("Smith Machine Squat");
+    expect(normaliseName("Push-Ups - Close Triceps Position", "body only")).toBe("Push-Ups - Close Triceps Position");
+    expect(normaliseName("Rope Straight-Arm Pulldown", "cable")).toBe("Rope Straight-Arm Pulldown");
+  });
+  it("Title Case keeps the small joining words small and the acronyms as they are", () => {
+    expect(titleCase("Squat to a bench and press on the box")).toBe("Squat to a Bench and Press on the Box");
+    expect(titleCase("3/4 sit-up")).toBe("3/4 Sit-Up");
+    expect(titleCase("adductor/groin")).toBe("Adductor/Groin");
+    expect(titleCase("back flyes - with bands")).toBe("Back Flyes - With Bands");
+    expect(titleCase("2nd pull")).toBe("2nd Pull");
+    expect(titleCase("TRX row")).toBe("TRX Row");
+    expect(titleCase("front squat (clean grip)")).toBe("Front Squat (Clean Grip)");
+  });
+  it("files every bench press under chest unless it is a close-grip or triceps variation", () => {
+    for (const n of ["Bench Press - Powerlifting", "Bench Press with Chains", "Reverse Band Bench Press", "Barbell Guillotine Bench Press"]) expect(curatedGroup(n, "triceps"), n).toBe("chest");
+    for (const n of ["Close-Grip Barbell Bench Press", "Smith Machine Close-Grip Bench Press", "Reverse Triceps Bench Press"]) expect(curatedGroup(n, "triceps"), n).toBe("triceps");
+    expect(curatedGroup("Zottman Curl", "biceps")).toBe("biceps"); // anything not listed keeps the dataset's own group
+  });
+  it("a curated correction moves the primary muscle and keeps the old one as a helper, and flags the lift as popular", () => {
+    const f = mapDatasetExercise({ id: "x", name: "Bench Press - Powerlifting", force: "push", level: "intermediate", mechanic: "compound", equipment: "barbell", primaryMuscles: ["triceps"], secondaryMuscles: ["chest", "shoulders"], instructions: ["Lie down."], category: "powerlifting", images: [] });
+    expect(f).toMatchObject({ name: "Barbell Bench Press - Powerlifting", muscle_group: "chest", popular: true, primary_muscles: ["chest"] });
+    expect(f.secondary_muscles).toEqual(expect.arrayContaining(["triceps", "shoulders"]));
+    const other = mapDatasetExercise({ id: "y", name: "Zottman Curl", force: "pull", level: "beginner", mechanic: "isolation", equipment: "dumbbell", primaryMuscles: ["biceps"], secondaryMuscles: [], instructions: [], category: "strength", images: [] });
+    expect(other).toMatchObject({ name: "Dumbbell Zottman Curl", muscle_group: "biceps", popular: false });
+  });
+  it("lists about 150 hand-checked lifts, every one with a valid group", () => {
+    const n = Object.keys(CURATED).length;
+    expect(n).toBeGreaterThanOrEqual(150);
+    const groups = new Set(["chest", "back", "shoulders", "biceps", "triceps", "forearms", "quads", "hamstrings", "glutes", "calves", "core", "full_body"]);
+    expect(Object.values(CURATED).every((g) => groups.has(g))).toBe(true);
   });
 });
 
@@ -138,5 +181,28 @@ describe.skipIf(!REAL || !existsSync(REAL))("the whole real dataset (set EXERCIS
     expect(p.skipped).toEqual([]);
     expect(p.enrich.length).toBeGreaterThanOrEqual(55);
     expect(p.create.every((c) => c.fields.name.length > 0 && c.fields.name.length <= 80)).toBe(true);
+  });
+
+  it("every curated name is a real dataset entry, and no bench press is left under triceps by mistake", () => {
+    const all: DatasetExercise[] = JSON.parse(readFileSync(REAL as string, "utf8"));
+    const names = new Set(all.map((d) => d.name));
+    expect(Object.keys(CURATED).filter((n) => !names.has(n))).toEqual([]);
+    const p = planImport(all, BUILT_INS);
+    const bench = p.create.filter((c) => /bench press/i.test(c.fields.name) && !/close-grip|triceps|jm/i.test(c.fields.name));
+    expect(bench.length).toBeGreaterThan(10);
+    expect(bench.filter((c) => c.fields.muscle_group !== "chest").map((c) => c.fields.name)).toEqual([]);
+    const popular = p.create.filter((c) => c.fields.popular);
+    expect(popular.length).toBeGreaterThan(100);
+  });
+
+  it("the tidied names are consistent: Title Case and the implement first for barbell, dumbbell and cable lifts", () => {
+    const all: DatasetExercise[] = JSON.parse(readFileSync(REAL as string, "utf8"));
+    const p = planImport(all, BUILT_INS);
+    for (const c of p.create) {
+      expect(c.fields.name, c.fields.name).not.toMatch(/\bDB\b|\bBB\b/);
+      expect(c.fields.name.charAt(0), c.fields.name).toMatch(/[A-Z0-9(]/);
+    }
+    const lacking = p.create.filter((c) => ["barbell", "dumbbell", "cable"].includes(c.fields.equipment) && !/barbell|dumbbell|cable|kettlebell|\bez\b|\bbar\b|smith|machine|lever|rope|sled|trap|axle|landmine|plate|medicine|ball|bosu|hex|rickshaw|bodyweight|trx|suspended|ring/i.test(c.fields.name));
+    expect(lacking.map((c) => c.fields.name)).toEqual([]);
   });
 });

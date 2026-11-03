@@ -461,7 +461,7 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
   }, [online, outbox]);
 
   const pickerList = useMemo<PickerExercise[]>(
-    () => data.catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, owner_coach_id: e.source === "coach" ? "coach" : null })),
+    () => data.catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, popular: e.popular, owner_coach_id: e.source === "coach" ? "coach" : null })),
     [data.catalog],
   );
 

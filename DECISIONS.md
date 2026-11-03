@@ -528,3 +528,22 @@ Wearable sync stays in the backlog, as the brief says. Reactions on a personal b
 
 ### Not verified in this environment (group 1)
 The new database lookup ran against an in-memory database and the demo project through the browser tests; nothing was changed in the database schema in this group.
+
+## Fixes round 1, group 2: data quality and missing pieces
+
+**D-193 — The library has one way to write a name, and the common lifts come first.** Imported names are normalised (Title Case, "Barbell/Dumbbell/Cable/Machine/EZ-Bar" in front, small words lower case, acronyms kept), the built-in 105 are never renamed. Primary muscle comes from the dataset, then a curated file (`src/lib/exercises/curation.ts`, 185 of the most common lifts) overrides it where the dataset is vague (bench variants are chest, not "shoulders"). A `popular` flag (288 exercises) ranks them above look-alikes with the same kind of match, never above a clearly better match. Migration `20261110000700` (applied). Re-running the import refreshes imported rows only.
+
+**D-194 — Exercise pictures are copied into our own storage, with the start and end position and the source named.** 873 exercises have their pictures in the public `exercise-images` bucket (the app never hot-links the dataset). The sheet shows Start and End with attribution. The dataset's picture rights are not clearly stated, so `docs/exercise-data.md` says so; if you want to be strict, remove the bucket's contents and the sheet falls back to the written steps.
+
+**D-195 — A flag the AI raised says why, in the client's own words.** The dashboard row and the inbox flag now say "AI-detected", give the model's one-sentence reason, and quote the client's words only after checking they appear word for word in what the client wrote (`attention-notes.ts`; a quote the model cannot back up is dropped, never shown). Older AI flags have no reason until the brief is run again, and say so. Keyword flags are untouched. Migration `20261110000800` (applied); prompt version v3.
+
+**D-196 — "Check-ins to review" is one row per client.** A client with two waiting check-ins is one row with a count that opens the inbox filtered to them (`groupToReview`). The tile's number still counts check-ins, because each needs its own review.
+
+**D-197 — The client's Training tab is the calendar.** The flat week list is replaced by the same calendar the program editor has: 1, 2 or 4 weeks (it opens on the client's current week), drag a day to move it (or its Move menu, which works from the keyboard), sets per muscle group for each week, a Done/Missed/Today note on this week's days, and a quick-edit panel for the day's name, sets, reps and load with a link to the full editor. "Edit program" stays. A move or edit is saved at once with the program editor's own save, so the client's logged workouts stay attached; if the save fails the calendar goes back. The calendar lays itself out by its own width (seven columns only when there is room), the heat map's middle step was darkened to pass the contrast check.
+
+**D-198 — Then and now cannot show a blank side.** Each photo has its own loading and failed state (a placeholder and "Try loading again"); the other side keeps working; a photo that finished loading before the page woke up is detected. The slider only gives up when neither photo has a link.
+
+**D-199 — Two shell buttons were named differently from what they show.** The "Jump to…" button and the notifications bell now have names that contain their visible text (axe's label-in-name rule), which was failing on every coach page.
+
+### Not verified in this environment (group 2)
+Real drag with a mouse on the calendar (the Move menu, the same save, is tested live); the photo slider with a real failed image; the AI reason with a real model call (tested with the mock and the quote check); the exercise sheet with the imported pictures in a browser after the import finished.

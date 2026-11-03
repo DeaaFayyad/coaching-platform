@@ -178,6 +178,8 @@ export type Database = {
           resolved_by: string | null;
           created_at: string;
           via: string;
+          ai_reason: string | null;
+          ai_excerpt: string | null;
         };
         Insert: {
           id?: string;
@@ -193,6 +195,8 @@ export type Database = {
           resolved_by?: string | null;
           created_at?: string;
           via?: string;
+          ai_reason?: string | null;
+          ai_excerpt?: string | null;
         };
         Update: {
           id?: string;
@@ -208,6 +212,8 @@ export type Database = {
           resolved_by?: string | null;
           created_at?: string;
           via?: string;
+          ai_reason?: string | null;
+          ai_excerpt?: string | null;
         };
         Relationships: [
           {
@@ -1055,6 +1061,7 @@ export type Database = {
           equipment_detail: string | null;
           steps: string[];
           images: string[];
+          popular: boolean;
         };
         Insert: {
           id?: string;
@@ -1081,6 +1088,7 @@ export type Database = {
           equipment_detail?: string | null;
           steps?: string[];
           images?: string[];
+          popular?: boolean;
         };
         Update: {
           id?: string;
@@ -1107,6 +1115,7 @@ export type Database = {
           equipment_detail?: string | null;
           steps?: string[];
           images?: string[];
+          popular?: boolean;
         };
         Relationships: [
           {

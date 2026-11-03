@@ -14,6 +14,9 @@ export interface FlagInput {
   sourceId: string;
   matched: string | null;
   via: FlagVia;
+  /** For a flag the AI raised: why, and the client's own words it pointed to (checked word for word before being kept). */
+  aiReason?: string | null;
+  aiExcerpt?: string | null;
 }
 
 /** What the coach sees under a flag: where it came from, the words around the match, and where "Open" goes. */
@@ -22,6 +25,8 @@ export interface FlagContext {
   where: string;
   /** Only ever text the coach can already read; null when it is sealed, was a request for help, or came from the AI. */
   excerpt: Excerpt | null;
+  /** For an AI-detected flag: why the AI listed it, when it said. */
+  aiReason: string | null;
   href: string;
   openLabel: string;
 }
@@ -56,16 +61,28 @@ export async function loadFlagContext(db: Db, flags: FlagInput[]): Promise<Map<s
 
   const out = new Map<string, FlagContext>();
   for (const f of flags) {
-    const base = { href: flagHref(f), openLabel: OPEN_LABEL[f.sourceType] };
+    const base = { href: flagHref(f), openLabel: OPEN_LABEL[f.sourceType], aiReason: f.via === "ai" ? (f.aiReason ?? null) : null };
     if (f.via === "request") {
       out.set(f.id, { ...base, where: "They asked you to check in with them", excerpt: null, ...(f.sourceType === "message" ? {} : { openLabel: "Message" }) });
       continue;
     }
     if (f.sourceType === "check_in") {
       const mine = (answers?.data ?? []).filter((a) => a.check_in_id === f.sourceId && a.value_text);
-      // The answer the phrase is in; failing that the AI-found flag has no phrase and gets no excerpt.
+      if (f.via === "ai") {
+        // The AI's own pointer: the client's words it quoted (already checked word for word when it was saved), found again in
+        // the answer so the coach sees them in context. With no stored words there is nothing to quote.
+        const words = f.aiExcerpt ?? null;
+        const ai = words ? mine.find((a) => excerptAround(a.value_text, words)?.match) : undefined;
+        out.set(f.id, {
+          ...base,
+          where: ai ? `AI-detected, from the check-in answer: ${ai.question_label}` : "AI-detected, from this check-in",
+          excerpt: ai ? excerptAround(ai.value_text, words) : words ? { before: "", match: words, after: "" } : null,
+        });
+        continue;
+      }
+      // The answer the phrase is in.
       const hit = f.matched ? mine.find((a) => excerptAround(a.value_text, f.matched)?.match) : undefined;
-      out.set(f.id, { ...base, where: hit ? `Check-in answer: ${hit.question_label}` : f.via === "ai" ? "Picked up by the AI reading this check-in" : "Check-in", excerpt: hit ? excerptAround(hit.value_text, f.matched) : null });
+      out.set(f.id, { ...base, where: hit ? `Check-in answer: ${hit.question_label}` : "Check-in", excerpt: hit ? excerptAround(hit.value_text, f.matched) : null });
       continue;
     }
     const text = f.sourceType === "message" ? messages?.data?.find((m) => m.id === f.sourceId)?.body : f.sourceType === "journal" ? journal?.data?.find((j) => j.id === f.sourceId)?.body : quick?.data?.find((q) => q.id === f.sourceId)?.note;

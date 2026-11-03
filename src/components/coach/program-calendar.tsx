@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 const pretty = (v: string) => v.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
-const HEAT_STYLE = ["bg-muted/50 text-muted-foreground", "bg-brand-soft text-brand-soft-foreground", "bg-primary/35 text-foreground", "bg-primary/70 text-primary-foreground", "bg-primary text-primary-foreground"] as const;
+const HEAT_STYLE = ["bg-muted/50 text-muted-foreground", "bg-brand-soft text-brand-soft-foreground", "bg-primary/35 text-foreground", "bg-primary/60 text-neutral-950 dark:bg-primary/80 dark:text-white", "bg-primary text-primary-foreground"] as const;
 
 type Size = "1" | "2" | "4";
 
@@ -26,14 +26,22 @@ export function ProgramCalendar({
   groupOf,
   onMove,
   onOpenDay,
+  currentWeek,
+  statusOf,
+  initialSize = "2",
 }: {
   tree: ProgramTree;
   groupOf: (exerciseId: string) => string | undefined;
   onMove: (from: DayRef, to: { week: number; index: number }) => void;
   onOpenDay: (weekIndex: number, dayId: string) => void;
+  /** The week the client is in now (shown first and marked), when the calendar is a client's. */
+  currentWeek?: number;
+  /** A small badge for a day, such as "Done" (only a client's program has these). */
+  statusOf?: (weekIndex: number, dayId: string) => { label: string; done: boolean } | null;
+  initialSize?: Size;
 }) {
-  const [size, setSize] = useState<Size>("2");
-  const [start, setStart] = useState(0);
+  const [size, setSize] = useState<Size>(initialSize);
+  const [start, setStart] = useState(currentWeek ?? 0);
   const [dragging, setDragging] = useState<DayRef | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const shown = visibleWeeks(tree.weeks.length, start, Number(size));
@@ -74,10 +82,11 @@ export function ProgramCalendar({
           ? layout.slots.map((d, weekday) => ({ key: `${wi}-${weekday}`, weekday, day: d, index: d ? week.days.indexOf(d) : -1 }))
           : week.days.map((d, i) => ({ key: `${wi}-${d.id}`, weekday: null, day: d, index: i }));
         return (
-          <article key={week.id} aria-labelledby={`cal-week-${wi}`} className="grid gap-3 rounded-2xl bg-card p-3 ring-1 ring-foreground/10 sm:p-4">
+          <article key={week.id} aria-labelledby={`cal-week-${wi}`} className="@container grid gap-3 rounded-2xl bg-card p-3 ring-1 ring-foreground/10 sm:p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 id={`cal-week-${wi}`} className="text-headline">
                 {title}
+                {currentWeek === wi ? <span className="ml-2 align-middle text-caption font-normal text-primary">This week</span> : null}
               </h3>
               <p className="text-caption text-muted-foreground">
                 {week.days.length} {week.days.length === 1 ? "day" : "days"} · {plural(totalSets, "set")}{layout.scheduled ? "" : week.days.length > 0 ? " · any order" : ""}
@@ -96,19 +105,19 @@ export function ProgramCalendar({
             ) : (
               <>
                 {layout.scheduled ? (
-                  <div aria-hidden className="hidden grid-cols-7 gap-2 text-center text-micro font-medium uppercase text-muted-foreground md:grid">
+                  <div aria-hidden className="hidden grid-cols-7 gap-2 text-center text-micro font-medium uppercase text-muted-foreground @3xl:grid">
                     {WEEKDAY_SHORT.map((d) => (
                       <span key={d}>{d}</span>
                     ))}
                   </div>
                 ) : null}
-                <ol className={cn("grid gap-2", layout.scheduled ? "md:grid-cols-7" : "sm:grid-cols-2 lg:grid-cols-4")}>
+                <ol className={cn("grid gap-2", layout.scheduled ? "grid-cols-2 @xl:grid-cols-4 @3xl:grid-cols-7" : "grid-cols-2 @xl:grid-cols-4")}>
                   {cells.map((c) => {
                     const target = c.day ? c.index : null;
                     return (
                       <li
                         key={c.key}
-                        className={cn("min-w-0", layout.scheduled && !c.day && "hidden md:block")}
+                        className={cn("min-w-0", layout.scheduled && !c.day && "hidden @3xl:block")}
                         onDragOver={(e) => target !== null && dragging && e.preventDefault()}
                         onDragEnter={() => target !== null && dragging && setOver(c.key)}
                         onDragLeave={() => over === c.key && setOver(null)}
@@ -129,6 +138,7 @@ export function ProgramCalendar({
                             canLater={c.index < week.days.length - 1}
                             canPrevWeek={wi > 0}
                             canNextWeek={wi < tree.weeks.length - 1}
+                            status={statusOf?.(wi, c.day.id) ?? null}
                             onOpen={() => onOpenDay(wi, c.day!.id)}
                             onDragStart={() => setDragging({ week: wi, day: c.index })}
                             onDragEnd={() => {
@@ -187,6 +197,7 @@ function DayCard({
   canLater,
   canPrevWeek,
   canNextWeek,
+  status,
   onOpen,
   onDragStart,
   onDragEnd,
@@ -204,6 +215,7 @@ function DayCard({
   canLater: boolean;
   canPrevWeek: boolean;
   canNextWeek: boolean;
+  status: { label: string; done: boolean } | null;
   onOpen: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -221,7 +233,7 @@ function DayCard({
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      className={cn("grid h-full min-h-20 cursor-grab content-start gap-1 rounded-xl border bg-background p-2 active:cursor-grabbing", isOver && "border-primary bg-brand-soft", isDragging && "opacity-50")}
+      className={cn("grid h-full min-h-20 min-w-0 cursor-grab grid-cols-1 content-start gap-1 overflow-hidden rounded-xl border bg-background p-2 active:cursor-grabbing", isOver && "border-primary bg-brand-soft", isDragging && "opacity-50")}
     >
       <div className="flex items-start gap-1">
         <GripVerticalIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -256,6 +268,7 @@ function DayCard({
         {stats.exercises} {stats.exercises === 1 ? "exercise" : "exercises"} · {plural(stats.sets, "set")}
       </p>
       {stats.groups.length > 0 ? <p className="truncate text-micro text-muted-foreground">{stats.groups.map(pretty).join(", ")}</p> : null}
+      {status ? <p className={cn("text-micro font-medium", status.done ? "text-primary" : "text-muted-foreground")}>{status.label}</p> : null}
     </div>
   );
 }

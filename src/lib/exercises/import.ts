@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { builtInAliasesFor } from "./aliases";
+import { curatedGroup, isCurated, normaliseName } from "./curation";
 import { normalise } from "./search";
 import { guessExerciseType, type ExerciseType } from "@/lib/training/exercise-types";
 
@@ -95,6 +96,8 @@ export function importedId(externalId: string): string {
 
 export interface ExerciseFields {
   name: string;
+  /** A common, hand-checked lift: ranks first in search. */
+  popular: boolean;
   muscle_group: string;
   equipment: string;
   exercise_type: ExerciseType;
@@ -111,15 +114,26 @@ export interface ExerciseFields {
 const uniq = <T,>(xs: T[]) => [...new Set(xs)];
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
+/** The finer muscle that goes first when a curated correction moves an exercise to another group. */
+const FINE_FOR_GROUP: Record<string, string> = { chest: "chest", back: "lats", shoulders: "shoulders", biceps: "biceps", triceps: "triceps", forearms: "forearms", quads: "quads", hamstrings: "hamstrings", glutes: "glutes", calves: "calves", core: "abs" };
+
 /** Their entry to our fields. Unknown or missing values fall back to something safe, never to an error. */
 export function mapDatasetExercise(d: DatasetExercise): ExerciseFields {
-  const primary = uniq(d.primaryMuscles.map((m) => FINE_MUSCLE[m]).filter((m): m is string => Boolean(m)));
-  const secondary = uniq(d.secondaryMuscles.map((m) => FINE_MUSCLE[m]).filter((m): m is string => Boolean(m))).filter((m) => !primary.includes(m));
-  const group = d.primaryMuscles.map((m) => MUSCLE_GROUP[m]).find(Boolean) ?? "full_body";
+  let primary = uniq(d.primaryMuscles.map((m) => FINE_MUSCLE[m]).filter((m): m is string => Boolean(m)));
+  let secondary = uniq(d.secondaryMuscles.map((m) => FINE_MUSCLE[m]).filter((m): m is string => Boolean(m))).filter((m) => !primary.includes(m));
+  const datasetGroup = d.primaryMuscles.map((m) => MUSCLE_GROUP[m]).find(Boolean) ?? "full_body";
+  // The dataset's own primary muscle first; a hand-checked correction (a bench press filed under triceps) wins where there is one.
+  const group = curatedGroup(clean(d.name), datasetGroup);
+  const fine = FINE_FOR_GROUP[group];
+  if (group !== datasetGroup && fine) {
+    secondary = uniq([...primary, ...secondary]).filter((m) => m !== fine);
+    primary = [fine];
+  }
   const equipment = EQUIPMENT[(d.equipment ?? "").toLowerCase()] ?? "other";
   const oneOf = (v: string | null, allowed: string[]) => (v && allowed.includes(v) ? v : null);
   return {
-    name: clean(d.name).slice(0, 80),
+    name: normaliseName(d.name, d.equipment),
+    popular: isCurated(clean(d.name)),
     muscle_group: group,
     equipment,
     exercise_type: guessExerciseType({ name: d.name, equipment: d.equipment, category: d.category }),
@@ -190,6 +204,8 @@ export function planImport(dataset: DatasetExercise[], existing: ExistingExercis
       continue;
     }
     const id = importedId(d.id);
+    // If the tidied name collides with another exercise, keep the dataset's own wording rather than skip it.
+    if ((takenNames.has(fields.name.toLowerCase()) && !importedIds.has(id)) || seenNames.has(fields.name.toLowerCase())) fields.name = clean(d.name).slice(0, 80);
     const key = fields.name.toLowerCase();
     // A name already taken by something else in the platform library (and not by this same import) is skipped, never duplicated.
     if ((takenNames.has(key) && !importedIds.has(id)) || seenNames.has(key)) {

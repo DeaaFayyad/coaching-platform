@@ -41,7 +41,7 @@ export function NotificationBell({ userId, items, unread, size = "icon" }: { use
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size={size} className="relative" aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}>
+        <Button variant="ghost" size={size} className="relative" aria-label={unread > 0 ? `Notifications, ${unread > 9 ? "9+" : unread} unread` : "Notifications"}>
           <BellIcon aria-hidden />
           {unread > 0 ? (
             <span aria-hidden className="absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">

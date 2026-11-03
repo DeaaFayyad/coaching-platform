@@ -11,15 +11,23 @@ const D: TodayDashboard = {
   attention: [
     {
       id: "f1", clientId: "c-olivia", clientName: "Olivia Brown", category: "disordered_eating", sourceType: "check_in", sourceId: "ci-1", createdAt: "2026-10-26T09:12:00Z", via: "text", matched: "bingeing",
-      context: { where: "Check-in answer: What was hard this week?", excerpt: { before: "…Honestly I've been ", match: "bingeing", after: " at night after work and feeling awful about it. I hate my body right now…" }, href: "/coach/inbox?filter=all&open=ci-1&flag=f1", openLabel: "Open check-in" },
+      context: { aiReason: null, where: "Check-in answer: What was hard this week?", excerpt: { before: "…Honestly I've been ", match: "bingeing", after: " at night after work and feeling awful about it. I hate my body right now…" }, href: "/coach/inbox?filter=all&open=ci-1&flag=f1", openLabel: "Open check-in" },
     },
     {
       id: "f2", clientId: "c-olivia", clientName: "Olivia Brown", category: "other", sourceType: "journal", sourceId: "j-1", createdAt: "2026-11-02T09:15:00Z", via: "request", matched: "asked for help",
-      context: { where: "They asked you to check in with them", excerpt: null, href: "/coach/messages?client=c-olivia", openLabel: "Message" },
+      context: { aiReason: null, where: "They asked you to check in with them", excerpt: null, href: "/coach/messages?client=c-olivia", openLabel: "Message" },
+    },
+    {
+      id: "f4", clientId: "c-olivia", clientName: "Olivia Brown", category: "other", sourceType: "check_in", sourceId: "ci-2", createdAt: "2026-11-03T10:58:00Z", via: "ai", matched: null,
+      context: { aiReason: "Mentions chest tightness when she walks up the hill, which a person should hear about.", where: "AI-detected, from the check-in answer: Anything else?", excerpt: { before: "…Work is fine. ", match: "My chest gets tight walking up the hill to the station", after: " but I think it's just unfit…" }, href: "/coach/inbox?filter=all&open=ci-2&flag=f4", openLabel: "Open check-in" },
+    },
+    {
+      id: "f5", clientId: "c-noah", clientName: "Noah Kelly", category: "injury", sourceType: "check_in", sourceId: "ci-3", createdAt: "2026-10-29T08:20:00Z", via: "ai", matched: null,
+      context: { aiReason: null, where: "AI-detected, from this check-in", excerpt: null, href: "/coach/inbox?filter=all&open=ci-3&flag=f5", openLabel: "Open check-in" },
     },
     {
       id: "f3", clientId: "c-noah", clientName: "Noah Kelly", category: "injury", sourceType: "message", sourceId: "m-1", createdAt: "2026-11-03T05:40:00Z", via: "text", matched: "sharp pain",
-      context: { where: "Message", excerpt: { before: "Tweaked my lower back deadlifting on Friday, ", match: "sharp pain", after: " when I bend over…" }, href: "/coach/messages?client=c-noah&message=m-1&flag=f3", openLabel: "Open message" },
+      context: { aiReason: null, where: "Message", excerpt: { before: "Tweaked my lower back deadlifting on Friday, ", match: "sharp pain", after: " when I bend over…" }, href: "/coach/messages?client=c-noah&message=m-1&flag=f3", openLabel: "Open message" },
     },
   ],
   atRisk: [

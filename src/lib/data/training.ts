@@ -28,13 +28,15 @@ export interface ExerciseRow {
   aliases: string[];
   primary_muscles: string[];
   category: string | null;
+  /** A common, hand-checked lift: ranks first in search. */
+  popular: boolean;
 }
 
 /** Everything the caller can see: the built-in library plus their coach's custom exercises. */
 export async function listExercises(supabase: Db, opts: { includeArchived?: boolean } = {}): Promise<ExerciseRow[]> {
   const { data, error } = await supabase
     .from("exercises")
-    .select("id, name, muscle_group, equipment, owner_coach_id, instructions, video_url, archived_at, exercise_type, source, aliases, primary_muscles, category")
+    .select("id, name, muscle_group, equipment, owner_coach_id, instructions, video_url, archived_at, exercise_type, source, aliases, primary_muscles, category, popular")
     .order("name")
     .limit(2000);
   if (error) throw error;
@@ -53,6 +55,7 @@ export async function listExercises(supabase: Db, opts: { includeArchived?: bool
       aliases: e.aliases,
       primary_muscles: e.primary_muscles,
       category: e.category,
+      popular: e.popular,
     }))
     .filter((e) => opts.includeArchived || !e.archived);
 }
@@ -312,6 +315,7 @@ export interface LoggerCatalogEntry {
   exercise_type: ExerciseType;
   aliases: string[];
   source: string;
+  popular: boolean;
   cues: string;
   videoUrl: string | null;
 }
@@ -458,7 +462,7 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
     notes: session.notes,
     exercises,
     saved: savedSets,
-    catalog: catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, cues: cuesFor(e.id), videoUrl: videoFor(e.id) })),
+    catalog: catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, popular: e.popular, cues: cuesFor(e.id), videoUrl: videoFor(e.id) })),
   };
 }
 
@@ -517,6 +521,8 @@ export interface ClientTraining {
   recent: SessionListItem[];
   /** One row per exercise, newest first, with the heaviest lift and estimated 1RM together. */
   recentPrs: (ExerciseRecord & { exerciseName: string })[];
+  /** Name and muscle group of every exercise in the program, for the calendar's heat map and quick edit. */
+  exerciseInfo: Record<string, { name: string; muscleGroup: string | null }>;
 }
 
 /** Active program + where the client is in it + recent sessions and PRs. Used by both the client's Train tab and the coach's client page. */
@@ -548,7 +554,7 @@ export async function getClientTraining(supabase: Db, clientId: string, today: s
   const recentPrs = grouped.map((g) => ({ ...g, exerciseName: names.get(g.exerciseId) ?? "Exercise" }));
 
   if (!loaded || !loaded.program.start_date) {
-    return { program: null, tree: null, week: null, recent, recentPrs };
+    return { program: null, tree: null, week: null, recent, recentPrs, exerciseInfo: {} };
   }
 
   // Sessions inside the current program window, to colour in the week.
@@ -566,12 +572,20 @@ export async function getClientTraining(supabase: Db, clientId: string, today: s
     sessionRefs,
     today,
   );
+  const inProgram = [...new Set(loaded.tree.weeks.flatMap((w) => w.days.flatMap((d) => d.exercises.map((e) => e.exercise_id))))];
+  const exerciseInfo: ClientTraining["exerciseInfo"] = {};
+  if (inProgram.length > 0) {
+    const { data: rows, error: infoError } = await supabase.from("exercises").select("id, name, muscle_group").in("id", inProgram);
+    if (infoError) throw infoError;
+    for (const r of rows) exerciseInfo[r.id] = { name: r.name, muscleGroup: r.muscle_group };
+  }
   return {
     program: { id: loaded.program.id, name: loaded.program.name, startDate: loaded.program.start_date, weekdays: loaded.program.schedule_weekdays },
     tree: loaded.tree,
     week,
     recent,
     recentPrs,
+    exerciseInfo,
   };
 }
 

@@ -30,8 +30,11 @@ export function ReviewBadge({ state, status }: { state: Enums<"check_in_state">;
 export function FlagBadge({ category, via = "text" }: { category: SafetyCategory; via?: "text" | "request" | "ai" }) {
   // A client who asked to talk is not labelled with a topic: they told their coach they could use a conversation, nothing more.
   return (
-    <Badge variant="destructive">
-      <AlertTriangleIcon aria-hidden /> {via === "request" ? "Asked for a personal check-in" : SAFETY_LABELS[category]}
-    </Badge>
+    <>
+      <Badge variant="destructive">
+        <AlertTriangleIcon aria-hidden /> {via === "request" ? "Asked for a personal check-in" : SAFETY_LABELS[category]}
+      </Badge>
+      {via === "ai" ? <Badge variant="outline">AI-detected</Badge> : null}
+    </>
   );
 }

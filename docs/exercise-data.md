@@ -14,21 +14,23 @@ The full exercise library (PLAN-v3 Part 3) comes from the open dataset **free-ex
 * Dataset used: `dist/exercises.json` at commit `f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5` (27 September 2026), 876 exercises,
   SHA-256 `5bb747e3fc658f095a60dcbf6d53c96627acdcc6ffb6fffde86f7e26995d40bf`. The import reads that exact commit.
 
-## Pictures: provenance is NOT documented, so we import text only
+## Pictures: imported, with the rights question still open
 
 The Unlicense covers what the repository's authors could dedicate. **Neither repository says who took or drew the exercise
 pictures, or whether the person who did agreed to a public-domain dedication.** The README only says a "small number of duplicate
 images" exist and credits one favicon (Flaticon). A blanket dedication by someone who may not hold the rights to every picture does
-not make each picture public domain.
+not make each picture public domain, so **the rights to the pictures are unclear**. We have no way to settle that from here.
 
-So, as the brief asked when image rights look unclear:
+The owner of this app decided (fixes round 1, item 9) to show them anyway. What was done, so the decision can be reversed:
 
-* `npm run import:exercises` imports **text only**: names, muscles, equipment, level, force, mechanic, category and the written steps.
-* The `exercises.images` column, the public `exercise-images` bucket and the picture strip in the exercise sheet are all built and
-  tested, and sit empty. Nothing is hotlinked.
-* **To turn pictures on** (your call, once you are comfortable with their provenance): `npm run import:exercises -- --images`. It
-  copies each picture into your own storage, never links to GitHub, and only fills exercises that have none.
-* If you would rather be sure, ask the maintainers where the pictures came from, or replace them with your own photography.
+* `npm run import:exercises -- --images` copies each exercise's pictures into **our own storage** (the public `exercise-images`
+  bucket; nothing is hotlinked from GitHub) and records the paths in `exercises.images`. The first picture is the start position and
+  the second the end position. It only fills exercises that have none, so an interrupted run carries on when run again.
+* The exercise sheet shows them as "Start position" and "End position" with this line under them: *Pictures: free-exercise-db,
+  released into the public domain (Unlicense). Who took them is not documented there.*
+* **To take them down:** `update public.exercises set images = '{}' where source = 'free-exercise-db' or source = 'builtin';` and empty
+  the `exercise-images` bucket. Nothing else depends on them.
+* The safest route is still to ask the maintainers where the pictures came from, or to replace them with your own photography.
   Videos are not bundled at all: coaches add their own YouTube or Vimeo links per exercise.
 
 ## What the import does
@@ -57,7 +59,19 @@ So, as the brief asked when image rights look unclear:
 ```bash
 npm run db:migrate                          # the new tables and columns first
 npm run import:exercises -- --dry-run       # what it would do, nothing written
-npm run import:exercises                    # text only
+npm run import:exercises                    # text, muscles, names
+npm run import:exercises -- --images        # also copy the pictures into your own storage
 ```
 
 Needs `DATABASE_URL` (the same one `db:migrate` uses). Offline: download `dist/exercises.json` yourself and add `--file path`.
+
+## Names, muscles and common lifts (fixes round 1, item 8)
+
+* **Muscles.** The dataset's own primary muscle is used first, then `src/lib/exercises/curation.ts`: about 185 common lifts whose group
+  was checked by hand (six bench press variations were filed under triceps), plus a rule that any bench press that is not a close-grip
+  or triceps variation is a chest exercise. A correction moves the primary muscle and keeps the old one as a helper muscle.
+* **Names.** Title Case, "DB" and "BB" spelled out, and the implement first when the dataset says which one it is and the name does
+  not ("Barbell Bench Press - Powerlifting", "Cable Pallof Press"). Built-in names are never changed.
+* **Popular.** Every built-in and every lift in the curated list is flagged `popular` and ranks ahead of look-alikes in search. Only the
+  service role can set the flag (a coach cannot promote their own custom exercise).
+* To apply this to an existing library: run `npm run db:migrate`, then `npm run import:exercises` (it refreshes the imported rows).

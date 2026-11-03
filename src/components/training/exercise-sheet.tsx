@@ -93,14 +93,18 @@ export function ExerciseDetailView({ detail, onChange }: { detail: ExerciseDetai
       </div>
 
       {detail.images.length > 0 ? (
-        <ul className="scrollbar-none -mx-5 flex snap-x gap-2 overflow-x-auto px-5" aria-label="Pictures">
-          {detail.images.map((src, i) => (
-            <li key={src} className="shrink-0 snap-start">
-              {/* eslint-disable-next-line @next/next/no-img-element -- our own copy in public storage, small */}
-              <img src={src} alt={`${detail.name}, picture ${i + 1}`} loading="lazy" className="h-44 w-auto rounded-xl bg-muted object-cover" />
-            </li>
-          ))}
-        </ul>
+        <figure className="grid gap-1.5" aria-label="Pictures of the exercise">
+          <ul className="grid grid-cols-2 gap-2">
+            {detail.images.map((src, i) => (
+              <li key={src} className="grid gap-1">
+                {/* eslint-disable-next-line @next/next/no-img-element -- our own copy in public storage, small */}
+                <img src={src} alt={`${detail.name}: ${detail.images.length === 2 ? (i === 0 ? "start position" : "end position") : `picture ${i + 1}`}`} loading="lazy" className="aspect-[4/3] w-full rounded-xl bg-muted object-cover" />
+                <span className="text-caption text-muted-foreground">{detail.images.length === 2 ? (i === 0 ? "Start position" : "End position") : `Step ${i + 1}`}</span>
+              </li>
+            ))}
+          </ul>
+          <figcaption className="text-micro text-muted-foreground">Pictures: free-exercise-db, released into the public domain (Unlicense). Who took them is not documented there.</figcaption>
+        </figure>
       ) : null}
 
       {detail.cues || detail.video ? (

@@ -25,6 +25,12 @@ const respond = (req: LlmRequest, body: unknown): LlmResponse => ({
   model: req.model,
 });
 
+/** A few of the client's own words from the answers, copied exactly (the mock stands in for a model that quotes). */
+function mockQuote(everything: string): string {
+  const m = /(?:^|\n)\s*(?:-\s*)?(?:A|Answer)[^:\n]*:\s*([^\n]{12,160})/i.exec(everything);
+  return (m?.[1] ?? everything.replace(/\s+/g, " ").slice(0, 80)).trim();
+}
+
 function brief(req: LlmRequest): LlmResponse {
   const f = facts(req);
   const name = str(f.firstName, "Your client");
@@ -38,6 +44,7 @@ function brief(req: LlmRequest): LlmResponse {
     wins: wins.length ? wins : ["Sent the check-in on time"],
     struggles,
     needs_attention: flags,
+    attention_notes: flags.map((category) => ({ category, quote: mockQuote(everything), why: "Mentions something in their own words that a person should read." })),
     talking_point: flags.length ? null : "Ask how the week felt overall and what would help most next week.",
     themes: detectThemes(everything).slice(0, 3),
     sentiment: detectSentiment([everything]),
