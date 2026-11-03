@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  dateWithRelative,
   daysBetween,
   formatAud,
   formatDMY,
@@ -96,5 +97,11 @@ describe("formatting", () => {
     expect(relativeDayLabel("2026-10-31", "2026-11-01")).toBe("Yesterday");
     expect(relativeDayLabel("2026-10-29", "2026-11-01")).toBe("3 days ago");
     expect(relativeDayLabel("2026-08-01", "2026-11-01")).toBe("01/08/2026");
+  });
+
+  it("never writes a date twice", () => {
+    expect(dateWithRelative("2026-10-12", "2026-11-01")).toBe("12/10/2026");
+    expect(dateWithRelative("2026-10-25", "2026-11-01")).toBe("25/10/2026 \u00b7 7 days ago");
+    expect(dateWithRelative("2026-11-01", "2026-11-01")).toBe("01/11/2026 \u00b7 today");
   });
 });

@@ -27,7 +27,7 @@ export interface FlagArgs extends FlagTarget {
 }
 
 /** Writes the flags, tells the coach once per new flag, and emails straight away when any is urgent. Never throws. */
-async function raise(target: FlagTarget, hits: SafetyHit[], content: NotificationContent = notify.attentionFlag(target.clientName, target.clientId)): Promise<void> {
+async function raise(target: FlagTarget, hits: SafetyHit[], via: "text" | "request", content: NotificationContent = notify.attentionFlag(target.clientName, target.clientId)): Promise<void> {
   if (hits.length === 0) return;
   try {
     const admin = createAdminClient();
@@ -41,6 +41,7 @@ async function raise(target: FlagTarget, hits: SafetyHit[], content: Notificatio
           source_id: target.sourceId,
           category: toDbCategory(h.category),
           detected_by: "rules" as const,
+          via,
           matched: h.matched,
         })),
         { onConflict: "source_type,source_id,category", ignoreDuplicates: true },
@@ -65,14 +66,16 @@ async function raise(target: FlagTarget, hits: SafetyHit[], content: Notificatio
  */
 export async function screenAndFlag(args: FlagArgs): Promise<SafetyHit[]> {
   const all = mergeHits(args.texts.map((t) => screenText(t ?? "")));
-  await raise(args, args.urgentOnly ? all.filter((h) => URGENT.has(h.category)) : all);
+  await raise(args, args.urgentOnly ? all.filter((h) => URGENT.has(h.category)) : all, "text");
   return all;
 }
 
 /**
- * A flag the client themselves asked for ("I need help now", or "Tell my coach" after a private note): there is no text
- * to screen, and what they wrote stays where it was. `content` lets "help now" say so in the coach's notification.
+ * A flag the client themselves asked for ("I need help now", or "Let [coach] know" after a private note): there is no text
+ * to screen, and what they wrote stays where it was. The category is always the generic one, because the client agreed to
+ * tell their coach they could use a conversation, not what the private note was about. `content` lets "help now" say so in
+ * the coach's notification.
  */
-export async function flagByRequest(target: FlagTarget, category: SafetyCategory = "other", content?: NotificationContent): Promise<void> {
-  await raise(target, [{ category, matched: "asked for help" }], content);
+export async function flagByRequest(target: FlagTarget, content?: NotificationContent): Promise<void> {
+  await raise(target, [{ category: "other", matched: "asked for help" }], "request", content);
 }

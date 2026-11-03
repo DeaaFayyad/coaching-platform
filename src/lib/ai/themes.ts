@@ -6,6 +6,11 @@ export type Theme = (typeof THEMES)[number];
 
 export const THEME_LABELS: Record<Theme, string> = { sleep: "Sleep", stress: "Stress", injury: "Injury or pain", motivation: "Motivation", travel: "Travel", hunger: "Hunger" };
 
+/** Where people feel it, and the loose words they use before they say "injury": "my shoulder felt a bit funny", "knee is grumbling". */
+const PARTS = "shoulder|knee|knees|hip|hips|elbow|wrist|ankle|neck|hamstring|quad|quads|calf|groin|glute|glutes|achilles|rotator|lower\\s+back|upper\\s+back|my\\s+back";
+const LOOSE = "funny|odd|weird|tight|stiff|twinge\\w*|clicking|clicky|pinch\\w*|ache\\w*|grumbl\\w*|cranky|iffy|dodgy|sensitive|swollen|numb|tingl\\w*";
+const BODY_PART_TROUBLE = new RegExp(`\\b(?:${PARTS})\\b[^.!?]{0,40}\\b(?:${LOOSE})\\b|\\b(?:${LOOSE})\\b[^.!?]{0,25}\\b(?:${PARTS})\\b`, "i");
+
 const KEYWORDS: Record<Theme, RegExp> = {
   sleep: /\b(?:sleep|slept|sleeping|insomnia|tired|exhaust\w*|rest(?:ed)?|bed\s?time|nap)\b/i,
   stress: /\b(?:stress\w*|overwhelm\w*|anxi\w*|deadline|pressure|burn(?:ed|t)?\s?out|busy|swamped)\b/i,
@@ -17,7 +22,20 @@ const KEYWORDS: Record<Theme, RegExp> = {
 
 /** Themes mentioned in a piece of text. Deterministic, English only. */
 export function detectThemes(text: string): Theme[] {
-  return THEMES.filter((t) => KEYWORDS[t].test(text));
+  return THEMES.filter((t) => KEYWORDS[t].test(text) || (t === "injury" && BODY_PART_TROUBLE.test(text)));
+}
+
+/** Most worth a coach's eye first. */
+const BY_URGENCY: Theme[] = ["injury", "stress", "sleep", "motivation", "hunger", "travel"];
+
+/**
+ * The themes across several of a client's own messages or notes, most important first and at most `max`. These are labels
+ * for the coach's eye ("they mentioned a shoulder"); they are never advice and never a diagnosis.
+ */
+export function themesAcross(texts: string[], max = 3): Theme[] {
+  const found = new Set<Theme>();
+  for (const t of texts) for (const th of detectThemes(t)) found.add(th);
+  return BY_URGENCY.filter((t) => found.has(t)).slice(0, max);
 }
 
 export type Sentiment = "positive" | "neutral" | "negative";

@@ -16,7 +16,7 @@ import { getHabits } from "@/lib/data/habits";
 import { getDayView } from "@/lib/data/nutrition";
 import { getClientTraining } from "@/lib/data/training";
 import type { DigestStats } from "@/lib/digests/types";
-import { addDays, formatDMY, relativeDayLabel, todayIn } from "@/lib/format/au";
+import { addDays, formatDMY, todayIn } from "@/lib/format/au";
 import type { LogState } from "@/lib/honest/constants";
 import { createClient } from "@/lib/supabase/server";
 
@@ -62,7 +62,7 @@ export default async function ClientTodayPage() {
               <CalendarCheckIcon className="size-5 text-primary" aria-hidden /> Your check-in is ready
             </CardTitle>
             <CardDescription>
-              Due {relativeDayLabel(checkIn.dueOn, today).toLowerCase()} · about {Math.max(2, Math.ceil(checkIn.questions.length * 0.4))} minutes
+              Ready when you are · about {Math.max(2, Math.ceil(checkIn.questions.length * 0.4))} minutes
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -117,7 +117,7 @@ export default async function ClientTodayPage() {
             <>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-lg font-semibold">{nextDay.name}</p>
-                <Badge variant="secondary">{nextDay.state === "due_today" ? "Today" : nextDay.state === "in_progress" ? "In progress" : nextDay.state === "missed" ? "Still to do" : "Up next"}</Badge>
+                <Badge variant="secondary">{nextDay.state === "due_today" ? "Today" : nextDay.state === "in_progress" ? "In progress" : nextDay.state === "missed" ? "Ready when you are" : "Up next"}</Badge>
               </div>
               <StartSessionButton dayId={nextDay.dayId}>{nextDay.state === "in_progress" ? "Resume workout" : "Start workout"}</StartSessionButton>
             </>
@@ -143,7 +143,7 @@ export default async function ClientTodayPage() {
           <div className="flex items-center gap-4">
             <CalorieRing eaten={total.kcal} target={t?.kcal ?? null} size={120} />
             <div className="grid min-w-0 flex-1 gap-3">
-              <MacroBar label="Protein" eaten={total.proteinG} target={t?.proteinG ?? null} floor />
+              <MacroBar label="Protein" eaten={total.proteinG} target={t?.proteinG ?? null} minimum />
               <MacroBar label="Carbs" eaten={total.carbsG} target={t?.carbsG ?? null} />
               <MacroBar label="Fat" eaten={total.fatG} target={t?.fatG ?? null} />
             </div>

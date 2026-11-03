@@ -9,9 +9,8 @@ import { ensureThread } from "@/lib/data/messages";
 import { addDays, todayIn } from "@/lib/format/au";
 import { notify } from "@/lib/notifications/content";
 import { flagByRequest, screenAndFlag, type FlagTarget } from "@/lib/safety/raise";
-import { mergeHits, screenText, type SafetyCategory } from "@/lib/safety/screen";
 import { supportAfterWriting } from "@/lib/safety/writing";
-import { supportLevel, type SupportLevel } from "@/lib/safety/support";
+import type { SupportLevel } from "@/lib/safety/support";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { entryIdSchema, helpNowSchema, journalReleaseSchema, journalSchema, quickLogSchema, tellCoachSchema } from "@/lib/validation/honest";
 
@@ -122,7 +121,7 @@ export const needHelpNow = jsonAction("needHelpNow", helpNowSchema, async ({ not
 
   const t = target(ctx, "message", row.id);
   await screenAndFlag({ ...t, texts: [note] });
-  await flagByRequest(t, "other", notify.helpNow(ctx.client.full_name, ctx.client.id));
+  await flagByRequest(t, notify.helpNow(ctx.client.full_name, ctx.client.id));
   await recordEvent("help_now_used", ctx.client.id);
   revalidatePath("/client/chat");
   return { coachName: ctx.coachName };
@@ -135,13 +134,12 @@ export const needHelpNow = jsonAction("needHelpNow", helpNowSchema, async ({ not
 export const tellCoachSupportNeeded = jsonAction("tellCoachSupportNeeded", tellCoachSchema, async ({ source, id }) => {
   const ctx = await requireClient();
   const supabase = await supabaseServer();
-  const read = source === "journal" ? await supabase.from("journal_entries").select("body").eq("id", id).eq("client_id", ctx.client.id).maybeSingle() : await supabase.from("quick_logs").select("note").eq("id", id).eq("client_id", ctx.client.id).maybeSingle();
+  const read = source === "journal" ? await supabase.from("journal_entries").select("id").eq("id", id).eq("client_id", ctx.client.id).maybeSingle() : await supabase.from("quick_logs").select("id").eq("id", id).eq("client_id", ctx.client.id).maybeSingle();
   if (read.error) rethrowDb(read.error);
   if (!read.data) throw new UserError("That note wasn't found.");
-  const text = "body" in read.data ? read.data.body : read.data.note;
-  const level = supportLevel(mergeHits([screenText(text ?? "")]));
-  const category: SafetyCategory = level === "crisis" ? "self_harm" : level === "eating" ? "disordered_eating" : "other";
-  await flagByRequest(target(ctx, source, id), category);
+  // What the note said decides nothing here: the coach is told the client could use a conversation, in the generic words, and
+  // never which kind of support the app showed them. The note itself stays "Just for me".
+  await flagByRequest(target(ctx, source, id));
   return { coachName: ctx.coachName };
 });
 

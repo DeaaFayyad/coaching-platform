@@ -3,6 +3,7 @@
 import { ImageIcon, Loader2Icon, SendIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { Highlighted } from "@/components/shared/highlighted";
 import { Button } from "@/components/ui/button";
 import { ToneHint } from "@/components/ai/tone-hint";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,6 +25,8 @@ interface Props {
   footnote?: React.ReactNode;
   /** Text to start the box with (a coach reads it, edits it and sends it). */
   initialDraft?: string;
+  /** A message to scroll to and mark (arriving from a safety flag), with the words that were matched in it. */
+  highlight?: { messageId: string; phrase: string | null };
 }
 
 const FALLBACK_POLL_MS = 20_000;
@@ -33,7 +36,7 @@ const merge = (current: MessageView[], incoming: MessageView[]) => {
   return added.length === 0 ? current : [...current, ...added].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 };
 
-export function Conversation({ side, clientId, otherName, initial, timeZone, footnote, initialDraft }: Props) {
+export function Conversation({ side, clientId, otherName, initial, timeZone, footnote, initialDraft, highlight }: Props) {
   const [messages, setMessages] = useState<MessageView[]>(initial);
   const [draft, setDraft] = useState(initialDraft ?? "");
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
@@ -61,6 +64,11 @@ export function Conversation({ side, clientId, otherName, initial, timeZone, foo
     latest.current = messages[messages.length - 1]?.createdAt ?? latest.current;
     bottom.current?.scrollIntoView({ block: "end" });
   }, [messages]);
+
+  // Arrived from a safety flag: bring that message into view (after the scroll to the newest one above).
+  useEffect(() => {
+    if (highlight) document.getElementById(`message-${highlight.messageId}`)?.scrollIntoView({ block: "center" });
+  }, [highlight]);
 
   // Read receipts: opening the conversation reads it; coming back to the tab does too.
   useEffect(() => {
@@ -143,7 +151,7 @@ export function Conversation({ side, clientId, otherName, initial, timeZone, foo
             const day = localDate(m.createdAt, timeZone);
             const showDay = i === 0 || localDate(messages[i - 1].createdAt, timeZone) !== day;
             return (
-              <li key={m.id} className="grid gap-1.5">
+              <li key={m.id} id={`message-${m.id}`} className="grid scroll-mt-16 gap-1.5">
                 {showDay ? <p className="py-2 text-center text-xs text-muted-foreground">{day === today ? "Today" : new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone }).format(new Date(m.createdAt))}</p> : null}
                 <div className={cn("flex", m.fromMe ? "justify-end" : "justify-start")}>
                   <div className={cn("max-w-[85%] rounded-2xl px-3.5 py-2 text-sm", m.fromMe ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-muted")}>
@@ -153,7 +161,7 @@ export function Conversation({ side, clientId, otherName, initial, timeZone, foo
                         <img src={m.attachmentUrl} alt={`Photo from ${m.fromMe ? "you" : otherName}`} className="max-h-64 rounded-lg object-cover" loading="lazy" />
                       </a>
                     ) : null}
-                    {m.body ? <p className="whitespace-pre-wrap break-words">{m.body}</p> : null}
+                    {m.body ? <p className="whitespace-pre-wrap break-words">{highlight?.messageId === m.id && highlight.phrase ? <Highlighted text={m.body} phrases={[highlight.phrase]} /> : m.body}</p> : null}
                     <p className={cn("mt-0.5 text-[11px]", m.fromMe ? "text-primary-foreground/70" : "text-muted-foreground")}>
                       {new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(m.createdAt))}
                       {m.fromMe && i === lastMineIndex && m.readAt ? " · Seen" : ""}

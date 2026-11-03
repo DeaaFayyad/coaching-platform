@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MessageSquareIcon } from "lucide-react";
+import { ThemeTags } from "@/components/coach/theme-tags";
 import { Conversation } from "@/components/messaging/conversation";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -13,7 +14,7 @@ import { uuidField } from "@/lib/validation/common";
 
 export const metadata: Metadata = { title: "Messages" };
 
-export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ client?: string; draft?: string }> }) {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ client?: string; draft?: string; message?: string; flag?: string }> }) {
   const ctx = await requireCoach();
   const query = await searchParams;
   const supabase = await createClient();
@@ -21,6 +22,12 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   const requested = query.client && uuidField.safeParse(query.client).success ? query.client : undefined;
   const selected = requested ? threads.find((t) => t.clientId === requested) : undefined;
   const conversation = selected ? await getConversation(supabase, selected.clientId, "coach") : null;
+  // Arrived from a flag: find the words it matched (the coach's own session, so only what they may read) and mark that message.
+  let highlight: { messageId: string; phrase: string | null } | undefined;
+  if (selected && query.message && uuidField.safeParse(query.message).success && query.flag && uuidField.safeParse(query.flag).success) {
+    const { data: flag } = await supabase.from("attention_flags").select("matched, via").eq("id", query.flag).eq("source_id", query.message).maybeSingle();
+    if (flag) highlight = { messageId: query.message, phrase: flag.via === "text" ? flag.matched : null };
+  }
   const initialDraft = selected && isNudgeKey(query.draft) ? nudgeDraft(query.draft, selected.clientName) : undefined;
 
   return (
@@ -49,6 +56,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                       ) : null}
                     </span>
                     <span className="truncate text-sm text-muted-foreground">{t.preview || "No messages yet"}</span>
+                    <ThemeTags themes={t.themes} />
                   </Link>
                 </li>
               ))}
@@ -75,7 +83,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                   </Link>
                 </div>
               </div>
-              <Conversation key={selected.clientId} side="coach" clientId={selected.clientId} otherName={selected.clientName.split(" ")[0]} initial={conversation.messages} timeZone={ctx.profile.timezone} initialDraft={initialDraft} />
+              <Conversation key={selected.clientId} side="coach" clientId={selected.clientId} otherName={selected.clientName.split(" ")[0]} initial={conversation.messages} timeZone={ctx.profile.timezone} initialDraft={initialDraft} highlight={highlight} />
             </>
           ) : (
             <p className="m-auto text-sm text-muted-foreground">Choose a conversation.</p>

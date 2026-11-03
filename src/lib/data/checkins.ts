@@ -120,6 +120,7 @@ export interface AnswerView {
 export interface FlagView {
   id: string;
   category: SafetyCategory;
+  via: "text" | "request" | "ai";
   matched: string | null;
   status: "open" | "resolved";
   createdAt: string;
@@ -156,7 +157,7 @@ export async function getCheckInDetail(db: Db, id: string, opts: { withPhotos?: 
       .lte("due_on", ci.due_on)
       .order("due_on", { ascending: false })
       .limit(8),
-    db.from("attention_flags").select("id, category, matched, status, created_at").eq("source_type", "check_in").eq("source_id", id).limit(10),
+    db.from("attention_flags").select("id, category, matched, status, created_at, via").eq("source_type", "check_in").eq("source_id", id).limit(10),
     // The coach's private notes live in their own coach-only table (a client can read the check-in row, not this).
     db.from("check_in_notes").select("notes").eq("check_in_id", id).maybeSingle(),
   ]);
@@ -218,7 +219,7 @@ export async function getCheckInDetail(db: Db, id: string, opts: { withPhotos?: 
     formName: (ci.form_snapshot as { name?: string } | null)?.name ?? "Check-in",
     answers: views,
     trends,
-    flags: flags.data.map((f) => ({ id: f.id, category: f.category as SafetyCategory, matched: f.matched, status: f.status as "open" | "resolved", createdAt: f.created_at })).sort((a, b) => bySeverity(a.category, b.category)),
+    flags: flags.data.map((f) => ({ id: f.id, category: f.category as SafetyCategory, via: f.via as FlagView["via"], matched: f.matched, status: f.status as "open" | "resolved", createdAt: f.created_at })).sort((a, b) => bySeverity(a.category, b.category)),
   };
 }
 

@@ -90,6 +90,7 @@ export default async function HonestPreview({ searchParams }: { searchParams: Pr
         <ClientNotes
           firstName="Mia"
           release="at_check_in"
+          today="2026-11-04"
           activity={{ daysLogged: 5, lastLoggedOn: "2026-11-04" }}
           journal={[{ id: "e1", body: ENTRIES[0].body, visibility: "coach", themes: ["stress"], createdAt: ENTRIES[0].createdAt }]}
           quickLogs={[{ id: "q", date: "2026-11-03", training: "off", nutrition: "mostly", reasons: ["stress", "poor_sleep"], note: "Long day, no energy", visibility: "coach", createdAt: "2026-11-03T10:00:00Z" }]}

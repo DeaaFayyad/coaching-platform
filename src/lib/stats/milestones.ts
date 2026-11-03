@@ -23,6 +23,11 @@ export const KG_STEPS = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000
 export const STREAK_STEPS = [2, 4, 8, 12, 26, 52] as const;
 export const CHECKIN_STEPS = [5, 10, 25, 50] as const;
 export const CHECKPOINT_DAYS = [30, 60, 90] as const;
+/**
+ * The first-steps milestones are about a person's first month. An old client's first RECORDED session or meal is just when
+ * they started using the app, so it is not celebrated as a first, and "next up" stops offering first steps after this.
+ */
+export const EARLY_WINDOW_DAYS = 30;
 export const EARLY_KEYS = ["early:first_workout", "early:first_checkin", "early:first_meal", "early:first_week", "early:first_pr"] as const;
 
 export interface MilestoneInput {
@@ -50,16 +55,17 @@ export function detectMilestones(i: MilestoneInput): Milestone[] {
   const add = (m: Milestone) => out.push(m);
   const sessions = [...i.sessions].sort((a, b) => a.performedOn.localeCompare(b.performedOn));
 
-  // First steps: quick wins for the first week.
-  if (sessions[0]) add({ key: "early:first_workout", kind: "early", title: "Your first workout", detail: "The hardest one is done.", achievedOn: sessions[0].performedOn, priority: 40 });
+  // First steps: quick wins for the first week. Only real events from the first month count (see EARLY_WINDOW_DAYS).
+  const early = (on: YMD) => daysBetween(i.startDate, on) <= EARLY_WINDOW_DAYS;
+  if (sessions[0] && early(sessions[0].performedOn)) add({ key: "early:first_workout", kind: "early", title: "Your first workout", detail: "The hardest one is done.", achievedOn: sessions[0].performedOn, priority: 40 });
   const checkIns = [...i.checkInDates].sort();
-  if (checkIns[0]) add({ key: "early:first_checkin", kind: "early", title: "Your first check-in", detail: "Your coach now has the picture they need.", achievedOn: checkIns[0], priority: 40 });
-  if (i.firstMealOn) add({ key: "early:first_meal", kind: "early", title: "Your first meal logged", detail: "That's how the picture starts.", achievedOn: i.firstMealOn, priority: 40 });
+  if (checkIns[0] && early(checkIns[0])) add({ key: "early:first_checkin", kind: "early", title: "Your first check-in", detail: "Your coach now has the picture they need.", achievedOn: checkIns[0], priority: 40 });
+  if (i.firstMealOn && early(i.firstMealOn)) add({ key: "early:first_meal", kind: "early", title: "Your first meal logged", detail: "That's how the picture starts.", achievedOn: i.firstMealOn, priority: 40 });
   const weekOneEnd = addDays(i.startDate, 6);
   const activeInWeekOne = sessions.some((s) => s.performedOn <= weekOneEnd) || checkIns.some((d) => d <= weekOneEnd) || (i.firstMealOn !== null && i.firstMealOn <= weekOneEnd);
   if (daysBetween(i.startDate, i.today) >= 7 && activeInWeekOne) add({ key: "early:first_week", kind: "early", title: "Your first week done", detail: "A week in. The habit is forming.", achievedOn: addDays(i.startDate, 7), priority: 45 });
   const prs = [...i.prs].sort((a, b) => a.achievedOn.localeCompare(b.achievedOn));
-  if (prs[0]) add({ key: "early:first_pr", kind: "early", title: "Your first PR", detail: `${prs[0].exerciseName}. The first of many.`, achievedOn: prs[0].achievedOn, priority: 50 });
+  if (prs[0] && early(prs[0].achievedOn)) add({ key: "early:first_pr", kind: "early", title: "Your first PR", detail: `${prs[0].exerciseName}. The first of many.`, achievedOn: prs[0].achievedOn, priority: 50 });
 
   for (const n of SESSION_STEPS) if (sessions.length >= n) add({ key: `sessions:${n}`, kind: "sessions", title: `Your ${ordinal(n)} workout`, detail: `${n} sessions done.`, achievedOn: sessions[n - 1].performedOn, priority: 60 });
 

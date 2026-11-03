@@ -123,6 +123,16 @@ export function relativeDayLabel(ymd: YMD, today: YMD): string {
   return formatDMY(ymd);
 }
 
+/**
+ * "12/10/2026" for an old date, "19/10/2026 · 8 days ago" for a recent one: the relative part only when it says something
+ * the date doesn't, so a date is never written twice in a row.
+ */
+export function dateWithRelative(ymd: YMD, today: YMD): string {
+  const rel = relativeDayLabel(ymd, today);
+  const dmy = formatDMY(ymd);
+  return rel === dmy ? dmy : `${dmy} \u00b7 ${rel.toLowerCase()}`;
+}
+
 /** Timezones offered in profile settings. The value is an IANA name; the default is Australia/Sydney. */
 export const TIMEZONE_OPTIONS = [
   { value: "Australia/Sydney", label: "Sydney / Canberra (AEST/AEDT)" },

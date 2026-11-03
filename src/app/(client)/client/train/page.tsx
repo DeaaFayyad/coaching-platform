@@ -19,7 +19,7 @@ const STATE_LABEL: Record<DayState, string> = {
   done: "Done",
   due_today: "Today",
   in_progress: "In progress",
-  missed: "Missed",
+  missed: "Ready when you are",
   upcoming: "Up next",
 };
 
@@ -68,7 +68,7 @@ export default async function TrainPage() {
                         {day.scheduledOn ? ` · ${WEEKDAY_NAMES[weekdayMon0(day.scheduledOn)].slice(0, 3)} ${formatDMY(day.scheduledOn).slice(0, 5)}` : ""}
                       </p>
                     </div>
-                    <Badge variant={day.state === "done" ? "default" : day.state === "missed" ? "destructive" : day.state === "due_today" || day.state === "in_progress" ? "secondary" : "outline"}>{STATE_LABEL[day.state]}</Badge>
+                    <Badge variant={day.state === "done" ? "default" : day.state === "missed" ? "outline" : day.state === "due_today" || day.state === "in_progress" ? "secondary" : "outline"}>{STATE_LABEL[day.state]}</Badge>
                   </div>
                   {day.state === "done" && day.sessionId ? (
                     <Link href={`/client/train/session/${day.sessionId}`} className="inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline">

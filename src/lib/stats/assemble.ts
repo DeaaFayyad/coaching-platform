@@ -164,6 +164,7 @@ export function assembleHub(raw: HubRaw): HubComputed {
   const reached = new Set([...raw.existingMilestoneKeys, ...detected.map((m) => m.key)]);
   const latestKey = key ? key.points[key.points.length - 1] : null;
   const next = nextMilestones({
+    daysIn: daysBetween(startDate, today),
     reachedKeys: reached,
     totalSessions: totals.totalSessions,
     totalKgLifted: totals.totalKgLifted,

@@ -54,7 +54,19 @@ const WINDOW = 13;
 /** Events that mean a person actually used the app, as opposed to something the coach did about them. */
 const COACH_SIDE = new Set(["coach_congrats_sent", "recap_generated", "recap_released"]);
 
-export function summariseEngagement(input: { clients: EngagementClient[]; events: EngagementEvent[]; today: YMD; timeZone: string }): Engagement {
+/** A check-in a client sent, and whether it said something specific (a yes/no worked out from the answers, never the words). */
+export interface CheckInSent {
+  clientId: string;
+  /** When it was sent (an instant). */
+  sentAt: string;
+  specifics: boolean;
+}
+
+/**
+ * `checkInsSent` is the check-ins themselves, which is where the truth is; the `checkin_submitted` events are only a fallback
+ * for callers that cannot read them. Counting events alone showed "0 of 0" for every check-in sent before the events existed.
+ */
+export function summariseEngagement(input: { clients: EngagementClient[]; events: EngagementEvent[]; today: YMD; timeZone: string; checkInsSent?: CheckInSent[] }): Engagement {
   const { today, timeZone } = input;
   const byClient = new Map<string, { date: YMD; e: EngagementEvent }[]>();
   for (const e of input.events) {
@@ -89,7 +101,9 @@ export function summariseEngagement(input: { clients: EngagementClient[]; events
   const recent = (days: number) => input.events.filter((e) => localDate(e.createdAt, timeZone) >= addDays(today, -(days - 1)));
   const last7 = recent(7).filter((e) => !COACH_SIDE.has(e.name));
   const last30 = recent(30);
-  const checkIns = last30.filter((e) => e.name === "checkin_submitted");
+  const sent = input.checkInsSent
+    ? input.checkInsSent.filter((c) => localDate(c.sentAt, timeZone) >= addDays(today, -29)).map((c) => c.specifics)
+    : last30.filter((e) => e.name === "checkin_submitted").map((e) => e.props.specifics === true);
   const sum = (key: "d30" | "d60" | "d90") => ({ reached: clients.filter((c) => c.retention[key] !== null).length, kept: clients.filter((c) => c.retention[key] === true).length });
 
   return {
@@ -99,8 +113,8 @@ export function summariseEngagement(input: { clients: EngagementClient[]; events
       activeLast7: new Set(last7.map((e) => e.clientId)).size,
       hubViewersLast7: new Set(last7.filter((e) => e.name === "hub_viewed").map((e) => e.clientId)).size,
       quickLogDaysPerClient14: input.clients.length ? Math.round((clients.reduce((n, c) => n + c.quickLogs14, 0) / input.clients.length) * 10) / 10 : 0,
-      checkIns30: checkIns.length,
-      checkInsWithSpecifics30: checkIns.filter((e) => e.props.specifics === true).length,
+      checkIns30: sent.length,
+      checkInsWithSpecifics30: sent.filter(Boolean).length,
       helpNow30: last30.filter((e) => e.name === "help_now_used").length,
       congratsSent30: last30.filter((e) => e.name === "coach_congrats_sent").length,
       recaps: {

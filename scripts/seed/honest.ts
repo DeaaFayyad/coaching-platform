@@ -9,7 +9,9 @@
  *   Chloe   brand new            a few logs in her first fortnight, and no hub goal yet (so she sees the setup)
  *   Ben     plateau              off days cluster at weekends (a rule-found pattern)
  *   Olivia  slipping, stressed   a run of off days, says "on plan" on days no session was logged (the "worth a conversation" note),
- *                                a note shared and a private one
+ *                                a note shared and a private one, and she tapped "Let Jordan know" on the private one: the
+ *                                consented path, shown to the coach as "Asked for a personal check-in" with no words from the note
+ *   Mia     keeps a "Just for me" note about the scale; nothing about it reaches the coach, and she has no flag
  *   Noah    gone quiet           three logs in three weeks
  *
  * Milestones and the day-30/60/90 recap DRAFTS are made by the real code (open a client's progress page, or run
@@ -21,6 +23,7 @@ import { toJson } from "../../src/lib/db/json";
 import type { LogReason, LogState } from "../../src/lib/honest/constants";
 import type { RecapStats } from "../../src/lib/recaps/stats";
 import { stableId } from "./checkins";
+import { notify } from "../../src/lib/notifications/content";
 import { bulkInsert } from "./db";
 import type { IdentityResult } from "./identity";
 import { rng, type SeedContext } from "./types";
@@ -40,6 +43,9 @@ export interface HonestData {
   recaps: TablesInsert<"recaps">[];
   recap_shares: TablesInsert<"recap_shares">[];
   analytics_events: TablesInsert<"analytics_events">[];
+  /** Only ever a flag the client asked for. A flag made from a "Just for me" note by the rules is refused by the database. */
+  attention_flags: TablesInsert<"attention_flags">[];
+  notifications: TablesInsert<"notifications">[];
 }
 
 const id = (...p: (string | number)[]) => stableId("honest", ...p);
@@ -117,7 +123,7 @@ function logsFor(slug: string, today: YMD): L[] {
 
 export function buildHonestData(input: HonestInput): HonestData {
   const { today } = input;
-  const out: HonestData = { hub_preferences: [], hub_notes: [], quick_logs: [], journal_entries: [], recaps: [], recap_shares: [], analytics_events: [] };
+  const out: HonestData = { hub_preferences: [], hub_notes: [], quick_logs: [], journal_entries: [], recaps: [], recap_shares: [], analytics_events: [], attention_flags: [], notifications: [] };
   const slugs = Object.keys(input.clients);
 
   // --- hub settings: some chosen by the client, some defaults from the coach, and Chloe has none yet ------------------
@@ -171,6 +177,16 @@ export function buildHonestData(input: HonestInput): HonestData {
     ["olivia", 3, "Some days I just don't want to be seen. Not ready to share this one.", true],
   ];
   for (const [slug, ago, body, priv] of journal) if (input.clients[slug]) out.journal_entries.push({ id: id("journal", slug, ago), client_id: input.clients[slug].clientId, body, visibility: priv ? "private" : "coach", themes: priv ? [] : slug === "jack" ? ["injury"] : slug === "priya" ? ["sleep"] : ["stress"], created_at: at(addDays(today, -ago), ago === 0 ? "08:00" : "11:00") });
+
+  // Olivia tapped "Let Jordan know" after the app showed her support numbers for her private note. That is the one way a private
+  // note reaches the coach: a flag with no words in it ("Asked for a personal check-in"), and the note itself stays unreadable.
+  const olivia = input.clients.olivia;
+  if (olivia) {
+    const flagId = id("flag", "olivia", "asked");
+    out.attention_flags.push({ id: flagId, coach_id: input.coachId, client_id: olivia.clientId, source_type: "journal", source_id: id("journal", "olivia", 3), category: "other", detected_by: "rules", via: "request", matched: "asked for help", status: "open", created_at: at(addDays(today, -2), "09:15") });
+    const n = notify.attentionFlag("Olivia Brown", olivia.clientId);
+    out.notifications.push({ id: id("notif", "flag", flagId), recipient_id: input.coachId, type: n.type, title: n.title, body: n.body, link: n.link, data: { client_id: olivia.clientId }, created_at: at(addDays(today, -2), "09:15") });
+  }
 
   // --- recaps already released and shared (the day-90 and monthly drafts come from the daily job) -------------------------------
   const recap = (slug: string, day: number, over: Partial<RecapStats>, caption: string): void => {
@@ -244,6 +260,7 @@ export async function seedHonest(ctx: SeedContext, identity: IdentityResult, tod
   await wipe(admin.from("hub_notes").delete().in("client_id", clientIds));
   await wipe(admin.from("hub_preferences").delete().in("client_id", clientIds));
   await wipe(admin.from("analytics_events").delete().in("client_id", clientIds));
+  await wipe(admin.from("attention_flags").delete().in("client_id", clientIds).eq("via", "request"));
 
   await bulkInsert(admin, "hub_preferences", data.hub_preferences);
   await bulkInsert(admin, "hub_notes", data.hub_notes);
@@ -252,6 +269,8 @@ export async function seedHonest(ctx: SeedContext, identity: IdentityResult, tod
   await bulkInsert(admin, "recaps", data.recaps);
   await bulkInsert(admin, "recap_shares", data.recap_shares);
   await bulkInsert(admin, "analytics_events", data.analytics_events);
+  await bulkInsert(admin, "attention_flags", data.attention_flags);
+  await bulkInsert(admin, "notifications", data.notifications);
   const priv = data.quick_logs.filter((q) => q.visibility === "private").length + data.journal_entries.filter((j) => j.visibility === "private").length;
   console.log(`    ${data.quick_logs.length} quick logs, ${data.journal_entries.length} notes (${priv} marked just for me), ${data.recaps.length} recaps, ${data.analytics_events.length} usage events`);
 }

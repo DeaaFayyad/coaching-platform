@@ -16,6 +16,7 @@ const DATES = ["2026-11-02", "2026-11-04", "2026-11-06"];
 describe.each(DATES)("Part 2 seed data, run on %s", (TODAY) => {
   let db: PGlite;
   let data: HonestData;
+  let flags: { client_id?: string; source_type?: string; source_id?: string; via?: string; category?: string }[] = [];
 
   beforeAll(async () => {
     db = await createTestDb();
@@ -28,6 +29,9 @@ describe.each(DATES)("Part 2 seed data, run on %s", (TODAY) => {
     await insertRows(db, "check_ins", checkIns.checkIns);
     data = buildHonestData({ coachId: COACH_ID, today: TODAY, clients });
     for (const table of ["hub_preferences", "hub_notes", "quick_logs", "journal_entries", "recaps", "recap_shares", "analytics_events"] as const) await insertRows(db, table, data[table]);
+    // The check-in flags and the consented one, through the real guard: a flag from a private note would be refused here.
+    await insertRows(db, "attention_flags", [...checkIns.flags, ...data.attention_flags]);
+    flags = [...checkIns.flags, ...data.attention_flags];
   }, 120_000);
 
   afterAll(async () => {
@@ -42,6 +46,20 @@ describe.each(DATES)("Part 2 seed data, run on %s", (TODAY) => {
     expect(data.journal_entries.length).toBeGreaterThanOrEqual(7);
     expect(data.recaps).toHaveLength(3);
     expect(data.analytics_events.length).toBeGreaterThan(300);
+  });
+
+  it("no flag in the demo comes from a private note, except the one the client asked for, which has no words in it", async () => {
+    const privateIds = new Set([...data.journal_entries, ...data.quick_logs].filter((e) => e.visibility === "private").map((e) => e.id as string));
+    expect(privateIds.size).toBeGreaterThan(0);
+    const fromPrivate = flags.filter((f) => privateIds.has(f.source_id as string));
+    expect(fromPrivate.map((f) => [f.client_id, f.via, f.category])).toEqual([[clientId("olivia"), "request", "other"]]);
+    // Mia's private note about the scale is the case that matters: she has no flag at all.
+    expect(flags.filter((f) => f.client_id === clientId("mia"))).toEqual([]);
+    // ... and the coach sees the request, but not the note it is about.
+    await as(db, { kind: "authenticated", userId: COACH_ID }, async (s) => {
+      expect(await s.count("public.attention_flags", `via = 'request' and client_id = '${clientId("olivia")}'`)).toBe(1);
+      expect(await s.count("public.journal_entries", `client_id = '${clientId("olivia")}' and visibility = 'private'`)).toBe(0);
+    });
   });
 
   it("tells varied stories: steady, brand new, plateau, a stressed run of off days, gone quiet", () => {

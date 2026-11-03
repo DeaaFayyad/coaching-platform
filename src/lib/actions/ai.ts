@@ -30,7 +30,7 @@ export const generateBriefAction = jsonAction("generateBrief", checkInAiSchema, 
     const { data: ci } = await db.from("check_ins").select("client_id").eq("id", check_in_id).maybeSingle();
     if (ci && out.brief.needs_attention.length > 0) {
       await db.from("attention_flags").upsert(
-        out.brief.needs_attention.map((category) => ({ coach_id: ctx.coach.id, client_id: ci.client_id, source_type: "check_in" as const, source_id: check_in_id, category, detected_by: "llm" as const })),
+        out.brief.needs_attention.map((category) => ({ coach_id: ctx.coach.id, client_id: ci.client_id, source_type: "check_in" as const, source_id: check_in_id, category, detected_by: "llm" as const, via: "ai" as const })),
         { onConflict: "source_type,source_id,category", ignoreDuplicates: true },
       );
     }

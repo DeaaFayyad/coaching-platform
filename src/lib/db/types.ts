@@ -172,6 +172,7 @@ export type Database = {
           source_id: string;
           category: Database["public"]["Enums"]["attention_category"];
           detected_by: string;
+          via: string;
           matched: string | null;
           status: string;
           resolved_at: string | null;
@@ -186,6 +187,7 @@ export type Database = {
           source_id: string;
           category: Database["public"]["Enums"]["attention_category"];
           detected_by?: string;
+          via?: string;
           matched?: string | null;
           status?: string;
           resolved_at?: string | null;
@@ -200,6 +202,7 @@ export type Database = {
           source_id?: string;
           category?: Database["public"]["Enums"]["attention_category"];
           detected_by?: string;
+          via?: string;
           matched?: string | null;
           status?: string;
           resolved_at?: string | null;

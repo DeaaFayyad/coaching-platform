@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { logHabit } from "@/lib/actions/habits";
 import type { HabitView } from "@/lib/data/habits";
+import { habitInputLabel } from "@/lib/habits/labels";
 import { formatWeekdayDM, WEEKDAY_NAMES, weekdayMon0 } from "@/lib/format/au";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ export function WeekStrip({ grid, name }: { grid: HabitView["grid"]; name: strin
   return (
     <ol className="flex gap-2" aria-label={`${name}: last 7 days`}>
       {grid.map((g) => {
-        const state = g.met ? "done" : g.value !== null ? "logged, target not reached" : "not logged";
+        const state = g.met ? "done" : g.value !== null ? "logged, target not reached" : "no entry";
         return (
           <li key={g.date} className="flex flex-col items-center gap-0.5" aria-label={`${formatWeekdayDM(g.date, true)}: ${state}`} title={`${formatWeekdayDM(g.date)}: ${state}`}>
             <span aria-hidden className={cn("flex size-4 items-center justify-center rounded-full border", g.met ? "border-primary bg-primary text-primary-foreground" : g.value !== null ? "border-primary/60 bg-primary/15" : "border-muted-foreground/40")}>
@@ -35,8 +36,12 @@ export function WeekStrip({ grid, name }: { grid: HabitView["grid"]; name: strin
   );
 }
 
-/** How the week is going, in positive terms. There is no "streak" to lose and nothing here changes after a missed day. */
-function Consistency({ habit }: { habit: HabitView }) {
+/**
+ * How the week is going, in positive terms. There is no "streak" to lose and nothing here changes after a quiet day. A week
+ * with nothing in it is not shown to the client as "0 of 7": it is a fresh start. The coach still sees the plain count.
+ */
+function Consistency({ habit, forCoach }: { habit: HabitView; forCoach: boolean }) {
+  if (habit.daysMet === 0 && !forCoach) return <span className="text-sm text-muted-foreground">A fresh start, any day</span>;
   return (
     <span className="text-sm">
       <span className="font-medium">{habit.daysMet} of 7 days</span>
@@ -77,7 +82,7 @@ function HabitControl({ habit, date }: { habit: HabitView; date: string }) {
       }}
     >
       <label className="sr-only" htmlFor={`habit-${habit.id}`}>
-        {habit.name} today ({habit.unit ?? "count"})
+        {habitInputLabel(habit)}
       </label>
       <Input id={`habit-${habit.id}`} value={text} onChange={(e) => setText(e.target.value)} inputMode="decimal" placeholder={habit.target ? String(habit.target) : "0"} className="h-12 w-28 text-center text-base" />
       <Button type="submit" className="h-12" disabled={!valid || pending}>
@@ -108,7 +113,7 @@ export function HabitList({ habits, date, readOnly = false }: { habits: HabitVie
                   {met && h.kind !== "custom_check" ? " · target reached" : ""}
                 </p>
               </div>
-              <Consistency habit={h} />
+              <Consistency habit={h} forCoach={readOnly} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <WeekStrip grid={h.grid} name={h.name} />

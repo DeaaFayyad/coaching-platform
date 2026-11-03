@@ -234,17 +234,43 @@ describe("volume", () => {
   });
 });
 
+describe("first steps are real events from the first month", () => {
+  const base = { today: addDays(START, 99), startDate: START, checkInDates: [] as string[], prs: [] as { id: string; exerciseName: string; achievedOn: string }[], weeks: [] as never[] };
+  it("a first session recorded at day 60 is when they started using the app, not a first workout", () => {
+    const late = detectMilestones({ ...base, sessions: [{ performedOn: addDays(START, 60), kgLifted: 5000 }], firstMealOn: addDays(START, 61) });
+    expect(late.map((m) => m.key).filter((k) => k.startsWith("early:"))).toEqual([]);
+  });
+  it("the same events in the first month are celebrated", () => {
+    const early = detectMilestones({ ...base, sessions: [{ performedOn: addDays(START, 3), kgLifted: 5000 }], firstMealOn: addDays(START, 1), checkInDates: [addDays(START, 9)] });
+    expect(early.map((m) => m.key)).toEqual(expect.arrayContaining(["early:first_workout", "early:first_meal", "early:first_checkin"]));
+  });
+});
+
 describe("next milestone", () => {
   it("starts with the first-week quick wins, then the nearest round number", () => {
-    const n = nextMilestones({ reachedKeys: new Set(["early:first_workout"]), totalSessions: 1, totalKgLifted: 300, totalCheckIns: 0, keyLift: null });
+    const n = nextMilestones({ daysIn: 5, reachedKeys: new Set(["early:first_workout"]), totalSessions: 1, totalKgLifted: 300, totalCheckIns: 0, keyLift: null });
     expect(n.slice(0, 2).map((x) => x.key)).toEqual(["early:first_checkin", "early:first_meal"]);
-    const later = nextMilestones({ reachedKeys: new Set(["early:first_workout", "early:first_checkin", "early:first_meal", "early:first_week", "early:first_pr"]), totalSessions: 48, totalKgLifted: 21000, totalCheckIns: 9, keyLift: { name: "Back Squat", est1rm: 96 } });
+    const later = nextMilestones({ daysIn: 5, reachedKeys: new Set(["early:first_workout", "early:first_checkin", "early:first_meal", "early:first_week", "early:first_pr"]), totalSessions: 48, totalKgLifted: 21000, totalCheckIns: 9, keyLift: { name: "Back Squat", est1rm: 96 } });
     expect(later[0]).toMatchObject({ key: "sessions:50", remaining: 2, unit: "workouts" });
     expect(later).toHaveLength(3);
     expect(later.map((x) => x.progress)).toEqual([...later.map((x) => x.progress)].sort((a, b) => b - a)); // nearest first
     // With the round-number totals used up, the lift target is what's left.
-    const onlyLift = nextMilestones({ reachedKeys: new Set(["early:first_workout", "early:first_checkin", "early:first_meal", "early:first_week", "early:first_pr"]), totalSessions: 1000, totalKgLifted: 1_000_000, totalCheckIns: 50, keyLift: { name: "Back Squat", est1rm: 96 } });
+    const onlyLift = nextMilestones({ daysIn: 5, reachedKeys: new Set(["early:first_workout", "early:first_checkin", "early:first_meal", "early:first_week", "early:first_pr"]), totalSessions: 1000, totalKgLifted: 1_000_000, totalCheckIns: 50, keyLift: { name: "Back Squat", est1rm: 96 } });
     expect(onlyLift).toEqual([{ key: "lift:100", title: "100 kg Back Squat", remaining: 4, unit: "kg to go", progress: 0.6 }]);
+  });
+  it("offers first steps in the first month only, and 'finish your first week' only during that week", () => {
+    const base = { reachedKeys: new Set<string>(), totalSessions: 60, totalKgLifted: 40000, totalCheckIns: 12, keyLift: null };
+    const threeDone = new Set(["early:first_workout", "early:first_checkin", "early:first_meal"]);
+    expect(nextMilestones({ ...base, reachedKeys: threeDone, daysIn: 3 }).map((n) => n.key)).toContain("early:first_week");
+    expect(nextMilestones({ ...base, reachedKeys: threeDone, daysIn: 10 }).map((n) => n.key)).not.toContain("early:first_week");
+    // Day 10: the first week is over, so it can't be "finished"; the other first steps are still on offer.
+    const day10 = nextMilestones({ ...base, daysIn: 10 }).map((n) => n.key);
+    expect(day10).not.toContain("early:first_week");
+    expect(day10).toContain("early:first_workout");
+    // Day 99 with nothing recorded as a "first": no first steps at all, only the next round number.
+    const day99 = nextMilestones({ ...base, daysIn: 99 });
+    expect(day99.some((n) => n.key.startsWith("early:"))).toBe(false);
+    expect(day99.length).toBeGreaterThan(0);
   });
   it("picks a lift target by size", () => {
     expect(nextLiftTarget(42)).toEqual({ prev: 40, next: 45 });

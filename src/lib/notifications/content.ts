@@ -26,7 +26,7 @@ export const notify = {
 
   checkInReminder: (): NotificationContent => ({
     type: "check_in_reminder",
-    title: "Your check-in is still waiting",
+    title: "Your check-in is ready when you are",
     body: "Your coach is looking forward to hearing how your week went.",
     link: "/client/check-in",
   }),

@@ -6,13 +6,14 @@ import { AddClientDialog } from "@/components/coach/add-client-dialog";
 import { CelebrateCard } from "@/components/coach/celebrate-card";
 import { RecapsDueCard } from "@/components/coach/recaps-due-card";
 import { FlagBadge, ReviewBadge } from "@/components/coach/review-badge";
+import { ThemeTags } from "@/components/coach/theme-tags";
 import { RiskBadge } from "@/components/coach/risk-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { TodayDashboard } from "@/lib/data/dashboard";
-import { formatDMY, formatDateTime, relativeDayLabel } from "@/lib/format/au";
+import { formatDMY, formatDateTime } from "@/lib/format/au";
 
 
 const link = "font-medium underline-offset-4 hover:underline";
@@ -65,19 +66,29 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
               <CardContent>
                 <ul className="divide-y">
                   {d.attention.slice(0, 6).map((f) => (
-                    <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <Link href={`/coach/clients/${f.clientId}`} className={link}>
-                          {f.clientName}
-                        </Link>
-                        <FlagBadge category={f.category} />
-                      </span>
-                      <span className="flex items-center gap-3">
-                        <span className="text-xs text-muted-foreground">{formatDateTime(f.createdAt, timeZone)}</span>
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={f.sourceType === "check_in" ? `/coach/inbox?filter=all&open=${f.sourceId}` : f.sourceType === "message" ? `/coach/messages?client=${f.clientId}` : `/coach/clients/${f.clientId}`}>Open</Link>
-                        </Button>
-                      </span>
+                    <li key={f.id} className="grid gap-1.5 py-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <Link href={`/coach/clients/${f.clientId}`} className={link}>
+                            {f.clientName}
+                          </Link>
+                          <FlagBadge category={f.category} via={f.via} />
+                        </span>
+                        <span className="flex items-center gap-3">
+                          <span className="text-xs text-muted-foreground">{formatDateTime(f.createdAt, timeZone)}</span>
+                          <Button asChild size="sm" variant="outline">
+                            <Link href={f.context.href}>{f.context.openLabel}</Link>
+                          </Button>
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{f.context.where}</p>
+                      {f.context.excerpt ? (
+                        <blockquote className="border-l-2 pl-3 text-sm">
+                          {f.context.excerpt.before}
+                          {f.context.excerpt.match ? <mark className="rounded bg-amber-200/70 px-0.5 text-foreground dark:bg-amber-400/30">{f.context.excerpt.match}</mark> : null}
+                          {f.context.excerpt.after}
+                        </blockquote>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -101,7 +112,7 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">New clients to nudge</CardTitle>
-                <CardDescription>In their first 90 days, and something that usually happens by now hasn&apos;t. A friendly message early makes a big difference.</CardDescription>
+                <CardDescription>In their first 30 days, and something that usually happens by now hasn&apos;t. A friendly message early makes a big difference.</CardDescription>
               </CardHeader>
               <CardContent>
                 <ul className="divide-y">
@@ -161,6 +172,7 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
                             <RiskBadge level={c.level} score={c.score} />
                           </span>
                           <span className="text-sm text-muted-foreground">{c.reason || "Several small signals add up."}</span>
+                          <ThemeTags themes={c.themes} className="flex flex-wrap items-center gap-1 pt-0.5" />
                           {c.aiReason ? (
                             <span className="flex flex-wrap items-center gap-2 text-sm">
                               <AiLabel /> {c.aiReason}
@@ -223,12 +235,15 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
                   <p className="text-sm text-muted-foreground">No one has missed a check-in recently.</p>
                 ) : (
                   <ul className="divide-y">
-                    {d.missedCheckIns.map((i) => (
-                      <li key={i.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                        <Link href={`/coach/clients/${i.clientId}`} className={link}>
-                          {i.clientName}
+                    {d.missedCheckIns.map((g) => (
+                      <li key={g.clientId} className="flex items-center justify-between gap-3 py-2 text-sm">
+                        <Link href={`/coach/clients/${g.clientId}`} className={link}>
+                          {g.clientName}
                         </Link>
-                        <span className="text-muted-foreground">due {relativeDayLabel(i.dueOn, today).toLowerCase()}</span>
+                        <Link href={`/coach/inbox?filter=missed&client=${g.clientId}`} className="text-right text-muted-foreground underline-offset-4 hover:underline">
+                          {g.dates.length === 1 ? "due " : `${g.dates.length} missed: `}
+                          <span className="tabular-nums">{g.dates.map(formatDMY).join(", ")}</span>
+                        </Link>
                       </li>
                     ))}
                   </ul>

@@ -1,4 +1,4 @@
-import { CHECKIN_STEPS, EARLY_KEYS, KG_STEPS, SESSION_STEPS } from "./milestones";
+import { CHECKIN_STEPS, EARLY_KEYS, EARLY_WINDOW_DAYS, KG_STEPS, SESSION_STEPS } from "./milestones";
 
 /**
  * "Next milestone": the goal-gradient view. Early on it is the first-week quick wins; later the next round number. Always
@@ -35,8 +35,10 @@ export function nextLiftTarget(est1rm: number): { prev: number; next: number } {
   return { prev, next: prev + step };
 }
 
-export function nextMilestones(i: { reachedKeys: Set<string>; totalSessions: number; totalKgLifted: number; totalCheckIns: number; keyLift: { name: string; est1rm: number } | null }): NextMilestone[] {
-  const early: NextMilestone[] = EARLY_KEYS.filter((k) => !i.reachedKeys.has(k)).map((k) => ({ key: k, title: EARLY_COPY[k], remaining: 1, unit: "step", progress: 0 }));
+export function nextMilestones(i: { daysIn: number; reachedKeys: Set<string>; totalSessions: number; totalKgLifted: number; totalCheckIns: number; keyLift: { name: string; est1rm: number } | null }): NextMilestone[] {
+  // First steps are offered in the first month only, and never "finish your first week" once that week is over (whether or
+  // not it was an active one: it can't be finished any more).
+  const early: NextMilestone[] = i.daysIn > EARLY_WINDOW_DAYS ? [] : EARLY_KEYS.filter((k) => !i.reachedKeys.has(k) && !(k === "early:first_week" && i.daysIn >= 7)).map((k) => ({ key: k, title: EARLY_COPY[k], remaining: 1, unit: "step", progress: 0 }));
 
   const later: NextMilestone[] = [];
   const s = stepAfter(i.totalSessions, SESSION_STEPS);

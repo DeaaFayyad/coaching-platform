@@ -9,7 +9,7 @@ import { loadInboxAi } from "@/lib/ai/features/inbox";
 import { loadWeek } from "@/lib/data/week";
 import { requireCoach } from "@/lib/auth/session";
 import { getCheckInDetail, INBOX_FILTERS, inboxCounts, listInbox, type InboxFilter } from "@/lib/data/checkins";
-import { formatDMY, relativeDayLabel, todayIn } from "@/lib/format/au";
+import { dateWithRelative, todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { uuidField } from "@/lib/validation/common";
@@ -19,13 +19,15 @@ export const metadata: Metadata = { title: "Inbox" };
 /** AI actions invoked from this page (brief, draft) can take a while on a slow model. */
 export const maxDuration = 120;
 
-export default async function InboxPage({ searchParams }: { searchParams: Promise<{ filter?: string; open?: string; client?: string }> }) {
+export default async function InboxPage({ searchParams }: { searchParams: Promise<{ filter?: string; open?: string; client?: string; flag?: string }> }) {
   const ctx = await requireCoach();
   const query = await searchParams;
   const today = todayIn(ctx.profile.timezone);
   const filter: InboxFilter = INBOX_FILTERS.some((f) => f.key === query.filter) ? (query.filter as InboxFilter) : "new";
   const clientId = query.client && uuidField.safeParse(query.client).success ? query.client : undefined;
   const openParam = query.open && uuidField.safeParse(query.open).success ? query.open : undefined;
+  /** Arrived from a flag on the dashboard: show the words it came from. */
+  const fromFlag = !!query.flag && uuidField.safeParse(query.flag).success;
 
   const supabase = await createClient();
   const [items, counts] = await Promise.all([listInbox(supabase, filter, today, clientId), inboxCounts(supabase, today)]);
@@ -55,7 +57,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Inbox" description="Every check-in in one place. Review, reply and move on." />
       <div className="grid gap-4 lg:grid-cols-[22rem_1fr] lg:items-start">
         <section aria-label="Check-ins" className={cn("grid gap-3", openParam && "hidden lg:grid")}>
-          <nav aria-label="Filter" className="flex gap-1 overflow-x-auto pb-1">
+          <nav aria-label="Filter" className="flex flex-wrap gap-1">
             {INBOX_FILTERS.map((f) => {
               const n = count(f.key);
               const active = f.key === filter;
@@ -97,7 +99,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                       <ReviewBadge state={i.state} status={i.reviewStatus} />
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      Check-in for {formatDMY(i.dueOn)} · {relativeDayLabel(i.dueOn, today).toLowerCase()}
+                      Check-in for {dateWithRelative(i.dueOn, today)}
                     </span>
                     {i.flags.length > 0 ? (
                       <span className="flex flex-wrap gap-1">
@@ -115,7 +117,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
         <section aria-label="Check-in" className={cn(!openParam && "hidden lg:block")}>
           {detail && ai ? (
-            <InboxDetail key={detail.id} detail={detail} timeZone={ctx.profile.timezone} prevHref={prevHref} nextHref={nextHref} listHref={href(undefined)} ai={ai} week={week} />
+            <InboxDetail key={detail.id} detail={detail} timeZone={ctx.profile.timezone} prevHref={prevHref} nextHref={nextHref} listHref={href(undefined)} ai={ai} week={week} fromFlag={fromFlag} />
           ) : (
             <EmptyState icon={InboxIcon} title="Select a check-in" description="Pick one from the list to read the answers, see trends and reply." className="hidden lg:flex" />
           )}

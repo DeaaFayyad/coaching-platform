@@ -33,7 +33,7 @@ export function ReminderForm({ time, enabled }: { time: string; enabled: boolean
       <div className="grid gap-1.5">
         <Label htmlFor="reminder-time">Time</Label>
         <Input id="reminder-time" type="time" value={at} disabled={!on} onChange={(e) => setAt(e.target.value)} className="h-12 w-40 text-base" />
-        <p className="text-xs text-muted-foreground">It&apos;s a quiet in-app reminder, sent once, and never mentions a streak or anything missed.</p>
+        <p className="text-xs text-muted-foreground">It&apos;s a quiet in-app reminder, sent once, and never mentions a streak or what you haven&apos;t done.</p>
       </div>
       <Button type="submit" className="w-fit" disabled={!changed || pending || !/^([01]\d|2[0-3]):[0-5]\d$/.test(at)} aria-busy={pending}>
         Save

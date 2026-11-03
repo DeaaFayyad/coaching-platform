@@ -45,7 +45,7 @@ export function BottomNav({ chatUnread = 0 }: { chatUnread?: number }) {
                 <span className="relative">
                   <tab.icon className="size-6" aria-hidden />
                   {tab.href === "/client/chat" && chatUnread > 0 ? (
-                    <span className="absolute -right-2 -top-1 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-white">
+                    <span className="absolute -right-2 -top-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">
                       <span aria-hidden>{chatUnread > 9 ? "9+" : chatUnread}</span>
                       <span className="sr-only">{chatUnread} unread</span>
                     </span>

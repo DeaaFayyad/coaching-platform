@@ -12,6 +12,7 @@ import { WeekStoryPanel, type WeekPanelProps } from "@/components/ai/week-story-
 import type { InboxAiProps } from "@/components/ai/types";
 import { Sparkline } from "@/components/charts/sparkline";
 import { callAction } from "@/components/shared/call-action";
+import { Highlighted } from "@/components/shared/highlighted";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,11 +39,13 @@ interface Props {
   ai: InboxAiProps;
   /** The client's week as the coach can read it (rule-found patterns, anything worth a conversation). */
   week: WeekPanelProps | null;
+  /** Opened from a flag on the dashboard: scroll to the words it matched. */
+  fromFlag?: boolean;
 }
 
 const trendLabel = (delta: number | null) => (delta === null ? "first answer" : delta === 0 ? "no change" : `${delta > 0 ? "up" : "down"} ${Math.abs(delta)}`);
 
-export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai, week }: Props) {
+export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai, week, fromFlag = false }: Props) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [notes, setNotes] = useState(detail.coachNotes);
@@ -118,6 +121,12 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai
   }, [nextHref, prevHref, submitted, notes, detail.id, detail.coachNotes]);
 
   const openFlags = detail.flags.filter((f) => f.status === "open");
+  /** The words to mark in the answers: only what the keyword check matched in this check-in's own text. */
+  const marked = openFlags.filter((f) => f.via === "text").map((f) => f.matched);
+  useEffect(() => {
+    if (!fromFlag) return;
+    document.querySelector("[data-flag-match]")?.scrollIntoView({ block: "center" });
+  }, [fromFlag, detail.id]);
 
   return (
     <article aria-labelledby="detail-title" className="grid gap-4">
@@ -143,11 +152,11 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai
         <Alert key={f.id} variant="destructive">
           <AlertTriangleIcon aria-hidden />
           <AlertTitle className="flex flex-wrap items-center gap-2">
-            Needs your personal attention <FlagBadge category={f.category} />
+            Needs your personal attention <FlagBadge category={f.category} via={f.via} />
           </AlertTitle>
           <AlertDescription className="grid gap-2">
             <p className="text-foreground">{SAFETY_COACH_NOTE[f.category]}</p>
-            {f.matched ? <p className="text-xs text-muted-foreground">Picked up from the words: &ldquo;{f.matched}&rdquo;. This is an automatic keyword check, not a judgement.</p> : null}
+            {f.matched && f.via === "text" ? <p className="text-xs text-muted-foreground">Picked up from the words: &ldquo;{f.matched}&rdquo;. This is an automatic keyword check, not a judgement.</p> : null}
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" variant="outline" onClick={() => replyBox.current?.focus()}>
                 Message {detail.clientName.split(" ")[0]}
@@ -173,7 +182,7 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai
         <p className="text-xs text-muted-foreground">Resolved: {detail.flags.filter((f) => f.status === "resolved").map((f) => SAFETY_LABELS[f.category]).join(", ")}</p>
       ) : null}
 
-      {submitted ? <AiBriefPanel key={detail.id} checkInId={detail.id} ai={ai} /> : null}
+      {submitted ? <AiBriefPanel key={detail.id} checkInId={detail.id} ai={ai} flagged={detail.flags.map((f) => f.category)} /> : null}
 
       {submitted && week ? (
         <WeekStoryPanel
@@ -238,7 +247,7 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai
                         <span className="text-sm text-muted-foreground">Photo unavailable</span>
                       )
                     ) : (
-                      <blockquote className="whitespace-pre-wrap break-words border-l-2 pl-3 text-sm">{a.valueText}</blockquote>
+                      <blockquote className="whitespace-pre-wrap break-words border-l-2 pl-3 text-sm">{a.valueText ? <Highlighted text={a.valueText} phrases={marked} /> : null}</blockquote>
                     )}
                   </dd>
                 </div>

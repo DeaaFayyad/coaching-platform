@@ -109,6 +109,11 @@ const POOLS = {
   struggles: ["Weekend eating was harder than weekdays.", "Work got busy midweek.", "Nothing major.", "Getting to bed on time.", "Snacking at night."],
 };
 
+/** Short, general answers: what a check-in looks like when someone is rushing or has little to say. */
+const VAGUE = { wins: ["Good week.", "All good.", "Fine.", "Sessions done.", "Went ok."], struggles: ["Nothing.", "Not really.", "Nothing major.", "All good.", "Same as usual."] };
+/** How often a client's check-in is vague all the way through, by archetype. Slipping clients say less and less. */
+const VAGUE_RATE: Record<Archetype, number> = { consistent: 0.12, steady: 0.35, plateau: 0.3, new: 0.2, slipping: 0.8 };
+
 /** Mean scale scores by archetype; the slipping clients decline towards the present. */
 function scaleMeans(slug: string, archetype: Archetype, weeksAgo: number) {
   const w = Math.max(0, Math.min(6, weeksAgo));
@@ -247,7 +252,9 @@ export function buildCheckInData(input: CheckInInput): CheckInSeedData {
       answers.push(num("energy", scale(m.energy)), num("sleep", scale(m.sleep)), num("stress", scale(m.stress)), num("plan", scale(m.plan)));
       const pool = POOLS.pain[c.archetype === "consistent" ? "consistent" : c.archetype === "steady" ? "steady" : "default"];
       const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
-      answers.push(text("pain", plan.texts.pain ?? pick(pool)), text("wins", plan.texts.wins ?? pick(POOLS.wins)), text("struggles", plan.texts.struggles ?? pick(POOLS.struggles)));
+      // Some check-ins are vague all the way through, so "check-ins with specifics" has a real mix to measure.
+      const vague = rand() < VAGUE_RATE[c.archetype];
+      answers.push(text("pain", plan.texts.pain ?? pick(pool)), text("wins", plan.texts.wins ?? pick(vague ? VAGUE.wins : POOLS.wins)), text("struggles", plan.texts.struggles ?? pick(vague ? VAGUE.struggles : POOLS.struggles)));
       for (const a of answers) out.answers.push({ ...a, check_in_id: id, client_id: c.clientId, id: stableId("answer", id, a.question_id) });
 
       // Flags come from running the REAL safety screen over what was written, so the demo and the app agree.

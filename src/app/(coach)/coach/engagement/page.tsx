@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { summariseEngagement, type Retention } from "@/lib/analytics/engagement";
 import { requireCoach } from "@/lib/auth/session";
+import { loadCheckInsSent } from "@/lib/data/engagement";
 import { addDays, formatDMY, todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 
@@ -38,10 +39,11 @@ export default async function EngagementPage() {
   const ctx = await requireCoach();
   const db = await createClient();
   const today = todayIn(ctx.profile.timezone);
-  const [clients, events] = await Promise.all([
+  const [clients, events, checkInsSent] = await Promise.all([
     db.from("clients").select("id, full_name, start_date").eq("status", "active").not("profile_id", "is", null).order("full_name").limit(1000),
     // Row-level security returns only events about this coach's own clients.
     db.from("analytics_events").select("client_id, name, created_at, props").gte("created_at", `${addDays(today, -130)}T00:00:00Z`).order("created_at", { ascending: false }).limit(20000),
+    loadCheckInsSent(db, today),
   ]);
   if (clients.error) throw clients.error;
   if (events.error) throw events.error;
@@ -51,6 +53,7 @@ export default async function EngagementPage() {
     events: events.data.filter((x) => x.client_id !== null).map((x) => ({ clientId: x.client_id as string, name: x.name, createdAt: x.created_at, props: (x.props ?? {}) as Record<string, unknown> })),
     today,
     timeZone: ctx.profile.timezone,
+    checkInsSent,
   });
   const t = e.totals;
   const pct = (a: number, b: number) => (b === 0 ? "–" : `${Math.round((a / b) * 100)}%`);

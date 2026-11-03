@@ -208,7 +208,7 @@ scripts            migrate, type generation, seed, bundle secret check
 
 ## Troubleshooting
 
-* **"Cannot find native binding" from Vitest/rolldown:** npm occasionally drops platform packages when you add a dependency. Fix with `rm -rf node_modules package-lock.json && npm install`.
+* **"Cannot find native binding" from Vitest/rolldown:** npm occasionally drops platform packages when you run `npm install` on an existing `node_modules` (it can also strip them from `package-lock.json`: restore that file with `git checkout package-lock.json`). Quick fix without reinstalling everything: `npm install --no-save --ignore-scripts @rolldown/binding-darwin-arm64@$(node -p "require('rolldown/package.json').version")` (use `-darwin-x64`, `-linux-x64-gnu` or `-win32-x64-msvc` on other machines). Full reset: stop the dev server, then `rm -rf node_modules && npm ci`.
 * **Chat or notifications don't update live:** Realtime is optional. The app falls back to polling every 20 seconds. On hosted Supabase the `supabase_realtime` publication already exists and the migration adds the two tables to it; if you self-host, create the publication first.
 * **The daily job returns 503:** `CRON_SECRET` isn't set (the endpoint is deliberately off without it). 401 means the bearer token doesn't match.
 * **Login says it can't reach the service:** check `NEXT_PUBLIC_SUPABASE_URL` and that the project isn't paused (free projects pause after inactivity).

@@ -264,3 +264,51 @@ describe("what happens to a note after it is saved", () => {
     expect(flagged).toBe(1); // only the ordinary shared note reached the flagger
   });
 });
+
+describe("a private note never reaches the flagger, whatever it says", () => {
+  const heavy = [
+    "I want to die",
+    "I keep making myself sick after dinner",
+    "I've been bingeing and purging all week",
+    "Nervous about the dress fitting. Trying not to obsess over the scale.",
+    "chest pain and I fainted",
+    "I hate my body and I'm starving myself",
+  ];
+  it.each(heavy)("%s", async (text) => {
+    let flagged = 0;
+    await supportAfterWriting({ text, visibility: "private", flag: async () => (flagged++, []) });
+    expect(flagged).toBe(0);
+  });
+});
+
+describe("ordinary words that sound alarming are left alone", () => {
+  // "Trying not to obsess over the scale" is what Mia wrote in her "Just for me" note in the demo. It is worry about a
+  // number, not a phrase that needs a coach's alarm, whoever reads it.
+  const fine = [
+    "Nervous about the dress fitting. Trying not to obsess over the scale.",
+    "I weigh myself every morning and it stresses me out a bit",
+    "Feeling bloated and annoyed at my body today",
+    "I binge-watched a whole series last night instead of sleeping",
+    "binged a show all weekend",
+    "I'm going to purge my wardrobe this weekend",
+    "Time to purge the pantry of junk food",
+    "I haven't eaten much today, been so busy at work",
+    "I hate my body less than I did last month",
+    "Hurts so good after leg day",
+    "pain in the neck at work lol",
+    "I'm fasting for Ramadan so my training times will shift",
+    "worked off the stress at the gym",
+    "Skipped breakfast, was running late",
+  ];
+  it.each(fine)("%s", (text) => {
+    expect(screenText(text)).toEqual([]);
+  });
+
+  it("but the same words that do mean it still flag", () => {
+    expect(cats("I binged on a whole tub of ice cream and hated myself")).toContain("disordered_eating");
+    expect(cats("I've been purging after dinner")).toContain("disordered_eating");
+    expect(cats("I've barely been eating anything for days")).toContain("disordered_eating");
+    expect(cats("I hate my body")).toContain("disordered_eating");
+    expect(cats("sharp pain in my knee")).toContain("injury");
+  });
+});

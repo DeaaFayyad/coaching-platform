@@ -126,6 +126,7 @@ export function TimelineSection({ d }: { d: HubData }) {
             <li key={c.key} className="flex items-center gap-3">
               {c.reached ? <CheckCircle2Icon className="size-5 shrink-0 text-primary" aria-hidden /> : <CircleDashedIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
               <span className="flex-1 font-medium">
+                <span className="sr-only">{c.reached ? "Reached: " : "Coming up: "}</span>
                 {c.label}
                 {d.viewer === "client" && d.recaps.find((r) => `day${r.dayNumber}` === c.key) ? (
                   <Link href={`/client/recaps/${d.recaps.find((r) => `day${r.dayNumber}` === c.key)?.id}`} className="ml-2 text-sm font-normal underline underline-offset-4">
@@ -135,7 +136,6 @@ export function TimelineSection({ d }: { d: HubData }) {
               </span>
               <span className="text-sm text-muted-foreground">
                 {formatDMY(c.date)}
-                <span className="sr-only">{c.reached ? ", reached" : ", coming up"}</span>
               </span>
             </li>
           ))}

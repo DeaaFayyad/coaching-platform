@@ -10,7 +10,7 @@ import { getPendingCheckIn, listClientCheckIns } from "@/lib/data/checkins";
 import { getWeekSummary } from "@/lib/data/honest";
 import { getClientTraining } from "@/lib/data/training";
 import { prefillAnswers } from "@/lib/honest/specifics";
-import { formatDMY, relativeDayLabel, todayIn } from "@/lib/format/au";
+import { formatDMY, todayIn } from "@/lib/format/au";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Check-in" };
@@ -30,7 +30,7 @@ export default async function ClientCheckInPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{pending ? pending.formName : "Check-in"}</h1>
         {pending ? (
           <p className="text-sm text-muted-foreground">
-            Due {relativeDayLabel(pending.dueOn, today).toLowerCase()} · about {Math.max(2, Math.ceil(pending.questions.length * 0.4))} minutes
+            Ready when you are · about {Math.max(2, Math.ceil(pending.questions.length * 0.4))} minutes
           </p>
         ) : null}
       </div>
@@ -47,7 +47,7 @@ export default async function ClientCheckInPage() {
           initialAnswers={prefillAnswers(pending.questions, { latestWeightKg: summary?.latestWeightKg ?? null })}
         />
       ) : (
-        <EmptyState icon={CalendarCheckIcon} title="You're all caught up" description={`Nothing is due right now. When ${ctx.coachName} sends your next check-in you'll get a notification.`} />
+        <EmptyState icon={CalendarCheckIcon} title="You're all caught up" description={`Nothing is waiting right now. When ${ctx.coachName} sends your next check-in you'll get a notification.`} />
       )}
 
       {history.length > 0 ? (
@@ -65,7 +65,7 @@ export default async function ClientCheckInPage() {
                   ) : h.state === "missed" ? (
                     <Badge variant="outline">Not sent</Badge>
                   ) : (
-                    <Badge>To do</Badge>
+                    <Badge>Ready when you are</Badge>
                   )}
                 </li>
               ))}

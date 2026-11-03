@@ -26,7 +26,11 @@ const SENTIMENT: Record<Brief["sentiment"], string> = { positive: "Sounds upbeat
  * (a) + (f): the AI brief for one check-in. It writes itself when the check-in opens, never blocks the page, and
  * degrades to a plain sentence if AI is off, limited, or fails: the answers and trends below are always the full picture.
  */
-export function AiBriefPanel({ checkInId, ai }: { checkInId: string; ai: InboxAiProps }) {
+/**
+ * `flagged` is every category the page already shows as a safety flag. The AI line below only adds what the banner above
+ * does not say, so a flagged check-in doesn't announce the same thing twice.
+ */
+export function AiBriefPanel({ checkInId, ai, flagged = [] }: { checkInId: string; ai: InboxAiProps; flagged?: string[] }) {
   const [view, setView] = useState<View>(() =>
     ai.stored ? { kind: "ok", brief: ai.stored.brief, insightId: ai.stored.insightId, model: ai.stored.model, rating: ai.stored.rating } : ai.availability.available ? { kind: "loading" } : { kind: "unavailable", message: ai.availability.message ?? "AI isn't available.", reason: ai.availability.reason },
   );
@@ -89,10 +93,10 @@ export function AiBriefPanel({ checkInId, ai }: { checkInId: string; ai: InboxAi
         {view.kind === "ok" ? (
           <>
             <p className="font-medium">{view.brief.headline}</p>
-            {view.brief.needs_attention.length > 0 ? (
+            {view.brief.needs_attention.filter((c) => !flagged.includes(c)).length > 0 ? (
               <p className="flex flex-wrap items-center gap-2 text-destructive">
                 <AlertTriangleIcon className="size-4" aria-hidden /> The AI also picked up:
-                {view.brief.needs_attention.map((c) => (
+                {view.brief.needs_attention.filter((c) => !flagged.includes(c)).map((c) => (
                   <Badge key={c} variant="destructive">
                     {SAFETY_LABELS[c]}
                   </Badge>

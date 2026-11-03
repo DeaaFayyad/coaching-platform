@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { themesAcross, type Theme } from "@/lib/ai/themes";
 import type { Database, Tables } from "@/lib/db/types";
 
 type Db = SupabaseClient<Database>;
@@ -21,6 +22,9 @@ export async function ensureThread(db: Db, coachId: string, clientId: string): P
   return created.data.id;
 }
 
+/** How far back a client's messages are read for the small theme tags. */
+export const THEME_DAYS = 14;
+
 export interface ThreadSummary {
   clientId: string;
   clientName: string;
@@ -30,6 +34,8 @@ export interface ThreadSummary {
   preview: string;
   /** Messages from the client that the coach has not read. */
   unread: number;
+  /** What the client has mentioned in the last two weeks of their own messages (labels for the coach, never advice). */
+  themes: Theme[];
 }
 
 /** Every active client with their conversation state, unread first and then most recent. */
@@ -51,6 +57,10 @@ export async function listThreads(db: Db): Promise<ThreadSummary[]> {
   const unreadBy = new Map<string, number>();
   for (const m of unread.data) unreadBy.set(m.client_id, (unreadBy.get(m.client_id) ?? 0) + 1);
 
+  const since = new Date(Date.now() - THEME_DAYS * 86_400_000).toISOString();
+  const textsBy = new Map<string, string[]>();
+  for (const m of recent.data) if (m.sender_role === "client" && m.body && m.created_at >= since) textsBy.set(m.client_id, [...(textsBy.get(m.client_id) ?? []), m.body]);
+
   const rows = clients.data.map((c): ThreadSummary => {
     const last = lastByClient.get(c.id);
     const prefix = last?.sender_role === "coach" ? "You: " : "";
@@ -61,6 +71,7 @@ export async function listThreads(db: Db): Promise<ThreadSummary[]> {
       lastMessageAt: threadByClient.get(c.id)?.last_message_at ?? null,
       preview: last ? `${prefix}${last.body ? last.body.slice(0, 80) : "Photo"}` : "",
       unread: unreadBy.get(c.id) ?? 0,
+      themes: themesAcross(textsBy.get(c.id) ?? []),
     };
   });
   return rows.sort((a, b) => b.unread - a.unread || (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? "") || a.clientName.localeCompare(b.clientName));

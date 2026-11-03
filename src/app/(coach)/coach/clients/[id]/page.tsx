@@ -11,6 +11,9 @@ import { getClientOverview } from "@/lib/data/overview";
 import { getHub } from "@/lib/data/hub";
 import { Hub } from "@/components/hub/hub";
 import { ClientNotes } from "@/components/coach/client-notes";
+import { ClientWeekStory } from "@/components/coach/client-week-story";
+import { aiAvailability } from "@/lib/ai/runtime";
+import { loadWeek } from "@/lib/data/week";
 import { ClientRecaps } from "@/components/coach/client-recaps";
 import { listRecapsForCoach, shareCounts } from "@/lib/data/recaps-read";
 import { listSharedNotes, quickLogActivity } from "@/lib/data/honest";
@@ -51,7 +54,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
-export default async function ClientDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; week?: string; range?: string }> }) {
+export default async function ClientDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; week?: string; range?: string; flag?: string }> }) {
   const ctx = await requireCoach();
   const { id } = await params;
   const query = await searchParams;
@@ -89,6 +92,24 @@ export default async function ClientDetailPage({ params, searchParams }: { param
           supabase.from("coach_settings").select("journal_release").eq("coach_id", ctx.coach.id).maybeSingle(),
         ])
       : null;
+
+  // The week as this coach can read it, for the "week" card. Rules only: no AI is called while the page loads. The AI buttons
+  // need a submitted check-in to hang the answer on, so the card appears once there is one.
+  const weekStory =
+    tab === "overview" && joined
+      ? await Promise.all([
+          loadWeek(supabase, id, today),
+          aiAvailability(supabase, ctx.coach.id, id),
+          supabase.from("check_ins").select("id").eq("client_id", id).eq("state", "submitted").order("due_on", { ascending: false }).limit(1).maybeSingle(),
+        ])
+      : null;
+
+  // Arrived from a flag on the dashboard: which note to mark, and the words that matched.
+  let noteHighlight: { id: string; phrase: string | null } | undefined;
+  if (tab === "overview" && query.flag && uuidField.safeParse(query.flag).success) {
+    const { data: flag } = await supabase.from("attention_flags").select("source_id, matched, via").eq("id", query.flag).eq("client_id", id).maybeSingle();
+    if (flag) noteHighlight = { id: flag.source_id, phrase: flag.via === "text" ? flag.matched : null };
+  }
 
   const recaps = tab === "overview" && joined ? await listRecapsForCoach(supabase, id) : [];
   const shares = await shareCounts(supabase, recaps.filter((r) => r.status === "released").map((r) => r.id));
@@ -133,9 +154,16 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       {tab === "overview" ? (
         <>
           {overview ? <ClientSummary o={overview} today={today} firstName={client.full_name.split(/\s+/)[0]} /> : null}
-          {notes ? <ClientNotes firstName={client.full_name.split(/\s+/)[0]} journal={notes[0].journal} quickLogs={notes[0].quickLogs} activity={notes[1].get(id)} release={notes[2].data?.journal_release === "immediately" ? "immediately" : "at_check_in"} /> : null}
-          <ClientRecaps firstName={client.full_name.split(/\s+/)[0]} recaps={recaps} shares={shares} />
+          {weekStory?.[2].data ? (
+            <ClientWeekStory
+              checkInId={weekStory[2].data.id}
+              firstName={client.full_name.split(/\s+/)[0]}
+              week={{ patterns: weekStory[0].patterns.map((p) => p.summary), worth: weekStory[0].mismatches.map((m) => m.note), daysLogged: weekStory[0].logs.length, ai: { available: weekStory[1].ok, message: weekStory[1].ok ? undefined : weekStory[1].message } }}
+            />
+          ) : null}
           {hub ? <Hub d={hub} basePath={`/coach/clients/${id}`} /> : null}
+          <ClientRecaps firstName={client.full_name.split(/\s+/)[0]} recaps={recaps} shares={shares} />
+          {notes ? <ClientNotes firstName={client.full_name.split(/\s+/)[0]} journal={notes[0].journal} quickLogs={notes[0].quickLogs} activity={notes[1].get(id)} release={notes[2].data?.journal_release === "immediately" ? "immediately" : "at_check_in"} today={today} highlight={noteHighlight} /> : null}
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader>

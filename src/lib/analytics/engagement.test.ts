@@ -76,3 +76,18 @@ describe("engagement for a coach's clients", () => {
     expect(summariseEngagement({ clients: [], events: [], today: TODAY, timeZone: tz }).totals).toMatchObject({ clients: 0, activeLast7: 0, quickLogDaysPerClient14: 0 });
   });
 });
+
+describe("check-ins with specifics", () => {
+  const sent = (clientId: string, date: string, specifics: boolean) => ({ clientId, sentAt: `${date}T09:00:00Z`, specifics });
+  it("counts the check-ins themselves, so ones sent before there were events are not '0 of 0'", () => {
+    const e = summariseEngagement({ clients, events: [], today: TODAY, timeZone: tz, checkInsSent: [sent("a", "2026-10-28", true), sent("a", "2026-10-21", false), sent("q", "2026-10-30", true), sent("q", "2026-09-01", true)] });
+    // The one from 1 September is outside the 30 days.
+    expect(e.totals.checkIns30).toBe(3);
+    expect(e.totals.checkInsWithSpecifics30).toBe(2);
+  });
+  it("falls back to the events when the check-ins are not supplied", () => {
+    const e = summariseEngagement({ clients, events: [ev("a", "checkin_submitted", "2026-10-25", { specifics: true }), ev("a", "checkin_submitted", "2026-10-26", { specifics: false })], today: TODAY, timeZone: tz });
+    expect(e.totals).toMatchObject({ checkIns30: 2, checkInsWithSpecifics30: 1 });
+  });
+});
+

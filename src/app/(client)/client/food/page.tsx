@@ -60,7 +60,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         <div className="flex items-center gap-4">
           <CalorieRing eaten={total.kcal} target={t?.kcal ?? null} />
           <div className="grid min-w-0 flex-1 gap-3">
-            <MacroBar label="Protein" eaten={total.proteinG} target={t?.proteinG ?? null} floor />
+            <MacroBar label="Protein" eaten={total.proteinG} target={t?.proteinG ?? null} minimum />
             <MacroBar label="Carbs" eaten={total.carbsG} target={t?.carbsG ?? null} />
             <MacroBar label="Fat" eaten={total.fatG} target={t?.fatG ?? null} />
           </div>
