@@ -1,5 +1,6 @@
 import "server-only";
 import { ATTACHMENT_BUCKET } from "@/lib/data/messages-constants";
+import { SESSION_MEDIA_BUCKET } from "@/lib/media/rules";
 import { PHOTO_BUCKET } from "@/lib/data/progress-constants";
 import { log } from "@/lib/logger";
 import { notify } from "@/lib/notifications/content";
@@ -7,7 +8,7 @@ import { createNotification } from "@/lib/notifications/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Buckets whose objects live under `<client id>/…`. A new private bucket for client files must be added here. */
-export const CLIENT_BUCKETS = [PHOTO_BUCKET, ATTACHMENT_BUCKET] as const;
+export const CLIENT_BUCKETS = [PHOTO_BUCKET, ATTACHMENT_BUCKET, SESSION_MEDIA_BUCKET] as const;
 
 const PAGE = 100;
 const MAX_DEPTH = 4;

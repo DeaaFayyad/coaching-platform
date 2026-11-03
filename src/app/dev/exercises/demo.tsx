@@ -24,7 +24,7 @@ const DETAIL: ExerciseDetail = {
   est1rm: [{ date: "2026-10-05", value: 68 }, { date: "2026-10-12", value: 72.5 }, { date: "2026-10-19", value: 73.3 }, { date: "2026-10-26", value: 76.7 }, { date: "2026-11-02", value: 78.1 }],
 };
 
-const blank = { id: "s", weight: "", reps: "", rpe: "", duration: "", distance: "", done: false, warmup: false };
+const blank = { id: "s", weight: "", reps: "", rpe: "", duration: "", distance: "", done: false, setType: "normal" as const };
 const SAMPLE_SET: Record<ExerciseType, Partial<typeof blank>> = {
   weight_reps: { weight: "60", reps: "8", done: true }, bodyweight_reps: { reps: "12" }, weighted_bodyweight: { weight: "10", reps: "6" }, assisted_bodyweight: { weight: "25", reps: "5" },
   duration: { duration: "1:15", done: true }, distance_duration: { distance: "5.2", duration: "30:00" }, weight_duration: { weight: "40", duration: "0:45" },

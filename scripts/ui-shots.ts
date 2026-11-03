@@ -46,6 +46,10 @@ const PREVIEWS: Screen[] = [
   { name: "honest-coach-notes", path: "/dev/honest?view=coach", scheme: "light" },
   { name: "honest-recap", path: "/dev/honest?view=recap", scheme: "dark" },
   { name: "exercise-library", path: "/dev/exercises", scheme: "dark" },
+  { name: "workout-logger", path: "/dev/workout?view=logger", scheme: "dark", only: "390" },
+  { name: "workout-summary", path: "/dev/workout?view=summary", scheme: "dark" },
+  { name: "workout-records", path: "/dev/workout?view=records", scheme: "dark" },
+  { name: "workout-calendar", path: "/dev/workout?view=calendar", scheme: "dark" },
   { name: "design-system", path: "/dev/design", scheme: "light" },
   { name: "design-system-dark", path: "/dev/design", scheme: "dark" },
 ];

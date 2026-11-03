@@ -6,9 +6,11 @@ import { rethrowDb } from "@/lib/actions/db-errors";
 import { formAction, jsonAction, UserError } from "@/lib/actions/safe-action";
 import { requireClient } from "@/lib/auth/session";
 import { addDays, todayIn } from "@/lib/format/au";
+import { log } from "@/lib/logger";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { detectPrs, foldBests, type PrType } from "@/lib/training/pr";
-import { discardSessionSchema, finishWorkoutSchema, startSessionSchema } from "@/lib/validation/training";
+import { isExerciseType, type ExerciseType } from "@/lib/training/exercise-types";
+import { discardSessionSchema, finishWorkoutSchema, repeatWorkoutSchema, startSessionSchema } from "@/lib/validation/training";
 
 /**
  * Start (or resume) a workout. With a program day it resumes an unfinished session for that day from the
@@ -68,7 +70,7 @@ export const finishWorkout = jsonAction("finishWorkout", finishWorkoutSchema, as
 
   const exerciseIds = [...new Set(input.sets.map((s) => s.exercise_id))];
   const [exercises, ledger] = await Promise.all([
-    supabase.from("exercises").select("id, name, equipment").in("id", exerciseIds),
+    supabase.from("exercises").select("id, name, equipment, exercise_type").in("id", exerciseIds),
     supabase.from("personal_records").select("exercise_id, type, value").eq("client_id", ctx.client.id).in("exercise_id", exerciseIds).neq("session_id", input.session_id),
   ]);
   if (exercises.error) throw exercises.error;
@@ -78,10 +80,14 @@ export const finishWorkout = jsonAction("finishWorkout", finishWorkoutSchema, as
   if (exerciseIds.some((id) => !byId.has(id))) throw new UserError("One of those exercises isn't available any more.");
 
   const prior = foldBests(ledger.data.map((r) => ({ exercise_id: r.exercise_id, type: r.type, value: Number(r.value) })));
+  const typeOf = (id: string): ExerciseType => {
+    const t = byId.get(id)?.exercise_type;
+    return isExerciseType(t) ? t : "weight_reps";
+  };
   const prs = detectPrs(
-    input.sets.map((s) => ({ exerciseId: s.exercise_id, weightKg: s.weight_kg, reps: s.reps, isWarmup: s.is_warmup })),
+    input.sets.map((s) => ({ exerciseId: s.exercise_id, weightKg: s.weight_kg, reps: s.reps, isWarmup: s.is_warmup || s.set_type === "warmup", durationSeconds: s.duration_seconds, distanceM: s.distance_m })),
     prior,
-    (id) => byId.get(id)?.equipment === "bodyweight",
+    typeOf,
   );
 
   const { error } = await supabase.rpc("save_workout", {
@@ -92,6 +98,15 @@ export const finishWorkout = jsonAction("finishWorkout", finishWorkoutSchema, as
   });
   if (error) rethrowDb(error, "That workout wasn't found.");
 
+  // The name, a line about it and the per-exercise notes. Not worth losing the sets over if this part fails.
+  const extras = await supabase.rpc("save_workout_extras", {
+    p_session_id: input.session_id,
+    p_title: input.title,
+    p_description: input.description,
+    p_exercise_notes: input.exercise_notes.filter((n) => exerciseIds.includes(n.exercise_id) || n.skipped),
+  });
+  if (extras.error) log.warn("workout.extras_failed", { code: extras.error.code ?? "unknown" });
+
   revalidatePath("/client/train");
   revalidatePath(`/coach/clients/${ctx.client.id}`);
   return {
@@ -99,6 +114,24 @@ export const finishWorkout = jsonAction("finishWorkout", finishWorkoutSchema, as
       .filter((p) => !p.isBaseline)
       .map((p) => ({ exerciseId: p.exerciseId, name: byId.get(p.exerciseId)?.name ?? "Exercise", type: p.type, value: p.value, previousValue: p.previousValue })),
   };
+});
+
+/**
+ * "Repeat this workout": a new session that starts from the sets of a finished one (the exercises in order, the same number of
+ * sets, last time's weights as the starting point). Nothing is copied as done: the person logs it fresh.
+ */
+export const repeatWorkout = formAction("repeatWorkout", repeatWorkoutSchema, async ({ session_id }) => {
+  const ctx = await requireClient();
+  const supabase = await supabaseServer();
+  const { data: original } = await supabase.from("workout_sessions").select("id, title, program_id, program_day_id").eq("id", session_id).eq("client_id", ctx.client.id).maybeSingle();
+  if (!original) throw new UserError("That workout wasn't found.");
+  const { data: created, error } = await supabase
+    .from("workout_sessions")
+    .insert({ client_id: ctx.client.id, program_id: original.program_id, program_day_id: original.program_day_id, title: original.title, performed_on: todayIn(ctx.profile.timezone), repeat_of: original.id })
+    .select("id")
+    .single();
+  if (error) rethrowDb(error);
+  redirect(`/client/train/session/${created.id}`);
 });
 
 /** Throw away an unfinished workout. Completed workouts are part of the coach's record and can't be discarded here. */

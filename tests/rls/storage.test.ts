@@ -142,3 +142,52 @@ describe("branding bucket and the coach's logo", () => {
     });
   });
 });
+
+describe("session-media bucket (workout photos and videos)", () => {
+  const bucket = (name: string) => `bucket_id = 'session-media' and name = '${name}'`;
+  const A1 = `${F.clientA1}/${F.sessA1}/${F.mediaA1}.jpg`;
+  const A2 = `${F.clientA2}/${F.sessA2}/${F.mediaA2}.jpg`;
+  const B1 = `${F.clientB1}/${F.sessB1}/${F.mediaB1}.jpg`;
+
+  it("is private, capped at 100 MB, and only images and videos", async () => {
+    const b = (await db.query<{ public: boolean; file_size_limit: string; allowed_mime_types: string[] }>(`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'session-media'`)).rows[0];
+    expect(b.public).toBe(false);
+    expect(Number(b.file_size_limit)).toBeLessThanOrEqual(100 * 1024 * 1024);
+    expect(b.allowed_mime_types).toEqual(expect.arrayContaining(["image/jpeg", "video/mp4"]));
+    expect(b.allowed_mime_types.every((m) => m.startsWith("image/") || m.startsWith("video/"))).toBe(true);
+  });
+
+  it("a client reads only their own files; their coach reads their clients'; no one else reads any", async () => {
+    await as(db, actorFor("a1"), async (s) => {
+      expect(await s.count("storage.objects", bucket(A1))).toBe(1);
+      expect(await s.count("storage.objects", bucket(A2))).toBe(0);
+      expect(await s.count("storage.objects", bucket(B1))).toBe(0);
+    });
+    await as(db, actorFor("coachA"), async (s) => {
+      expect(await s.count("storage.objects", bucket(A1))).toBe(1);
+      expect(await s.count("storage.objects", bucket(A2))).toBe(1);
+      expect(await s.count("storage.objects", bucket(B1))).toBe(0);
+    });
+    await as(db, actorFor("coachB"), async (s) => {
+      expect(await s.count("storage.objects", bucket(A1))).toBe(0);
+      expect(await s.count("storage.objects", bucket(B1))).toBe(1);
+    });
+    await as(db, actorFor("stranger"), async (s) => expect(await s.count("storage.objects", `bucket_id = 'session-media'`)).toBe(0));
+    await as(db, { kind: "anon" }, async (s) => expect(await s.count("storage.objects", `bucket_id = 'session-media'`)).toBe(0));
+  });
+
+  it("a client uploads only into their own folder; a coach cannot upload or delete at all", async () => {
+    await as(db, actorFor("a1"), async (s) => {
+      expect((await s.attempt(`insert into storage.objects (bucket_id, name) values ('session-media', $1)`, [`${F.clientA1}/${F.sessA1}/new.mp4`])).ok).toBe(true);
+      for (const name of [`${F.clientA2}/${F.sessA2}/x.mp4`, `${F.clientB1}/x.mp4`, "not-a-uuid/x.mp4", "loose.mp4"]) {
+        expect((await s.attempt(`insert into storage.objects (bucket_id, name) values ('session-media', $1)`, [name])).ok, `should refuse ${name}`).toBe(false);
+      }
+    });
+    await as(db, actorFor("coachA"), async (s) => {
+      expect((await s.attempt(`insert into storage.objects (bucket_id, name) values ('session-media', $1)`, [`${F.clientA1}/${F.sessA1}/coach.jpg`])).ok).toBe(false);
+      const del = await s.attempt(`delete from storage.objects where bucket_id = 'session-media' and name = $1`, [A1]);
+      expect((del.ok && del.affected === 0) || !del.ok).toBe(true);
+    });
+  });
+});
+

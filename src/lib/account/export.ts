@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
 import { PHOTO_BUCKET } from "@/lib/data/progress-constants";
 import { ATTACHMENT_BUCKET } from "@/lib/data/messages-constants";
+import { SESSION_MEDIA_BUCKET } from "@/lib/media/rules";
 import { appName } from "@/lib/env";
 import { toCsv } from "./csv";
 import { createZip, type ZipEntry } from "./zip";
@@ -17,7 +18,7 @@ const LIMIT = 20000;
 /** Tables whose rows carry the client's own `client_id`. Read with the CLIENT'S session, so RLS decides what is theirs. */
 const BY_CLIENT = [
   "body_metrics", "progress_photos", "habits", "habit_logs", "daily_logs", "food_log_entries", "favourite_foods", "saved_meals",
-  "nutrition_targets", "workout_sessions", "workout_sets", "personal_records", "check_ins", "check_in_answers", "threads", "messages", "weekly_digests",
+  "nutrition_targets", "workout_sessions", "workout_sets", "workout_exercise_notes", "session_media", "personal_records", "check_ins", "check_in_answers", "threads", "messages", "weekly_digests",
   // The progress hub and honest check-ins: everything the client wrote, including notes marked "Just for me" (theirs to take with them).
   "quick_logs", "journal_entries", "hub_preferences", "milestones", "hub_notes", "recaps", "recap_shares",
 ] as const;
@@ -60,6 +61,10 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
     fetchRows("meal_plan_days", () => (planIds.length ? db.from("meal_plan_days").select("*").in("plan_id", planIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
   ]);
 
+  // Comments on their workout photos and videos (their own and their coach's), by the media they belong to.
+  const mediaIds = (tables.session_media ?? []).map((m) => m.id as string);
+  await fetchRows("session_media_comments", () => (mediaIds.length ? db.from("session_media_comments").select("*").in("media_id", mediaIds).limit(LIMIT) : Promise.resolve({ data: [], error: null })));
+
   // Photos and chat attachments: private files, read through the client's session under storage row-level security.
   const files: ZipEntry[] = [];
   const skipped: string[] = [];
@@ -74,6 +79,7 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
     files.push({ name, data: bytes, modified: now });
   };
   for (const p of tables.progress_photos) await addImage(PHOTO_BUCKET, String(p.storage_path), `photos/${p.taken_on}-${p.pose}-${String(p.id).slice(0, 8)}.jpg`);
+  for (const m of tables.session_media) if (m.status === "uploaded") await addImage(SESSION_MEDIA_BUCKET, String(m.storage_path), `workout-media/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.${String(m.storage_path).split(".").pop()}`);
   for (const m of tables.messages) if (m.attachment_path) await addImage(ATTACHMENT_BUCKET, String(m.attachment_path), `message-photos/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.jpg`);
 
   const counts = Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, v.length]));

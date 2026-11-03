@@ -153,11 +153,36 @@ export const workoutSetSchema = z.object({
   note: z.string().trim().max(300),
 });
 
+export const exerciseSessionNoteSchema = z.object({
+  exercise_id: uuidField,
+  note: z.string().trim().max(500),
+  skipped: z.boolean().default(false),
+});
+
 export const finishWorkoutSchema = z.object({
   session_id: uuidField,
   notes: z.string().trim().max(2000),
+  /** What the finished workout is called (the plan's name unless they change it) and a line or two about it. */
+  title: z.string().trim().max(80).default(""),
+  description: z.string().trim().max(1000).default(""),
+  exercise_notes: z.array(exerciseSessionNoteSchema).max(60).default([]),
   sets: z.array(workoutSetSchema).min(1, "Log at least one set before finishing").max(500),
 });
+
+export const repeatWorkoutSchema = z.object({ session_id: uuidField });
+
+export const beginMediaSchema = z.object({
+  session_id: uuidField,
+  exercise_id: uuidField.optional(),
+  set_number: z.number().int().min(1).max(100).optional(),
+  mime_type: z.string().max(60),
+  bytes: z.number().int().min(1).max(100 * 1024 * 1024),
+  duration_seconds: z.number().min(0).max(600).optional(),
+  caption: z.string().trim().max(300).default(""),
+});
+export const finishMediaSchema = z.object({ media_id: uuidField, has_thumb: z.boolean().default(false), caption: z.string().trim().max(300).optional() });
+export const mediaIdSchema = z.object({ media_id: uuidField });
+export const mediaCommentSchema = z.object({ media_id: uuidField, body: z.string().trim().min(1, "Write a comment first").max(500, "Keep it under 500 characters") });
 
 export const discardSessionSchema = z.object({ session_id: uuidField });
 

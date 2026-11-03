@@ -1,46 +1,68 @@
 import { TrophyIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { MuscleBars } from "@/components/client/workout/finish-sheet";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { SessionDetail } from "@/lib/data/training";
 import { formatDMY } from "@/lib/format/au";
+import { describePrevious } from "@/lib/training/draft";
 import { describePr } from "@/lib/training/pr";
+import { describeWorkoutTime } from "@/lib/training/session-stats";
 
-const kg = (v: number) => new Intl.NumberFormat("en-AU", { maximumFractionDigits: 2 }).format(v);
+const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 });
+const SET_LABEL = { warmup: "Warm-up", drop: "Drop set", failure: "To failure", normal: "" } as const;
 
-/** A finished workout, read-only. Shared by the client's history and the coach's view of a client. */
-export function SessionSummary({ detail }: { detail: SessionDetail }) {
-  const { session, exercises, prs } = detail;
+/** One headline number. Compact on purpose: three of these sit side by side on a 375px phone. */
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-muted/60 px-3 py-2.5">
+      <dt className="text-caption text-muted-foreground">{label}</dt>
+      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * A finished workout, read-only: the numbers, what was done set by set, the notes, and (passed in by the page, since the photos are
+ * signed per viewer) the photos and videos. Shared by the client's history and the coach's view of a client. `actions` are the
+ * buttons that only suit one viewer ("Repeat this workout", "Edit").
+ */
+export function SessionSummary({ detail, actions, media }: { detail: SessionDetail; actions?: ReactNode; media?: ReactNode }) {
+  const { session, exercises, prs, totals, elapsedSeconds, muscles } = detail;
   const realPrs = prs.filter((p) => !p.isBaseline);
-  const workingSets = exercises.reduce((n, e) => n + e.sets.filter((s) => !s.isWarmup).length, 0);
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{session.title}</h1>
+        <h1 className="text-title">{session.title}</h1>
         <p className="text-sm text-muted-foreground">
-          {formatDMY(session.performed_on)} · {workingSets} working {workingSets === 1 ? "set" : "sets"}
+          {formatDMY(session.performed_on)}
           {session.completed_at ? "" : " · not finished"}
         </p>
+        {session.description ? <p className="mt-1 whitespace-pre-wrap text-body">{session.description}</p> : null}
       </div>
 
+      <dl className="grid grid-cols-3 gap-2">
+        <Figure label="Time" value={elapsedSeconds ? describeWorkoutTime(elapsedSeconds) : "–"} />
+        <Figure label="Working sets" value={String(totals.sets)} />
+        <Figure label="Lifted" value={totals.volumeKg > 0 ? `${nf.format(totals.volumeKg)} kg` : "–"} />
+      </dl>
+
+      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+
       {realPrs.length > 0 ? (
-        <Card className="border-primary/40">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <TrophyIcon className="size-5 text-primary" aria-hidden /> Personal records
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="grid gap-1.5 text-sm">
-              {realPrs.map((p) => (
-                <li key={`${p.exerciseId}-${p.type}`}>
-                  <span className="font-medium">{p.name}</span>: {describePr(p.type, p.value)}
-                  {p.previousValue !== null ? <span className="text-muted-foreground"> (was {kg(p.previousValue)}{p.type === "max_reps" ? "" : " kg"})</span> : null}
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        <section aria-labelledby="prs" className="grid gap-2 rounded-2xl border border-primary/40 bg-card p-4">
+          <h2 id="prs" className="flex items-center gap-2 text-headline">
+            <TrophyIcon className="size-5 text-primary" aria-hidden /> Personal bests
+          </h2>
+          <ul className="grid gap-1.5 text-sm">
+            {realPrs.map((p) => (
+              <li key={`${p.exerciseId}-${p.type}`}>
+                <span className="font-medium">{p.name}</span>: {describePr(p.type, p.value)}
+                {p.previousValue !== null ? <span className="text-muted-foreground"> (was {nf.format(p.previousValue)}{p.type === "max_reps" || p.type === "max_duration" || p.type === "max_distance" ? "" : " kg"})</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       {exercises.length === 0 ? (
@@ -48,33 +70,44 @@ export function SessionSummary({ detail }: { detail: SessionDetail }) {
       ) : (
         <ul className="grid gap-3">
           {exercises.map((e) => (
-            <li key={e.exerciseId} className="rounded-xl border p-3">
-              <p className="font-medium">{e.name}</p>
-              <ol className="mt-2 grid gap-1 text-sm">
-                {e.sets.map((s) => (
-                  <li key={s.id} className="flex items-center gap-2 tabular-nums">
-                    <span className="w-6 text-muted-foreground">{s.isWarmup ? "W" : s.setNumber}</span>
-                    <span>
-                      {s.weightKg ? `${kg(s.weightKg)} kg × ` : ""}
-                      {s.reps ?? "–"}
-                      {s.weightKg ? "" : " reps"}
-                    </span>
-                    {s.rpe ? <Badge variant="outline">RPE {s.rpe}</Badge> : null}
-                    {s.isWarmup ? <Badge variant="secondary">Warm-up</Badge> : null}
-                  </li>
-                ))}
-              </ol>
+            <li key={e.exerciseId} className="rounded-2xl border bg-card p-4">
+              <p className="font-semibold">{e.name}</p>
+              {e.skipped ? <p className="mt-1 text-sm text-muted-foreground">Skipped this one.</p> : null}
+              {e.sets.length > 0 ? (
+                <ol className="mt-2 grid gap-1 text-sm" aria-label={`${e.name} sets`}>
+                  {e.sets.map((s) => (
+                    <li key={s.id} className="flex items-center gap-2 tabular-nums">
+                      <span className="w-6 text-muted-foreground">{s.setType === "warmup" ? "W" : s.setType === "drop" ? "D" : s.setType === "failure" ? "F" : s.setNumber}</span>
+                      <span>{describePrevious(e.type, s)}</span>
+                      {s.rpe ? <Badge variant="outline">RPE {s.rpe}</Badge> : null}
+                      {s.setType !== "normal" ? <Badge variant="secondary">{SET_LABEL[s.setType]}</Badge> : null}
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+              {e.note ? <p className="mt-2 whitespace-pre-wrap rounded-lg bg-muted p-2.5 text-sm">{e.note}</p> : null}
             </li>
           ))}
         </ul>
       )}
 
+      {muscles.length > 0 ? (
+        <section aria-labelledby="muscles" className="grid gap-2">
+          <h2 id="muscles" className="text-headline">
+            Muscles worked
+          </h2>
+          <MuscleBars muscles={muscles} />
+        </section>
+      ) : null}
+
       {session.notes ? (
-        <div className="rounded-xl bg-muted p-3 text-sm">
+        <div className="rounded-2xl bg-muted p-4 text-sm">
           <p className="mb-1 font-medium">Notes</p>
           <p className="whitespace-pre-wrap">{session.notes}</p>
         </div>
       ) : null}
+
+      {media}
     </div>
   );
 }

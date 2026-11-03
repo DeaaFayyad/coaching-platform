@@ -1,74 +1,45 @@
 "use client";
 
-import { CheckIcon, ChevronDownIcon, Loader2Icon, MinusIcon, PlayCircleIcon, PlusIcon, TimerIcon, TrophyIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, InfoIcon, Loader2Icon, PlayCircleIcon, PlusIcon, RefreshCwIcon, SkipForwardIcon, TimerIcon, TrophyIcon, UndoIcon, WeightIcon, WifiOffIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useActionState, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
+import { Confetti } from "@/components/ds/confetti";
+import { StickyActionBar } from "@/components/ds/sticky-action-bar";
 import { FormMessage } from "@/components/shared/form-fields";
 import { ExercisePicker, type PickerExercise } from "@/components/training/exercise-picker";
 import { ExerciseSheet } from "@/components/training/exercise-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { discardSession, finishWorkout, type FinishedWorkout } from "@/lib/actions/workouts";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
-import type { LoggerData, LoggerExercise } from "@/lib/data/training";
-import { TYPE_SPECS, formatDuration, parseDuration, parseKm, type ExerciseType } from "@/lib/training/exercise-types";
+import type { LoggerData } from "@/lib/data/training";
+import type { SessionMediaView } from "@/lib/data/session-media";
+import { blankSet, draftExerciseNotes, draftStats, draftToSaveSets, describePrevious, effectiveRest, firstInt, initialDraft, mergeDraft, parseNumber, previousToDraft, type Draft, type ExerciseDraft, type SetDraft } from "@/lib/training/draft";
+import { TYPE_SPECS, formatDuration, parseDuration } from "@/lib/training/exercise-types";
 import { summariseLast } from "@/lib/training/last-session";
 import { describePr } from "@/lib/training/pr";
+import { livePrCheck, livePrMessage, type LivePr } from "@/lib/training/pr-live";
+import { muscleVolume, sessionTotals, workoutSeconds } from "@/lib/training/session-stats";
 import { cn } from "@/lib/utils";
+import { beep, primeAudio } from "./workout/audio";
+import { WorkoutClock, clockText } from "./workout/clock";
+import { FinishSheet } from "./workout/finish-sheet";
+import { AttachMedia, MediaGallery, MediaQueueList } from "./workout/media-ui";
+import { PlateSheet } from "./workout/plate-sheet";
+import { readPrefs, writePrefs, type WorkoutPrefs } from "./workout/prefs";
+import { SetRow, SetTableHeader } from "./workout/set-row";
+import { useMediaQueue } from "./workout/use-media-queue";
+import { useWakeLock } from "./workout/wake-lock";
 
-interface SetDraft {
-  id: string;
-  weight: string;
-  reps: string;
-  rpe: string;
-  /** Time, as typed ("1:30", "90"), and distance in kilometres, as typed. Only shown for the types that use them. */
-  duration: string;
-  distance: string;
-  done: boolean;
-  warmup: boolean;
-}
+export { SetRow };
 
-interface ExerciseDraft extends LoggerExercise {
-  sets: SetDraft[];
-}
-
-interface Draft {
-  exercises: ExerciseDraft[];
-  notes: string;
-  trackRpe: boolean;
-}
-
-const uid = () => crypto.randomUUID();
 // Wall-clock reads live at module scope: components stay pure, and timers read the clock only in handlers/effects.
 const nowMs = () => Date.now();
-const blankSet = (): SetDraft => ({ id: uid(), weight: "", reps: "", rpe: "", duration: "", distance: "", done: false, warmup: false });
-
-/** Accepts "62,5" as well as "62.5"; blank or junk becomes null. */
-const parseNumber = (v: string): number | null => {
-  const n = Number(v.trim().replace(",", "."));
-  return v.trim() === "" || !Number.isFinite(n) ? null : n;
-};
-const firstInt = (v: string): number | null => {
-  const m = /\d+/.exec(v);
-  return m ? Number(m[0]) : null;
-};
-
-function initialDraft(data: LoggerData): Draft {
-  const exercises: ExerciseDraft[] = data.exercises.map((e) => {
-    const saved = data.saved.filter((s) => s.exerciseId === e.exerciseId).sort((a, b) => a.setNumber - b.setNumber);
-    const sets: SetDraft[] =
-      saved.length > 0
-        ? saved.map((s) => ({ id: uid(), weight: s.weightKg === null ? "" : String(s.weightKg), reps: s.reps === null ? "" : String(s.reps), rpe: s.rpe === null ? "" : String(s.rpe), duration: s.durationSeconds === null ? "" : formatDuration(s.durationSeconds), distance: s.distanceM === null ? "" : String(s.distanceM / 1000), done: true, warmup: s.isWarmup }))
-        : Array.from({ length: Math.max(1, e.targetSets) }, blankSet);
-    return { ...e, sets };
-  });
-  return { exercises, notes: data.notes, trackRpe: data.exercises.some((e) => e.targetRpe !== null) };
-}
 
 const storageKey = (sessionId: string) => `fitnessapp:workout:${sessionId}`;
+const outboxKey = (sessionId: string) => `fitnessapp:workout-outbox:${sessionId}`;
 
 /** A refresh, a dropped connection or a locked phone must not lose sets (D-021): drafts live in local storage. */
 function loadDraft(data: LoggerData): Draft {
@@ -76,18 +47,9 @@ function loadDraft(data: LoggerData): Draft {
   try {
     const raw = localStorage.getItem(storageKey(data.sessionId));
     if (!raw) return fresh;
-    const parsed = JSON.parse(raw) as { v?: number; draft?: Draft };
-    if (parsed.v !== 1 || !parsed.draft || !Array.isArray(parsed.draft.exercises)) return fresh;
-    // Keep the server's plan/last-session info but restore what the client typed.
-    const restored = fresh.exercises.map((e) => {
-      const saved = parsed.draft!.exercises.find((x) => x.key === e.key);
-      // Drafts saved before time and distance existed have no such boxes: they read as empty ones.
-      return saved ? { ...e, sets: saved.sets.map((x) => ({ ...blankSet(), ...x })) } : e;
-    });
-    const adHoc = parsed.draft.exercises
-      .filter((x) => !fresh.exercises.some((e) => e.key === x.key))
-      .map((x) => ({ ...x, exerciseType: x.exerciseType ?? ("weight_reps" as ExerciseType), sets: x.sets.map((y) => ({ ...blankSet(), ...y })) }));
-    return { exercises: [...restored, ...adHoc], notes: parsed.draft.notes ?? "", trackRpe: parsed.draft.trackRpe ?? fresh.trackRpe };
+    const parsed = JSON.parse(raw) as { v?: number; draft?: Partial<Draft> };
+    if ((parsed.v !== 1 && parsed.v !== 2) || !parsed.draft) return fresh;
+    return mergeDraft(fresh, parsed.draft);
   } catch {
     return fresh;
   }
@@ -95,7 +57,7 @@ function loadDraft(data: LoggerData): Draft {
 
 function saveDraft(sessionId: string, draft: Draft) {
   try {
-    localStorage.setItem(storageKey(sessionId), JSON.stringify({ v: 1, draft, savedAt: Date.now() }));
+    localStorage.setItem(storageKey(sessionId), JSON.stringify({ v: 2, draft, savedAt: Date.now() }));
   } catch {
     // Storage can be full or blocked (private mode): the workout still works, it just isn't recoverable.
   }
@@ -104,14 +66,28 @@ function saveDraft(sessionId: string, draft: Draft) {
 function clearDraft(sessionId: string) {
   try {
     localStorage.removeItem(storageKey(sessionId));
+    localStorage.removeItem(outboxKey(sessionId));
   } catch {
     // ignore
   }
 }
 
-const formatClock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+const subscribeOnline = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+const useOnline = () =>
+  useSyncExternalStore(
+    subscribeOnline,
+    () => navigator.onLine,
+    () => true,
+  );
 
-function RestTimer({ endsAt, onAdjust, onStop }: { endsAt: number; onAdjust: (deltaMs: number) => void; onStop: () => void }) {
+function RestTimer({ endsAt, prefs, onAdjust, onStop }: { endsAt: number; prefs: WorkoutPrefs; onAdjust: (deltaMs: number) => void; onStop: () => void }) {
   const [now, setNow] = useState(nowMs);
   const buzzed = useRef(false);
 
@@ -127,95 +103,29 @@ function RestTimer({ endsAt, onAdjust, onStop }: { endsAt: number; onAdjust: (de
     if (remaining === 0 && !buzzed.current) {
       buzzed.current = true;
       try {
-        navigator.vibrate?.([200, 100, 200]);
+        if (prefs.vibrate) navigator.vibrate?.([200, 100, 200]);
       } catch {
         // not supported
       }
+      if (prefs.sound) beep();
     }
-  }, [remaining]);
+  }, [remaining, prefs.vibrate, prefs.sound]);
 
   return (
-    <div
-      role="timer"
-      aria-live="off"
-      className="fixed inset-x-0 z-40 mx-auto flex max-w-lg items-center gap-2 border-t bg-card px-4 py-2 shadow-lg"
-      style={{ bottom: "calc(4rem + env(safe-area-inset-bottom))" }}
-    >
+    <div role="timer" aria-live="off" className="fixed inset-x-0 z-40 mx-auto flex max-w-lg items-center gap-2 border-t bg-card px-4 py-2 shadow-pop" style={{ bottom: "calc(var(--bottom-nav-h, 4.5rem) + 4.5rem + env(safe-area-inset-bottom))" }}>
       <TimerIcon className="size-5 text-primary" aria-hidden />
-      <span className={cn("min-w-14 text-xl font-semibold tabular-nums", remaining === 0 && "text-primary")}>{remaining === 0 ? "Go!" : formatClock(remaining)}</span>
+      <span className={cn("min-w-14 text-xl font-semibold tabular-nums", remaining === 0 && "text-primary")}>{remaining === 0 ? "Go!" : clockText(remaining)}</span>
       <span className="flex-1 text-sm text-muted-foreground">Rest</span>
-      <Button type="button" variant="outline" className="h-10" onClick={() => onAdjust(-15_000)} aria-label="15 seconds less">
+      <Button type="button" variant="outline" className="h-11" onClick={() => onAdjust(-15_000)} aria-label="15 seconds less">
         −15s
       </Button>
-      <Button type="button" variant="outline" className="h-10" onClick={() => onAdjust(15_000)} aria-label="15 seconds more">
+      <Button type="button" variant="outline" className="h-11" onClick={() => onAdjust(15_000)} aria-label="15 seconds more">
         +15s
       </Button>
-      <Button type="button" className="h-10" onClick={onStop}>
+      <Button type="button" className="h-11" onClick={onStop}>
         {remaining === 0 ? "Done" : "Skip"}
       </Button>
     </div>
-  );
-}
-
-export function SetRow({
-  index,
-  set,
-  type,
-  placeholderWeight,
-  placeholderReps,
-  placeholderDuration,
-  placeholderDistance,
-  trackRpe,
-  exerciseName,
-  onChange,
-  onToggleDone,
-}: {
-  index: number;
-  set: SetDraft;
-  type: ExerciseType;
-  placeholderWeight: string;
-  placeholderReps: string;
-  placeholderDuration: string;
-  placeholderDistance: string;
-  trackRpe: boolean;
-  exerciseName: string;
-  onChange: (patch: Partial<SetDraft>) => void;
-  onToggleDone: () => void;
-}) {
-  const cell = "h-12 px-2 text-center text-base tabular-nums";
-  const spec = TYPE_SPECS[type];
-  const label = `${exerciseName} set ${index + 1}`;
-  const weightWords = spec.weightMeaning === "added" ? "added weight in kilograms" : spec.weightMeaning === "assistance" ? "assistance in kilograms" : "weight in kilograms";
-  const boxes = spec.fields.length + (trackRpe && spec.fields.includes("reps") ? 1 : 0);
-  return (
-    <li className={cn("grid items-center gap-2", boxes === 1 ? "grid-cols-[2.25rem_1fr_3rem]" : boxes === 2 ? "grid-cols-[2.25rem_1fr_1fr_3rem]" : "grid-cols-[2.25rem_1fr_1fr_3.75rem_3rem]")}>
-      <button
-        type="button"
-        onClick={() => onChange({ warmup: !set.warmup })}
-        aria-pressed={set.warmup}
-        aria-label={`Set ${index + 1} of ${exerciseName}${set.warmup ? ", warm-up" : ""}. Tap to ${set.warmup ? "mark as a working set" : "mark as a warm-up"}`}
-        className={cn("flex h-12 items-center justify-center rounded-lg text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50", set.warmup ? "bg-amber-500/20 text-amber-700 dark:text-amber-300" : "text-muted-foreground")}
-      >
-        {set.warmup ? "W" : index + 1}
-      </button>
-      {spec.fields.map((field) => {
-        if (field === "weight") return <Input key={field} value={set.weight} onChange={(e) => onChange({ weight: e.target.value })} inputMode="decimal" placeholder={placeholderWeight || spec.weightLabel || "kg"} aria-label={`${label} ${weightWords}`} className={cell} />;
-        if (field === "reps") return <Input key={field} value={set.reps} onChange={(e) => onChange({ reps: e.target.value })} inputMode="numeric" placeholder={placeholderReps || "reps"} aria-label={`${label} reps`} className={cell} />;
-        if (field === "duration") return <Input key={field} value={set.duration} onChange={(e) => onChange({ duration: e.target.value })} inputMode="numeric" placeholder={placeholderDuration || "m:ss"} aria-label={`${label} time, minutes and seconds`} className={cell} />;
-        return <Input key={field} value={set.distance} onChange={(e) => onChange({ distance: e.target.value })} inputMode="decimal" placeholder={placeholderDistance || "km"} aria-label={`${label} distance in kilometres`} className={cell} />;
-      })}
-      {trackRpe && spec.fields.includes("reps") ? <Input value={set.rpe} onChange={(e) => onChange({ rpe: e.target.value })} inputMode="decimal" placeholder="RPE" aria-label={`${label} RPE`} className={cell} /> : null}
-      <Button
-        type="button"
-        onClick={onToggleDone}
-        variant={set.done ? "default" : "outline"}
-        aria-pressed={set.done}
-        aria-label={`${set.done ? "Undo" : "Complete"} set ${index + 1} of ${exerciseName}`}
-        className="h-12 w-12 p-0"
-      >
-        <CheckIcon className="size-6" aria-hidden />
-      </Button>
-    </li>
   );
 }
 
@@ -226,13 +136,14 @@ function Celebration({ result, onContinue }: { result: FinishedWorkout; onContin
   }, []);
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="pr-title" className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4 backdrop-blur">
+      <Confetti />
       <div className="grid w-full max-w-sm gap-5 text-center">
-        <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground motion-safe:animate-bounce">
+        <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground motion-safe:animate-pop">
           <TrophyIcon className="size-8" aria-hidden />
         </div>
         <div>
-          <h2 id="pr-title" className="text-2xl font-semibold tracking-tight">
-            {result.prs.length === 1 ? "New personal record!" : `${result.prs.length} new personal records!`}
+          <h2 id="pr-title" className="text-title">
+            {result.prs.length === 1 ? "New personal best!" : `${result.prs.length} new personal bests!`}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Nice work. Your coach will see these too.</p>
         </div>
@@ -242,7 +153,7 @@ function Celebration({ result, onContinue }: { result: FinishedWorkout; onContin
               <p className="font-medium">{p.name}</p>
               <p className="text-sm text-muted-foreground">
                 {describePr(p.type, p.value)}
-                {p.previousValue !== null ? ` (was ${new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 }).format(p.previousValue)}${p.type === "max_reps" ? "" : " kg"})` : ""}
+                {p.previousValue !== null ? ` (was ${new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 }).format(p.previousValue)}${p.type === "max_reps" || p.type === "max_duration" || p.type === "max_distance" ? "" : " kg"})` : ""}
               </p>
             </li>
           ))}
@@ -274,20 +185,51 @@ function DiscardButton({ sessionId }: { sessionId: string }) {
   );
 }
 
-export default function WorkoutLogger({ data }: { data: LoggerData }) {
+interface SavePayload {
+  session_id: string;
+  notes: string;
+  title: string;
+  description: string;
+  exercise_notes: ReturnType<typeof draftExerciseNotes>;
+  sets: ReturnType<typeof draftToSaveSets>;
+}
+
+export default function WorkoutLogger({ data, media }: { data: LoggerData; media: SessionMediaView[] }) {
   const router = useRouter();
+  const online = useOnline();
   const [draft, setDraft] = useState<Draft>(() => loadDraft(data));
   const [openKey, setOpenKey] = useState<string | null>(() => data.exercises[0]?.key ?? null);
   const [rest, setRest] = useState<{ endsAt: number } | null>(null);
-  const [picker, setPicker] = useState(false);
+  const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; key: string } | null>(null);
   const [sheet, setSheet] = useState<{ id: string; name: string } | null>(null);
+  const [plates, setPlates] = useState<{ kg: number | null } | null>(null);
+  const [finishOpen, setFinishOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<FinishedWorkout | null>(null);
   const [saving, startSaving] = useTransition();
+  const [prefs, setPrefs] = useState<WorkoutPrefs>(readPrefs);
+  const [livePrs, setLivePrs] = useState<{ name: string; pr: LivePr }[]>([]);
+  const [celebrate, setCelebrate] = useState<{ key: number; title: string; detail: string } | null>(null);
+  const [outbox, setOutbox] = useState<SavePayload | null>(() => {
+    try {
+      const raw = localStorage.getItem(outboxKey(data.sessionId));
+      return raw ? (JSON.parse(raw) as SavePayload) : null;
+    } catch {
+      return null;
+    }
+  });
+  const mediaQueue = useMediaQueue(data.sessionId, () => router.refresh());
+  const wakeLockState = useWakeLock(prefs.wakeLock);
 
   useEffect(() => {
     if (!result) saveDraft(data.sessionId, draft);
   }, [draft, data.sessionId, result]);
+
+  useEffect(() => {
+    if (!celebrate) return;
+    const t = setTimeout(() => setCelebrate(null), 5000);
+    return () => clearTimeout(t);
+  }, [celebrate]);
 
   const update = useCallback((fn: (d: Draft) => void) => {
     setDraft((d) => {
@@ -297,83 +239,73 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
     });
   }, []);
 
-  const loggedSets = draft.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+  const changePrefs = (p: WorkoutPrefs) => {
+    setPrefs(p);
+    writePrefs(p);
+  };
 
-  function toggleDone(ei: number, si: number, placeholders: { weight: string; reps: string; duration: string; distance: string }) {
+  const names = useMemo(() => Object.fromEntries(draft.exercises.map((e) => [e.exerciseId, e.name])), [draft.exercises]);
+  const loggedSets = draft.exercises.reduce((n, e) => n + (e.skipped ? 0 : e.sets.filter((s) => s.done).length), 0);
+  const stats = useMemo(() => {
+    const { sets, exercises } = draftStats(draft);
+    return { totals: sessionTotals(sets, exercises), muscles: muscleVolume(sets, exercises) };
+  }, [draft]);
+
+  // --- ticking a set ----------------------------------------------------------------------------------------------
+  function tickSet(ei: number, si: number, placeholders: { weight: string; reps: string; duration: string; distance: string }) {
     const ex = draft.exercises[ei];
-    const becomingDone = !ex.sets[si].done;
-    update((d) => {
-      const s = d.exercises[ei].sets[si];
-      s.done = !s.done;
-      if (s.done) {
-        // Tapping the tick accepts the suggestion shown in the grey placeholders.
-        if (s.weight.trim() === "" && parseNumber(placeholders.weight) !== null) s.weight = placeholders.weight;
-        if (s.reps.trim() === "" && firstInt(placeholders.reps) !== null) s.reps = String(firstInt(placeholders.reps));
-        if (s.duration.trim() === "" && parseDuration(placeholders.duration) !== null) s.duration = placeholders.duration;
-        if (s.distance.trim() === "" && parseNumber(placeholders.distance) !== null) s.distance = placeholders.distance;
-      }
-    });
-    if (becomingDone && !ex.sets[si].warmup) {
-      const seconds = ex.restSeconds ?? 90;
-      if (seconds > 0) setRest({ endsAt: nowMs() + seconds * 1000 });
+    const before = ex.sets[si];
+    const becomingDone = !before.done;
+    // Tapping the tick accepts the suggestion shown in the grey placeholders.
+    const next: SetDraft = { ...before, done: becomingDone };
+    if (becomingDone) {
+      if (next.weight.trim() === "" && parseNumber(placeholders.weight) !== null) next.weight = placeholders.weight;
+      if (next.reps.trim() === "" && firstInt(placeholders.reps) !== null) next.reps = String(firstInt(placeholders.reps));
+      if (next.duration.trim() === "" && parseDuration(placeholders.duration) !== null) next.duration = placeholders.duration;
+      if (next.distance.trim() === "" && parseNumber(placeholders.distance) !== null) next.distance = placeholders.distance;
     }
-  }
+    update((d) => void (d.exercises[ei].sets[si] = next));
+    if (!becomingDone) return;
 
-  function finish() {
-    setError(null);
-    const sets = draft.exercises.flatMap((e, position) =>
-      e.sets
-        .filter((s) => s.done)
-        .map((s, i) => ({
-          exercise_id: e.exerciseId,
-          program_exercise_id: e.programExerciseId,
-          position,
-          set_number: i + 1,
-          // Only the boxes this kind of exercise shows are sent; the others stay empty.
-          reps: TYPE_SPECS[e.exerciseType].fields.includes("reps") && parseNumber(s.reps) !== null ? Math.round(parseNumber(s.reps) as number) : null,
-          weight_kg: TYPE_SPECS[e.exerciseType].fields.includes("weight") ? parseNumber(s.weight) : null,
-          rpe: draft.trackRpe && TYPE_SPECS[e.exerciseType].fields.includes("reps") ? parseNumber(s.rpe) : null,
-          is_warmup: s.warmup,
-          set_type: s.warmup ? ("warmup" as const) : ("normal" as const),
-          duration_seconds: TYPE_SPECS[e.exerciseType].fields.includes("duration") ? parseDuration(s.duration) : null,
-          distance_m: TYPE_SPECS[e.exerciseType].fields.includes("distance") ? parseKm(s.distance) : null,
-          note: "",
-        })),
-    );
-    if (sets.length === 0) {
-      setError("Tick off at least one set before finishing.");
+    primeAudio();
+    const asTicked = (s: SetDraft) => ({ weightKg: parseNumber(s.weight), reps: parseNumber(s.reps), durationSeconds: parseDuration(s.duration), distanceM: parseNumber(s.distance) === null ? null : (parseNumber(s.distance) as number) * 1000, isWarmup: s.setType === "warmup" });
+    const prs = livePrCheck({ type: ex.exerciseType, prior: ex.priorBests, earlier: ex.sets.filter((s, i) => i !== si && s.done).map(asTicked), set: asTicked(next) });
+    const message = livePrMessage(prs);
+    if (message) {
+      setCelebrate({ key: nowMs(), ...message });
+      setLivePrs((all) => [...all.filter((a) => !(a.name === ex.name && prs.some((p) => p.type === a.pr.type))), ...prs.map((pr) => ({ name: ex.name, pr }))]);
+      try {
+        if (prefs.vibrate) navigator.vibrate?.(60);
+      } catch {
+        // not supported
+      }
+    }
+    if (next.setType === "warmup") return;
+
+    // A superset is done in turn: after one exercise go to the next in its group; rest only when the round is finished.
+    const group = ex.supersetGroup;
+    const following = group ? draft.exercises.slice(ei + 1).find((x) => x.supersetGroup === group && !x.skipped) : undefined;
+    if (following) {
+      setOpenKey(following.key);
+      toast(`Superset: ${following.name} next`);
       return;
     }
-    startSaving(async () => {
-      const res = await finishWorkout({ session_id: data.sessionId, notes: draft.notes, sets });
-      if (!res.ok) {
-        setError(res.message);
-        return;
-      }
-      clearDraft(data.sessionId);
-      if (res.data.prs.length > 0) {
-        setResult(res.data);
-      } else {
-        toast.success("Workout saved. Nice work!");
-        router.replace(`/client/train/session/${data.sessionId}`);
-        router.refresh();
-      }
-    });
+    const seconds = effectiveRest(ex);
+    if (seconds > 0) setRest({ endsAt: nowMs() + seconds * 1000 });
   }
 
-  const pickerList = useMemo<PickerExercise[]>(() => data.catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, owner_coach_id: e.source === "coach" ? "coach" : null })), [data.catalog]);
-
-  function addExercise(id: string) {
-    const info = data.catalog.find((e) => e.id === id);
-    if (!info) return;
-    const key = `adhoc-${id}-${uid().slice(0, 4)}`;
+  // --- the list of exercises --------------------------------------------------------------------------------------
+  function addExercise(e: PickerExercise) {
+    const info = data.catalog.find((c) => c.id === e.id);
+    const key = `adhoc-${e.id}-${Math.random().toString(36).slice(2, 6)}`;
     update((d) => {
       d.exercises.push({
         key,
-        exerciseId: id,
-        name: info.name,
-        equipment: info.equipment,
-        exerciseType: info.exercise_type,
+        exerciseId: e.id,
+        name: e.name,
+        equipment: e.equipment as ExerciseDraft["equipment"],
+        exerciseType: e.exercise_type,
+        muscleGroup: e.muscle_group,
         programExerciseId: null,
         targetSets: 3,
         targetReps: "",
@@ -381,27 +313,150 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
         targetRpe: null,
         restSeconds: 90,
         notes: "",
-        cues: info.cues,
-        videoUrl: info.videoUrl,
+        supersetGroup: null,
+        priorBests: {},
+        sessionNote: "",
+        skipped: false,
+        cues: info?.cues ?? "",
+        videoUrl: info?.videoUrl ?? null,
         last: null,
+        restOverride: null,
         sets: [blankSet(), blankSet(), blankSet()],
       });
     });
     setOpenKey(key);
-    setPicker(false);
   }
 
+  function replaceExercise(key: string, e: PickerExercise) {
+    const info = data.catalog.find((c) => c.id === e.id);
+    update((d) => {
+      const ex = d.exercises.find((x) => x.key === key);
+      if (!ex) return;
+      Object.assign(ex, { exerciseId: e.id, name: e.name, equipment: e.equipment, exerciseType: e.exercise_type, muscleGroup: e.muscle_group, programExerciseId: null, priorBests: {}, last: null, cues: info?.cues ?? "", videoUrl: info?.videoUrl ?? null, sets: ex.sets.map(() => blankSet()) });
+    });
+    toast.success(`Swapped for ${e.name}`);
+  }
+
+  const move = (ei: number, delta: number) =>
+    update((d) => {
+      const to = ei + delta;
+      if (to < 0 || to >= d.exercises.length) return;
+      [d.exercises[ei], d.exercises[to]] = [d.exercises[to], d.exercises[ei]];
+    });
+
+  // --- saving ----------------------------------------------------------------------------------------------------
+  const payload = (): SavePayload => ({ session_id: data.sessionId, notes: draft.notes, title: draft.title, description: draft.description, exercise_notes: draftExerciseNotes(draft), sets: draftToSaveSets(draft) });
+
+  const send = useCallback(
+    (body: SavePayload) =>
+      startSaving(async () => {
+        try {
+          const res = await finishWorkout(body);
+          if (!res.ok) {
+            setError(res.message);
+            return;
+          }
+          clearDraft(data.sessionId);
+          setOutbox(null);
+          setFinishOpen(false);
+          if (res.data.prs.length > 0) setResult(res.data);
+          else {
+            toast.success("Workout saved. Nice work!");
+            router.replace(`/client/train/session/${data.sessionId}`);
+            router.refresh();
+          }
+        } catch {
+          // No connection (or the server was unreachable): keep everything on the phone and send it when we can.
+          try {
+            localStorage.setItem(outboxKey(data.sessionId), JSON.stringify(body));
+          } catch {
+            // can't store: the draft is still saved as you go
+          }
+          setOutbox(body);
+          setFinishOpen(false);
+          setError(null);
+        }
+      }),
+    [data.sessionId, router],
+  );
+
+  function save() {
+    setError(null);
+    const body = payload();
+    if (body.sets.length === 0) {
+      setError("Tick off at least one set before finishing.");
+      return;
+    }
+    if (!navigator.onLine) {
+      try {
+        localStorage.setItem(outboxKey(data.sessionId), JSON.stringify(body));
+      } catch {
+        // ignore
+      }
+      setOutbox(body);
+      setFinishOpen(false);
+      return;
+    }
+    send(body);
+  }
+
+  // A workout finished with no signal is sent as soon as the connection is back (or the page is opened again).
+  useEffect(() => {
+    if (outbox && online && !saving) send(outbox);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the connection or the waiting workout changes
+  }, [online, outbox]);
+
+  const pickerList = useMemo<PickerExercise[]>(
+    () => data.catalog.map((e) => ({ id: e.id, name: e.name, muscle_group: e.muscle_group, equipment: e.equipment, exercise_type: e.exercise_type, aliases: e.aliases, source: e.source, owner_coach_id: e.source === "coach" ? "coach" : null })),
+    [data.catalog],
+  );
+
+  const elapsed = workoutSeconds(data.startedAt, new Date(nowMs()));
+
   return (
-    <div className="grid gap-4 pb-24">
+    <div className={cn("grid gap-4", rest ? "pb-44" : "pb-28")}>
+      <WorkoutClock startedAt={data.startedAt} prefs={prefs} onPrefs={changePrefs} wakeLockState={wakeLockState} />
+
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{data.title}</h1>
+        <h1 className="text-title">{draft.title || data.title}</h1>
         <p className="text-sm text-muted-foreground">
           {loggedSets} {loggedSets === 1 ? "set" : "sets"} logged · saved on this device as you go
         </p>
+        {data.repeatOfTitle ? <p className="text-caption text-muted-foreground">Repeating {data.repeatOfTitle}. Last time&apos;s weights are your starting point.</p> : null}
+        {data.completed ? <p className="text-caption text-muted-foreground">Editing a finished workout. Save to update it.</p> : null}
       </div>
 
-      <label className="flex items-center gap-3 text-sm">
-        <input type="checkbox" className="size-5" checked={draft.trackRpe} onChange={(e) => update((d) => void (d.trackRpe = e.target.checked))} />
+      {!online ? (
+        <Alert role="status">
+          <WifiOffIcon aria-hidden />
+          <AlertDescription>No signal. Keep going: everything is saved on this phone and will sync when you&apos;re back online.</AlertDescription>
+        </Alert>
+      ) : null}
+      {outbox ? (
+        <Alert role="status">
+          <RefreshCwIcon aria-hidden />
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            <span>Your finished workout is saved on this phone and will be sent as soon as you&apos;re online.</span>
+            <Button type="button" size="sm" variant="outline" disabled={!online || saving} onClick={() => send(outbox)}>
+              Send now
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {celebrate ? (
+        <div role="status" aria-live="polite" className="sticky z-20 flex items-center gap-3 rounded-2xl bg-primary px-4 py-3 text-primary-foreground shadow-raised motion-safe:animate-pop" style={{ top: "calc(7rem + env(safe-area-inset-top))" }}>
+          <Confetti key={celebrate.key} />
+          <TrophyIcon className="size-6 shrink-0" aria-hidden />
+          <div className="grid">
+            <span className="text-body font-semibold">{celebrate.title}</span>
+            <span className="text-caption opacity-90">{celebrate.detail}</span>
+          </div>
+        </div>
+      ) : null}
+
+      <label htmlFor="track-rpe" className="flex items-center gap-3 text-sm">
+        <input id="track-rpe" type="checkbox" className="size-5" checked={draft.trackRpe} onChange={(e) => update((d) => void (d.trackRpe = e.target.checked))} />
         Track RPE (how hard it felt, 1-10)
       </label>
 
@@ -415,36 +470,41 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
         {draft.exercises.map((ex, ei) => {
           const open = openKey === ex.key;
           const doneCount = ex.sets.filter((s) => s.done).length;
+          const spec = TYPE_SPECS[ex.exerciseType];
           const lastSummary = ex.last ? summariseLast(ex.last, ex.exerciseType) : "";
           const lastWorking = ex.last ? ex.last.sets.filter((s) => !s.isWarmup) : [];
+          const rest = effectiveRest(ex);
           return (
-            <li key={ex.key} className="rounded-2xl border bg-card">
-              <button
-                type="button"
-                onClick={() => setOpenKey(open ? null : ex.key)}
-                aria-expanded={open}
-                className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{ex.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {ex.targetReps ? `${ex.targetSets} × ${ex.targetReps}` : `${ex.sets.length} sets`}
-                    {ex.targetLoadKg ? ` @ ${ex.targetLoadKg} kg` : ""}
-                    {ex.targetRpe ? ` · RPE ${ex.targetRpe}` : ""}
-                  </p>
-                </div>
-                <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium tabular-nums", doneCount > 0 && doneCount >= ex.sets.length ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
-                  {doneCount}/{ex.sets.length}
-                </span>
-                <ChevronDownIcon className={cn("size-5 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
-              </button>
+            <li key={ex.key} className={cn("rounded-2xl border bg-card", ex.skipped && "opacity-70")}>
+              {ex.supersetGroup ? <p className="px-4 pt-2 text-micro font-semibold uppercase text-brand-soft-foreground">Superset {ex.supersetGroup}</p> : null}
+              <div className="flex min-h-14 items-center gap-1 px-2">
+                <button type="button" onClick={() => setSheet({ id: ex.exerciseId, name: ex.name })} className="min-w-0 flex-1 rounded-xl px-2 py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <span className="block truncate font-semibold">{ex.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {ex.skipped ? "Skipped" : ex.targetReps ? `${ex.targetSets} × ${ex.targetReps}` : `${ex.sets.length} sets`}
+                    {ex.targetLoadKg && !ex.skipped ? ` @ ${ex.targetLoadKg} kg` : ""}
+                    {ex.targetRpe && !ex.skipped ? ` · RPE ${ex.targetRpe}` : ""}
+                  </span>
+                  {ex.notes && !open ? <span className="mt-0.5 block truncate text-xs italic text-muted-foreground">Coach: {ex.notes}</span> : null}
+                  <span className="sr-only">. Opens the exercise details.</span>
+                </button>
+                <button type="button" onClick={() => setOpenKey(open ? null : ex.key)} aria-expanded={open} className="flex min-h-11 items-center gap-2 rounded-xl px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <span className="sr-only">{open ? "Collapse" : "Expand"} {ex.name}, sets done </span>
+                  <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium tabular-nums", doneCount > 0 && doneCount >= ex.sets.length ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+                    {doneCount}/{ex.sets.length}
+                  </span>
+                  <ChevronDownIcon className={cn("size-5 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden />
+                </button>
+              </div>
 
               {open ? (
                 <div className="grid gap-3 border-t px-4 pb-4 pt-3">
-                  <Button type="button" variant="ghost" size="sm" className="w-fit -ml-2" onClick={() => setSheet({ id: ex.exerciseId, name: ex.name })}>
-                    About {ex.name}: steps, history and records
-                  </Button>
-                  {ex.notes ? <p className="rounded-lg bg-muted p-3 text-sm">{ex.notes}</p> : null}
+                  {ex.notes ? (
+                    <p className="rounded-lg bg-brand-soft p-3 text-sm text-brand-soft-foreground">
+                      <span className="font-semibold">From your coach: </span>
+                      {ex.notes}
+                    </p>
+                  ) : null}
                   {ex.cues || ex.videoUrl ? (
                     <div className="grid gap-1.5 rounded-lg border p-3 text-sm">
                       <p className="text-xs font-medium text-muted-foreground">How to</p>
@@ -457,77 +517,130 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
                       ) : null}
                     </div>
                   ) : null}
-                  {lastSummary ? (
-                    <p className="text-sm text-muted-foreground">
-                      <span className="font-medium text-foreground">Last time:</span> {lastSummary}
-                    </p>
+                  <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit" onClick={() => setSheet({ id: ex.exerciseId, name: ex.name })}>
+                    <InfoIcon aria-hidden /> Steps, history and records
+                  </Button>
+
+                  {ex.skipped ? (
+                    <Button type="button" variant="outline" className="h-11" onClick={() => update((d) => void (d.exercises[ei].skipped = false))}>
+                      <UndoIcon aria-hidden /> Put {ex.name} back in
+                    </Button>
                   ) : (
-                    <p className="text-sm text-muted-foreground">First time logging this one.</p>
+                    <>
+                      <p className="text-sm text-muted-foreground">{lastSummary ? <><span className="font-medium text-foreground">Last time:</span> {lastSummary}</> : "First time logging this one."}</p>
+
+                      <div className="grid gap-2">
+                        <SetTableHeader type={ex.exerciseType} trackRpe={draft.trackRpe} />
+                        <ul className="grid gap-2" aria-label={`${ex.name} sets`}>
+                          {ex.sets.map((s, si) => {
+                            const last = lastWorking[si] ?? lastWorking[lastWorking.length - 1];
+                            const previousSet = lastWorking[si];
+                            const placeholderWeight = last?.weightKg ? String(last.weightKg) : ex.targetLoadKg ? String(ex.targetLoadKg) : "";
+                            const placeholderReps = last?.reps != null ? String(last.reps) : ex.targetReps;
+                            // For a timed exercise the plan's "reps" box holds the time ("45", "1:00"); the last session's own values win.
+                            const placeholderDuration = last?.durationSeconds ? formatDuration(last.durationSeconds) : parseDuration(ex.targetReps) !== null && spec.fields.includes("duration") ? ex.targetReps : "";
+                            const placeholderDistance = last?.distanceM ? String(last.distanceM / 1000) : "";
+                            return (
+                              <SetRow
+                                key={s.id}
+                                index={si}
+                                set={s}
+                                type={ex.exerciseType}
+                                previous={describePrevious(ex.exerciseType, previousSet, true)}
+                                onUsePrevious={previousSet ? () => update((d) => void Object.assign(d.exercises[ei].sets[si], previousToDraft(ex.exerciseType, previousSet))) : undefined}
+                                trackRpe={draft.trackRpe}
+                                exerciseName={ex.name}
+                                placeholderWeight={placeholderWeight}
+                                placeholderReps={placeholderReps}
+                                placeholderDuration={placeholderDuration}
+                                placeholderDistance={placeholderDistance}
+                                onChange={(patch) => update((d) => void Object.assign(d.exercises[ei].sets[si], patch))}
+                                onToggleDone={() => tickSet(ei, si, { weight: placeholderWeight, reps: placeholderReps, duration: placeholderDuration, distance: placeholderDistance })}
+                              />
+                            );
+                          })}
+                        </ul>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          Rest {rest}s{ex.restOverride !== null ? " (yours)" : ex.restSeconds ? " (your coach's)" : ""}
+                          <Button type="button" variant="ghost" size="icon-sm" aria-label="15 seconds less rest for this exercise" onClick={() => update((d) => void (d.exercises[ei].restOverride = Math.max(0, rest - 15)))}>
+                            −
+                          </Button>
+                          <Button type="button" variant="ghost" size="icon-sm" aria-label="15 seconds more rest for this exercise" onClick={() => update((d) => void (d.exercises[ei].restOverride = Math.min(600, rest + 15)))}>
+                            +
+                          </Button>
+                        </span>
+                        <span className="flex gap-1">
+                          {spec.weightMeaning === "load" ? (
+                            <Button type="button" variant="ghost" size="sm" onClick={() => setPlates({ kg: parseNumber(ex.sets.find((x) => !x.done && x.weight.trim() !== "")?.weight ?? ex.sets.find((x) => x.weight.trim() !== "")?.weight ?? "") ?? (ex.targetLoadKg ?? ex.last?.sets.find((x) => !x.isWarmup)?.weightKg ?? null) })}>
+                              <WeightIcon aria-hidden /> Plates
+                            </Button>
+                          ) : null}
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setRest({ endsAt: nowMs() + rest * 1000 })}>
+                            <TimerIcon aria-hidden /> Start rest now
+                          </Button>
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-11 flex-1"
+                          onClick={() =>
+                            update((d) => {
+                              const sets = d.exercises[ei].sets;
+                              const prev = sets[sets.length - 1];
+                              sets.push({ ...blankSet(), weight: prev?.weight ?? "", reps: prev?.reps ?? "", duration: prev?.duration ?? "", distance: prev?.distance ?? "" });
+                            })
+                          }
+                        >
+                          <PlusIcon aria-hidden /> Add set
+                        </Button>
+                        <Button type="button" variant="outline" className="h-11" disabled={ex.sets.length <= 1} onClick={() => update((d) => void d.exercises[ei].sets.pop())} aria-label={`Remove last set of ${ex.name}`}>
+                          −
+                        </Button>
+                      </div>
+
+                      <div className="grid gap-1.5">
+                        <label htmlFor={`note-${ex.key}`} className="text-xs font-medium text-muted-foreground">
+                          Note for this exercise (just this workout)
+                        </label>
+                        <Textarea id={`note-${ex.key}`} value={ex.sessionNote} onChange={(e) => update((d) => void (d.exercises[ei].sessionNote = e.target.value))} rows={2} maxLength={500} className="text-base" placeholder="Felt heavy, elbow a bit sore…" />
+                      </div>
+
+                      <AttachMedia queue={mediaQueue} exerciseId={ex.exerciseId} compact />
+                    </>
                   )}
 
-                  <ul className="grid gap-2" aria-label={`${ex.name} sets`}>
-                    {ex.sets.map((s, si) => {
-                      const last = lastWorking[si] ?? lastWorking[lastWorking.length - 1];
-                      const placeholderWeight = last?.weightKg ? String(last.weightKg) : ex.targetLoadKg ? String(ex.targetLoadKg) : "";
-                      const placeholderReps = last?.reps != null ? String(last.reps) : ex.targetReps;
-                      // For a timed exercise the plan's "reps" box holds the time ("45", "1:00"); the last session's own values win.
-                      const placeholderDuration = last?.durationSeconds ? formatDuration(last.durationSeconds) : parseDuration(ex.targetReps) !== null && TYPE_SPECS[ex.exerciseType].fields.includes("duration") ? ex.targetReps : "";
-                      const placeholderDistance = last?.distanceM ? String(last.distanceM / 1000) : "";
-                      return (
-                        <SetRow
-                          key={s.id}
-                          index={si}
-                          set={s}
-                          type={ex.exerciseType}
-                          trackRpe={draft.trackRpe}
-                          exerciseName={ex.name}
-                          placeholderWeight={placeholderWeight}
-                          placeholderReps={placeholderReps}
-                          placeholderDuration={placeholderDuration}
-                          placeholderDistance={placeholderDistance}
-                          onChange={(patch) => update((d) => void Object.assign(d.exercises[ei].sets[si], patch))}
-                          onToggleDone={() => toggleDone(ei, si, { weight: placeholderWeight, reps: placeholderReps, duration: placeholderDuration, distance: placeholderDistance })}
-                        />
-                      );
-                    })}
-                  </ul>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>A rest timer starts when you tick a set ({ex.restSeconds ?? 90}s for this one).</span>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setRest({ endsAt: nowMs() + (ex.restSeconds ?? 90) * 1000 })}>
-                      <TimerIcon aria-hidden /> Start rest now
+                  <div className="flex flex-wrap gap-1 border-t pt-2">
+                    <Button type="button" variant="ghost" size="sm" disabled={ei === 0} onClick={() => move(ei, -1)} aria-label={`Move ${ex.name} up`}>
+                      <ArrowUpIcon aria-hidden /> Up
                     </Button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-11 flex-1"
-                      onClick={() =>
-                        update((d) => {
-                          const sets = d.exercises[ei].sets;
-                          const prev = sets[sets.length - 1];
-                          sets.push({ ...blankSet(), weight: prev?.weight ?? "", reps: prev?.reps ?? "" });
-                        })
-                      }
-                    >
-                      <PlusIcon aria-hidden /> Add set
+                    <Button type="button" variant="ghost" size="sm" disabled={ei === draft.exercises.length - 1} onClick={() => move(ei, 1)} aria-label={`Move ${ex.name} down`}>
+                      <ArrowDownIcon aria-hidden /> Down
                     </Button>
-                    <Button type="button" variant="outline" className="h-11" disabled={ex.sets.length <= 1} onClick={() => update((d) => void d.exercises[ei].sets.pop())} aria-label={`Remove last set of ${ex.name}`}>
-                      <MinusIcon aria-hidden />
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setPicker({ mode: "replace", key: ex.key })}>
+                      <RefreshCwIcon aria-hidden /> Swap
                     </Button>
+                    {!ex.skipped ? (
+                      <Button type="button" variant="ghost" size="sm" onClick={() => update((d) => void (d.exercises[ei].skipped = true))}>
+                        <SkipForwardIcon aria-hidden /> Skip
+                      </Button>
+                    ) : null}
                     {ex.programExerciseId === null || doneCount === 0 ? (
                       <Button
                         type="button"
                         variant="ghost"
-                        className="h-11"
+                        size="sm"
                         onClick={() => {
                           if (doneCount > 0 && !window.confirm(`Remove ${ex.name} and its logged sets?`)) return;
                           update((d) => void d.exercises.splice(ei, 1));
                         }}
                       >
-                        Remove
+                        <XIcon aria-hidden /> Remove
                       </Button>
                     ) : null}
                   </div>
@@ -538,47 +651,67 @@ export default function WorkoutLogger({ data }: { data: LoggerData }) {
         })}
       </ol>
 
-      <Button type="button" variant="outline" className="h-12 text-base" onClick={() => setPicker(true)}>
+      <Button type="button" variant="outline" className="h-12 text-base" onClick={() => setPicker({ mode: "add" })}>
         <PlusIcon aria-hidden /> Add exercise
       </Button>
 
-      <div className="grid gap-1.5">
-        <label htmlFor="workout-notes" className="text-sm font-medium">
-          How did it go? (optional)
-        </label>
-        <Textarea id="workout-notes" rows={3} maxLength={2000} value={draft.notes} onChange={(e) => update((d) => void (d.notes = e.target.value))} className="text-base" placeholder="Energy, niggles, anything your coach should know" />
-      </div>
+      <section aria-labelledby="whole-media" className="grid gap-2">
+        <h2 id="whole-media" className="text-headline">
+          Add photos or videos
+        </h2>
+        <MediaQueueList queue={mediaQueue} online={online} />
+        <MediaGallery media={media} names={names} role="client" />
+        <AttachMedia queue={mediaQueue} exerciseId={null} />
+      </section>
 
-      {error ? (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+      {data.completed ? null : <DiscardButton sessionId={data.sessionId} />}
 
-      <Button type="button" className="h-14 text-base" onClick={finish} disabled={saving} aria-busy={saving}>
-        {saving ? <Loader2Icon className="animate-spin" aria-hidden /> : <CheckIcon aria-hidden />} Finish workout
-      </Button>
-      <DiscardButton sessionId={data.sessionId} />
+      <StickyActionBar aboveNav>
+        <Button type="button" className="h-12 w-full text-base sm:w-auto" onClick={() => setFinishOpen(true)} disabled={loggedSets === 0}>
+          Finish workout
+        </Button>
+      </StickyActionBar>
 
-      {rest ? (
-        <RestTimer
-          endsAt={rest.endsAt}
-          onAdjust={(delta) => setRest((r) => (r ? { endsAt: Math.max(nowMs(), r.endsAt + delta) } : r))}
-          onStop={() => setRest(null)}
-        />
-      ) : null}
+      {rest ? <RestTimer endsAt={rest.endsAt} prefs={prefs} onAdjust={(delta) => setRest((r) => (r ? { endsAt: Math.max(nowMs(), r.endsAt + delta) } : r))} onStop={() => setRest(null)} /> : null}
 
       <ExercisePicker
-        open={picker}
-        onOpenChange={setPicker}
+        open={picker !== null}
+        onOpenChange={(o) => !o && setPicker(null)}
         exercises={pickerList}
         recentIds={data.recentExerciseIds}
         favouriteIds={data.favouriteExerciseIds}
         role="client"
         coachName={data.coachName}
-        onPick={(e) => addExercise(e.id)}
+        title={picker?.mode === "replace" ? "Swap this exercise for…" : "Add exercise"}
+        onPick={(e) => (picker?.mode === "replace" ? replaceExercise(picker.key, e) : addExercise(e))}
       />
       <ExerciseSheet exerciseId={sheet?.id ?? null} name={sheet?.name} open={sheet !== null} onOpenChange={(o) => !o && setSheet(null)} />
+      {plates ? <PlateSheet open onOpenChange={(o) => !o && setPlates(null)} initialKg={plates.kg} /> : null}
+
+      <FinishSheet
+        open={finishOpen}
+        onOpenChange={setFinishOpen}
+        title={draft.title}
+        onTitle={(v) => update((d) => void (d.title = v))}
+        description={draft.description}
+        onDescription={(v) => update((d) => void (d.description = v))}
+        notes={draft.notes}
+        onNotes={(v) => update((d) => void (d.notes = v))}
+        totals={stats.totals}
+        muscles={stats.muscles}
+        elapsedSeconds={elapsed}
+        livePrs={livePrs}
+        mediaCount={media.length + mediaQueue.items.length}
+        error={error}
+        saving={saving}
+        onSave={save}
+      />
+
+      {saving && !finishOpen ? (
+        <div role="status" className="fixed inset-x-0 bottom-24 z-40 mx-auto flex w-fit items-center gap-2 rounded-full bg-card px-4 py-2 text-sm shadow-pop">
+          <Loader2Icon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> Saving
+        </div>
+      ) : null}
 
       {result ? (
         <Celebration

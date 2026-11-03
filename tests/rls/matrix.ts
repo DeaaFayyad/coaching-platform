@@ -1473,4 +1473,87 @@ export const matrix: Record<string, TableSpec> = {
       { actor: "coachA", sql: `delete from public.exercise_requests where id = ${q(F.exReqA)}`, note: "and withdraws an open request" },
     ],
   },
+
+  // ------------------------------------------------------------------------------------------
+  workout_exercise_notes: {
+    cls: "P1",
+    reads: clientScopedReads("client_id"),
+    denied: [
+      { actor: "a1", sql: `insert into public.workout_exercise_notes (session_id, client_id, exercise_id, note) values (${q(F.sessA2)}, ${q(F.clientA2)}, ${q(F.exGlobal)}, 'planted')`, note: "cannot write notes into another client's session" },
+      { actor: "coachA", sql: `update public.workout_exercise_notes set note = 'edited' where client_id = ${q(F.clientA1)}`, note: "a coach reads notes but cannot change them" },
+      { actor: "coachA", sql: `delete from public.workout_exercise_notes where client_id = ${q(F.clientA1)}`, note: "or delete them" },
+      { actor: "a1", sql: `insert into public.workout_exercise_notes (session_id, client_id, exercise_id, note) values (${q(F.sessA1)}, ${q(F.clientA1)}, ${q(F.exA)}, ${q("x".repeat(501))})`, note: "a note stays short" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.workout_exercise_notes (session_id, client_id, exercise_id, note, skipped) values (${q(F.sessA1)}, ${q(F.clientA1)}, ${q(F.exA)}, 'Skipped: busy gym', true)`, note: "a client notes and skips an exercise" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  session_media: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "a1", where: `id = ${q(F.mediaA1)}`, expect: "some" },
+      { actor: "a1", where: `id = ${q(F.mediaA1p)}`, expect: "some" }, // their own unfinished upload
+      { actor: "a1", where: `id = ${q(F.mediaA2)}`, expect: "none" },
+      { actor: "a1", where: `id = ${q(F.mediaB1)}`, expect: "none" },
+      { actor: "a2", where: `id = ${q(F.mediaA1)}`, expect: "none" },
+      { actor: "coachA", where: `id = ${q(F.mediaA1)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.mediaA1p)}`, expect: "none" }, // a coach never sees a pending upload
+      { actor: "coachA", where: `id = ${q(F.mediaA2)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.mediaB1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.mediaA1)}`, expect: "none" },
+      { actor: "b1", where: `id = ${q(F.mediaA1)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.mediaA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.mediaA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.session_media (client_id, session_id, kind, storage_path, mime_type, bytes) values (${q(F.clientA2)}, ${q(F.sessA2)}, 'photo', '${F.clientA2}/x.jpg', 'image/jpeg', 1000)`, note: "cannot attach media to another client's session" },
+      { actor: "a1", sql: `insert into public.session_media (client_id, session_id, kind, storage_path, mime_type, bytes) values (${q(F.clientA1)}, ${q(F.sessA1)}, 'photo', '${F.clientA2}/x.jpg', 'image/jpeg', 1000)`, note: "the file must be in the client's own folder" },
+      { actor: "a1", sql: `insert into public.session_media (client_id, session_id, kind, storage_path, mime_type, bytes, status) values (${q(F.clientA1)}, ${q(F.sessA1)}, 'photo', '${F.clientA1}/y.jpg', 'image/jpeg', 1000, 'uploaded')`, note: "an upload starts as pending, never as already uploaded" },
+      { actor: "a1", sql: `insert into public.session_media (client_id, session_id, kind, storage_path, mime_type, bytes) values (${q(F.clientA1)}, ${q(F.sessA1)}, 'video', '${F.clientA1}/z.mp4', 'video/mp4', 104857601)`, note: "100 MB at most" },
+      { actor: "a1", sql: `insert into public.session_media (client_id, session_id, kind, storage_path, mime_type, bytes) values (${q(F.clientA1)}, ${q(F.sessA1)}, 'video', '${F.clientA1}/z.exe', 'application/x-msdownload', 1000)`, note: "only images and videos" },
+      { actor: "a1", sql: `insert into public.session_media (client_id, session_id, kind, storage_path, mime_type, bytes) values (${q(F.clientA1)}, ${q(F.sessA1)}, 'photo', '${F.clientA1}/w.mp4', 'video/mp4', 1000)`, note: "a photo is an image" },
+      { actor: "coachA", sql: `insert into public.session_media (client_id, session_id, kind, storage_path, mime_type, bytes) values (${q(F.clientA1)}, ${q(F.sessA1)}, 'photo', '${F.clientA1}/c.jpg', 'image/jpeg', 1000)`, note: "a coach cannot add media to a client's session" },
+      { actor: "coachA", sql: `update public.session_media set caption = 'edited' where id = ${q(F.mediaA1)}`, note: "or edit it" },
+      { actor: "coachA", sql: `delete from public.session_media where id = ${q(F.mediaA1)}`, note: "or delete it" },
+      { actor: "a1", sql: `update public.session_media set storage_path = '${F.clientA1}/other.jpg' where id = ${q(F.mediaA1)}`, note: "where a file is cannot be changed" },
+      { actor: "a1", sql: `update public.session_media set caption = 'x' where id = ${q(F.mediaA2)}`, note: "cannot edit another client's media" },
+      { actor: "a1", sql: `delete from public.session_media where id = ${q(F.mediaA2)}`, note: "cannot delete another client's media" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `insert into public.session_media (client_id, session_id, exercise_id, set_number, kind, storage_path, mime_type, bytes, duration_seconds) values (${q(F.clientA1)}, ${q(F.sessA1)}, ${q(F.exGlobal)}, 2, 'video', '${F.clientA1}/${F.sessA1}/new.mp4', 'video/mp4', 8000000, 41.5)`, note: "a client attaches a video to a set" },
+      { actor: "a1", sql: `update public.session_media set status = 'uploaded', caption = 'Last rep' where id = ${q(F.mediaA1p)}`, note: "and marks it uploaded once it has arrived" },
+      { actor: "a1", sql: `delete from public.session_media where id = ${q(F.mediaA1)}`, note: "a client removes their own media" },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  session_media_comments: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "a1", where: `id = ${q(F.commentA1)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.commentA1)}`, expect: "some" },
+      { actor: "a2", where: `id = ${q(F.commentA1)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.commentA1)}`, expect: "none" },
+      { actor: "b1", where: `id = ${q(F.commentA1)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.commentA1)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.commentA1)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "coachB", sql: `insert into public.session_media_comments (media_id, author_id, author_role, body) values (${q(F.mediaA1)}, ${q(F.coachB)}, 'coach', 'Not my client')`, note: "another coach cannot comment" },
+      { actor: "coachA", sql: `insert into public.session_media_comments (media_id, author_id, author_role, body) values (${q(F.mediaA1)}, ${q(F.coachB)}, 'coach', 'As someone else')`, note: "cannot comment as another person" },
+      { actor: "coachA", sql: `insert into public.session_media_comments (media_id, author_id, author_role, body) values (${q(F.mediaA1)}, ${q(F.coachA)}, 'client', 'Pretending')`, note: "the role must be the commenter's real role" },
+      { actor: "coachA", sql: `insert into public.session_media_comments (media_id, author_id, author_role, body) values (${q(F.mediaA1p)}, ${q(F.coachA)}, 'coach', 'On a pending upload')`, note: "no comments on something still uploading" },
+      { actor: "a2", sql: `insert into public.session_media_comments (media_id, author_id, author_role, body) values (${q(F.mediaA1)}, ${q(F.a2)}, 'client', 'Not mine')`, note: "another client cannot comment" },
+      { actor: "coachA", sql: `insert into public.session_media_comments (media_id, author_id, author_role, body) values (${q(F.mediaA1)}, ${q(F.coachA)}, 'coach', '')`, note: "a comment says something" },
+      { actor: "a1", sql: `delete from public.session_media_comments where id = ${q(F.commentA1)}`, note: "a client cannot delete the coach's comment" },
+      { actor: "a1", sql: `update public.session_media_comments set body = 'rewritten' where id = ${q(F.commentA1)}`, note: "comments are not edited" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.session_media_comments (media_id, author_id, author_role, body) values (${q(F.mediaA1)}, ${q(F.coachA)}, 'coach', 'Brace a little earlier')`, note: "a coach comments on their client's media" },
+      { actor: "a1", sql: `insert into public.session_media_comments (media_id, author_id, author_role, body) values (${q(F.mediaA1)}, ${q(F.a1)}, 'client', 'Thanks, will do')`, note: "the client replies" },
+      { actor: "coachA", sql: `delete from public.session_media_comments where id = ${q(F.commentA1)}`, note: "a coach removes their own comment" },
+    ],
+  },
 };

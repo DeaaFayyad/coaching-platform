@@ -40,6 +40,26 @@
     "violations": []
   },
   {
+    "screen": "workout-logger",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "workout-summary",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "workout-records",
+    "size": "390",
+    "violations": []
+  },
+  {
+    "screen": "workout-calendar",
+    "size": "390",
+    "violations": []
+  },
+  {
     "screen": "design-system-dark",
     "size": "390",
     "violations": []
@@ -101,6 +121,21 @@
   },
   {
     "screen": "exercise-library",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "workout-summary",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "workout-records",
+    "size": "1440",
+    "violations": []
+  },
+  {
+    "screen": "workout-calendar",
     "size": "1440",
     "violations": []
   },

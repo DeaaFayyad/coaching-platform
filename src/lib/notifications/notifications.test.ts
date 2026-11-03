@@ -15,6 +15,8 @@ const all = (): NotificationContent[] => [
   notify.quickLogNudge(),
   notify.helpNow("Mia Thompson", ID),
   notify.recapReady(30, ID),
+  notify.mediaCommentToClient("Jordan Hayes", ID),
+  notify.mediaReplyToCoach("Mia Thompson", ID, ID),
 ];
 
 describe("notification content", () => {

@@ -35,6 +35,8 @@ export function buildCsp({ nonce, dev, supabaseUrl }: CspOptions): string {
     ["script-src", ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])]],
     ["style-src", ["'self'", "'unsafe-inline'"]],
     ["img-src", ["'self'", "blob:", "data:", ...(sb ? [sb.http] : [])]],
+    // Workout videos play from signed links to our own storage (and from the phone's own recording before it uploads).
+    ["media-src", ["'self'", "blob:", ...(sb ? [sb.http] : [])]],
     ["font-src", ["'self'"]],
     ["connect-src", ["'self'", ...(sb ? [sb.http, sb.socket] : []), ...(dev ? ["ws:", "wss:"] : [])]],
     ["worker-src", ["'self'"]],

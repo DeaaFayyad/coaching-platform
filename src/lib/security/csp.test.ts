@@ -33,6 +33,7 @@ describe("the rest of the policy", () => {
   it("lets the app talk only to itself and its Supabase project (including realtime)", () => {
     expect(directive(csp, "connect-src")).toEqual(["'self'", "https://abcd.supabase.co", "wss://abcd.supabase.co"]);
     expect(directive(csp, "img-src")).toEqual(["'self'", "blob:", "data:", "https://abcd.supabase.co"]);
+    expect(directive(csp, "media-src")).toEqual(["'self'", "blob:", "https://abcd.supabase.co"]);
   });
   it("uses ws:// for a local http Supabase, and tolerates a missing or malformed URL", () => {
     expect(directive(prod("http://127.0.0.1:54321"), "connect-src")).toContain("ws://127.0.0.1:54321");

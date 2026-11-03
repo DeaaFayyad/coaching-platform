@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRightIcon, DumbbellIcon, TrophyIcon } from "lucide-react";
+import { CalendarDaysIcon, ChevronRightIcon, DumbbellIcon, TrophyIcon } from "lucide-react";
 import { StartSessionButton } from "@/components/client/start-session-button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -87,6 +87,15 @@ export default async function TrainPage() {
       )}
 
       <StartSessionButton variant="outline">Start an empty workout</StartSessionButton>
+
+      <nav aria-label="Training history" className="grid grid-cols-2 gap-2">
+        <Link href="/client/train/calendar" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border bg-card text-body font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <CalendarDaysIcon className="size-5" aria-hidden /> Calendar
+        </Link>
+        <Link href="/client/train/records" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border bg-card text-body font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <TrophyIcon className="size-5" aria-hidden /> Records
+        </Link>
+      </nav>
 
       {recentPrs.length > 0 ? (
         <Card>

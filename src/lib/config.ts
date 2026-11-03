@@ -4,3 +4,23 @@
 export const PRIVACY_NOTICE_VERSION = "2026-12.2";
 
 export const MIN_PASSWORD_LENGTH = 10;
+
+/**
+ * Workout photos and videos (PLAN-v3 Part 4). Change them here, in one place; the database keeps a hard ceiling of 100 MB per
+ * file whatever this says, and the storage bucket refuses anything that is not an image or a video.
+ */
+export const MEDIA_LIMITS = {
+  /** A clip longer than this is refused before it is uploaded. */
+  maxVideoSeconds: 60,
+  maxVideoBytes: 100 * 1024 * 1024,
+  /** A photo is shrunk and re-encoded in the browser first; this is the ceiling AFTER that, and for the original before it. */
+  maxPhotoBytes: 8 * 1024 * 1024,
+  maxPhotoInputBytes: 30 * 1024 * 1024,
+  /** Longest side of a stored photo, and of its thumbnail, in pixels. */
+  photoMaxPx: 1920,
+  thumbMaxPx: 360,
+  /** Most pieces of media on one workout. */
+  maxPerSession: 30,
+  /** How long a signed link to a file works, in seconds. */
+  signedUrlSeconds: 600,
+} as const;

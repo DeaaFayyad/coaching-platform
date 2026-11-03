@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { SessionMediaView } from "@/lib/data/session-media";
 import type { LoggerData } from "@/lib/data/training";
 
 // The logger restores its draft from local storage on first render, so it must only ever render in the
@@ -17,6 +18,6 @@ const WorkoutLogger = dynamic(() => import("./workout-logger"), {
   ),
 });
 
-export function WorkoutLoggerLoader({ data }: { data: LoggerData }) {
-  return <WorkoutLogger data={data} />;
+export function WorkoutLoggerLoader({ data, media }: { data: LoggerData; media: SessionMediaView[] }) {
+  return <WorkoutLogger data={data} media={media} />;
 }

@@ -56,6 +56,8 @@ const seedFiles = () => {
   store.clear();
   store.set("progress-photos", new Set([`${CLIENT}/a.jpg`, `${CLIENT}/2026/b.jpg`, `${CLIENT}/2026/10/c.jpg`, `${OTHER}/keep.jpg`]));
   store.set("message-attachments", new Set([`${CLIENT}/t1/x.jpg`, `${OTHER}/t2/keep.jpg`]));
+  // Workout photos and videos live two folders deep: <client>/<session>/<file>.
+  store.set("session-media", new Set([`${CLIENT}/s1/m1.mp4`, `${CLIENT}/s1/m1-thumb.jpg`, `${OTHER}/s9/keep.mp4`]));
 };
 
 beforeEach(() => {
@@ -67,16 +69,17 @@ beforeEach(() => {
 
 describe("purgeClientFiles", () => {
   it("removes everything under the client's folder in every client bucket, however deeply nested, and nobody else's", async () => {
-    expect(CLIENT_BUCKETS).toEqual(["progress-photos", "message-attachments"]);
+    expect(CLIENT_BUCKETS).toEqual(["progress-photos", "message-attachments", "session-media"]);
     const n = await purgeClientFiles({ from: bucketApi }, CLIENT);
-    expect(n).toBe(4);
+    expect(n).toBe(6);
     expect([...store.get("progress-photos")!]).toEqual([`${OTHER}/keep.jpg`]);
     expect([...store.get("message-attachments")!]).toEqual([`${OTHER}/t2/keep.jpg`]);
+    expect([...store.get("session-media")!]).toEqual([`${OTHER}/s9/keep.mp4`]);
   });
 
   it("pages through a folder with more files than one page holds", async () => {
     store.set("progress-photos", new Set(Array.from({ length: 250 }, (_, i) => `${CLIENT}/f${String(i).padStart(3, "0")}.jpg`)));
-    expect(await purgeClientFiles({ from: bucketApi }, CLIENT)).toBe(250 + 1);
+    expect(await purgeClientFiles({ from: bucketApi }, CLIENT)).toBe(250 + 1 + 2);
     expect(store.get("progress-photos")!.size).toBe(0);
   });
 

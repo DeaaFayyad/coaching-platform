@@ -1,19 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, PencilIcon } from "lucide-react";
+import { RepeatWorkoutButton } from "@/components/client/repeat-workout-button";
 import { WorkoutLoggerLoader } from "@/components/client/workout-logger-loader";
+import { MediaGallery } from "@/components/client/workout/media-ui";
 import { SessionSummary } from "@/components/training/session-summary";
+import { buttonVariants } from "@/components/ui/button";
 import { requireClient } from "@/lib/auth/session";
+import { listSessionMedia } from "@/lib/data/session-media";
 import { getLoggerData, getSessionDetail } from "@/lib/data/training";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 import { uuidField } from "@/lib/validation/common";
 
 export const metadata: Metadata = { title: "Workout" };
 
-export default async function SessionPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function SessionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string }> }) {
   const ctx = await requireClient();
   const { id } = await params;
+  const { edit } = await searchParams;
   if (!uuidField.safeParse(id).success) notFound();
 
   const supabase = await createClient();
@@ -25,12 +31,26 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       <ArrowLeftIcon className="size-4" aria-hidden /> Train
     </Link>
   );
+  const media = await listSessionMedia(supabase, id, ctx.profile.id);
 
-  if (detail.session.completed_at) {
+  // A finished workout can be opened again to fix a weight or add a note (`?edit=1`); saving it re-checks the records.
+  if (detail.session.completed_at && edit !== "1") {
+    const names = Object.fromEntries(detail.exercises.map((e) => [e.exerciseId, e.name]));
     return (
       <>
         {back}
-        <SessionSummary detail={detail} />
+        <SessionSummary
+          detail={detail}
+          actions={
+            <>
+              <RepeatWorkoutButton sessionId={id} />
+              <Link href={`/client/train/session/${id}?edit=1`} className={cn(buttonVariants({ variant: "outline" }), "h-11")}>
+                <PencilIcon aria-hidden /> Edit
+              </Link>
+            </>
+          }
+          media={<MediaGallery media={media} names={names} role="client" timeZone={ctx.profile.timezone} />}
+        />
       </>
     );
   }
@@ -40,7 +60,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   return (
     <>
       {back}
-      <WorkoutLoggerLoader data={data} />
+      <WorkoutLoggerLoader data={data} media={media} />
     </>
   );
 }

@@ -158,6 +158,11 @@ export const F = {
   evB1: id(1092),
   exReqA: id(1101),
   exReqB: id(1102),
+  mediaA1: id(1111),
+  mediaA1p: id(1112),
+  mediaA2: id(1113),
+  mediaB1: id(1114),
+  commentA1: id(1121),
 } as const;
 
 /** What a form looks like once frozen into a check-in. */
@@ -456,6 +461,19 @@ async function seedAi(db: PGlite): Promise<void> {
       ('${F.recapB1}', '${F.clientB1}', '${F.coachB}', 30, current_date - 30, current_date, '{"sessions":9}', '', 'released', now());
 
     insert into public.recap_shares (id, recap_id, client_id) values ('${F.shareA1}', '${F.recapA1r}', '${F.clientA1}');
+
+    insert into public.session_media (id, client_id, session_id, exercise_id, kind, storage_path, mime_type, bytes, status) values
+      ('${F.mediaA1}', '${F.clientA1}', '${F.sessA1}', '${F.exGlobal}', 'photo', '${F.clientA1}/${F.sessA1}/${F.mediaA1}.jpg', 'image/jpeg', 120000, 'uploaded'),
+      ('${F.mediaA1p}', '${F.clientA1}', '${F.sessA1}', null, 'video', '${F.clientA1}/${F.sessA1}/${F.mediaA1p}.mp4', 'video/mp4', 5000000, 'pending'),
+      ('${F.mediaA2}', '${F.clientA2}', '${F.sessA2}', null, 'photo', '${F.clientA2}/${F.sessA2}/${F.mediaA2}.jpg', 'image/jpeg', 90000, 'uploaded'),
+      ('${F.mediaB1}', '${F.clientB1}', '${F.sessB1}', null, 'photo', '${F.clientB1}/${F.sessB1}/${F.mediaB1}.jpg', 'image/jpeg', 80000, 'uploaded');
+    insert into public.session_media_comments (id, media_id, author_id, author_role, body) values ('${F.commentA1}', '${F.mediaA1}', '${F.coachA}', 'coach', 'Great depth');
+    insert into public.workout_exercise_notes (session_id, client_id, exercise_id, note) values
+      ('${F.sessA1}', '${F.clientA1}', '${F.exGlobal}', 'Left knee felt tight'),
+      ('${F.sessA2}', '${F.clientA2}', '${F.exGlobal}', 'Easy day'),
+      ('${F.sessB1}', '${F.clientB1}', '${F.exGlobal}', 'New PB attempt');
+    insert into storage.objects (bucket_id, name) values
+      ('session-media', '${F.clientA1}/${F.sessA1}/${F.mediaA1}.jpg'), ('session-media', '${F.clientA2}/${F.sessA2}/${F.mediaA2}.jpg'), ('session-media', '${F.clientB1}/${F.sessB1}/${F.mediaB1}.jpg');
 
     insert into public.exercise_import_map (source, external_id, exercise_id) values ('free-exercise-db', 'Test_Global_Move', '${F.exGlobal}');
     insert into public.exercise_favourites (profile_id, exercise_id) values ('${F.a1}', '${F.exGlobal}'), ('${F.coachA}', '${F.exGlobal}');

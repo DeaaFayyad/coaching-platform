@@ -16,7 +16,7 @@ export function fitWithin(width: number, height: number, maxEdge: number = MAX_P
 
 export class ImageError extends Error {}
 
-export async function reencodeImage(file: File, quality = 0.85): Promise<Blob> {
+export async function reencodeImage(file: File, quality = 0.85, maxEdge: number = MAX_PHOTO_EDGE): Promise<Blob> {
   if (!file.type.startsWith("image/")) throw new ImageError("Please choose an image file.");
   if (file.size > MAX_INPUT_BYTES) throw new ImageError("That image is too large. Choose one under 25 MB.");
 
@@ -27,7 +27,7 @@ export async function reencodeImage(file: File, quality = 0.85): Promise<Blob> {
     throw new ImageError("We couldn't read that image. Try a JPEG or PNG.");
   }
 
-  const { width, height } = fitWithin(bitmap.width, bitmap.height);
+  const { width, height } = fitWithin(bitmap.width, bitmap.height, maxEdge);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;

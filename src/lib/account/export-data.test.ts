@@ -113,10 +113,31 @@ describe("buildClientExport", () => {
     expect(json.tables.body_metrics.map((r: Row) => r.id)).toEqual(["b1"]);
     expect(json.tables.programs.map((r: Row) => r.id)).toEqual(["p1"]);
     expect(json.tables.program_weeks.map((r: Row) => r.id)).toEqual(["w1"]);
-    const unscoped = queries.filter((q) => !["client_id=c-1", "id=c-1", "id=u-1", "profile_id=u-1"].includes(q.filter) && !/^(program_id|plan_id) in \d+$/.test(q.filter));
+    const unscoped = queries.filter((q) => !["client_id=c-1", "id=c-1", "id=u-1", "profile_id=u-1"].includes(q.filter) && !/^(program_id|plan_id|media_id) in \d+$/.test(q.filter));
     expect(unscoped).toEqual([]);
     // child tables are only asked about when there is a parent to ask about
     expect(queries.filter((q) => q.table === "meal_plan_days")).toEqual([]);
+  });
+
+  it("includes their workout photos and videos, with the comments on them, and nobody else's", async () => {
+    const withMedia = data();
+    withMedia.session_media = [
+      { id: "mm-1111111111", client_id: "c-1", session_id: "s1", storage_path: "c-1/s1/mm.mp4", status: "uploaded", created_at: "2026-10-04T00:00:00Z" },
+      { id: "mm-2222222222", client_id: "c-2", session_id: "s2", storage_path: "c-2/s2/other.mp4", status: "uploaded", created_at: "2026-10-04T00:00:00Z" },
+    ];
+    withMedia.session_media_comments = [
+      { id: "cm-1", media_id: "mm-1111111111", body: "Great depth" },
+      { id: "cm-2", media_id: "mm-2222222222", body: "Someone else's comment" },
+    ];
+    const { db, queries } = fakeDb(withMedia, { ...photos, "session-media/c-1/s1/mm.mp4": new Uint8Array([9, 9]) });
+    const out = await buildClientExport(db, ME, "u-1", NOW);
+    const zip = readZip(out.zip);
+    const json = JSON.parse(text(zip, "data.json"));
+    expect(json.tables.session_media.map((r: Row) => r.id)).toEqual(["mm-1111111111"]);
+    expect(json.tables.session_media_comments.map((r: Row) => r.id)).toEqual(["cm-1"]);
+    expect(JSON.stringify(json)).not.toContain("Someone else's comment");
+    expect(zip.some((f) => f.name.startsWith("workout-media/2026-10-04-mm-11111"))).toBe(true);
+    expect(queries.filter((q) => q.table === "session_media_comments").every((q) => q.filter === "media_id in 1")).toBe(true);
   });
 
   it("includes the exercises they starred, and nobody else's stars", async () => {

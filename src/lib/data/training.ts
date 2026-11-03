@@ -2,8 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Enums, Tables } from "@/lib/db/types";
 import { isExerciseType, type ExerciseType } from "@/lib/training/exercise-types";
+import { muscleVolume, sessionTotals, workoutSeconds, type MuscleVolume, type SessionTotals, type StatExercise, type StatSet } from "@/lib/training/session-stats";
 import { pickLastSessions, type LastSessionSets } from "@/lib/training/last-session";
-import { groupRecordsByExercise, type ExerciseRecord, type PrType } from "@/lib/training/pr";
+import { foldBests, groupRecordsByExercise, type ExerciseRecord, type PrType } from "@/lib/training/pr";
 import { weekStatus, type SessionRef, type WeekStatus } from "@/lib/training/schedule";
 import { assembleTree, planWeeks, type ProgramTree } from "@/lib/training/tree";
 
@@ -159,9 +160,18 @@ export interface SessionDetail {
   exercises: {
     exerciseId: string;
     name: string;
-    sets: { id: string; setNumber: number; reps: number | null; weightKg: number | null; rpe: number | null; isWarmup: boolean }[];
+    type: ExerciseType;
+    muscleGroup: string;
+    /** What the client wrote about it in this session, and whether they skipped it. */
+    note: string;
+    skipped: boolean;
+    sets: { id: string; setNumber: number; reps: number | null; weightKg: number | null; rpe: number | null; isWarmup: boolean; setType: "normal" | "warmup" | "drop" | "failure"; durationSeconds: number | null; distanceM: number | null }[];
   }[];
   prs: { exerciseId: string; name: string; type: PrType; value: number; previousValue: number | null; isBaseline: boolean }[];
+  /** Worked out from the sets: working sets, kg lifted, and how long it took. */
+  totals: SessionTotals;
+  elapsedSeconds: number | null;
+  muscles: MuscleVolume[];
 }
 
 export async function getSessionDetail(supabase: Db, sessionId: string): Promise<SessionDetail | null> {
@@ -169,42 +179,65 @@ export async function getSessionDetail(supabase: Db, sessionId: string): Promise
   if (error) throw error;
   if (!session) return null;
 
-  const [sets, prs] = await Promise.all([
-    supabase.from("workout_sets").select("id, exercise_id, position, set_number, reps, weight_kg, rpe, is_warmup").eq("session_id", sessionId).order("position").order("set_number"),
+  const [sets, prs, notes] = await Promise.all([
+    supabase.from("workout_sets").select("id, exercise_id, position, set_number, reps, weight_kg, rpe, is_warmup, set_type, duration_seconds, distance_m").eq("session_id", sessionId).order("position").order("set_number"),
     supabase.from("personal_records").select("exercise_id, type, value, previous_value, is_baseline").eq("session_id", sessionId),
+    supabase.from("workout_exercise_notes").select("exercise_id, note, skipped").eq("session_id", sessionId).limit(100),
   ]);
   if (sets.error) throw sets.error;
   if (prs.error) throw prs.error;
+  if (notes.error) throw notes.error;
 
-  const exerciseIds = [...new Set([...sets.data.map((s) => s.exercise_id), ...prs.data.map((p) => p.exercise_id)])];
-  const names = new Map<string, string>();
+  const exerciseIds = [...new Set([...sets.data.map((s) => s.exercise_id), ...prs.data.map((p) => p.exercise_id), ...notes.data.map((n) => n.exercise_id)])];
+  const info = new Map<string, StatExercise>();
   if (exerciseIds.length > 0) {
-    const { data: ex, error: exError } = await supabase.from("exercises").select("id, name").in("id", exerciseIds);
+    const { data: ex, error: exError } = await supabase.from("exercises").select("id, name, muscle_group, exercise_type").in("id", exerciseIds);
     if (exError) throw exError;
-    for (const e of ex) names.set(e.id, e.name);
+    for (const e of ex) info.set(e.id, { id: e.id, name: e.name, muscleGroup: e.muscle_group, type: isExerciseType(e.exercise_type) ? e.exercise_type : "weight_reps" });
   }
+  const noteOf = new Map(notes.data.map((n) => [n.exercise_id, n]));
 
   const grouped: SessionDetail["exercises"] = [];
-  for (const s of sets.data) {
-    let g = grouped.find((x) => x.exerciseId === s.exercise_id);
+  const addGroup = (id: string) => {
+    let g = grouped.find((x) => x.exerciseId === id);
     if (!g) {
-      g = { exerciseId: s.exercise_id, name: names.get(s.exercise_id) ?? "Exercise", sets: [] };
+      const e = info.get(id);
+      g = { exerciseId: id, name: e?.name ?? "Exercise", type: e?.type ?? "weight_reps", muscleGroup: e?.muscleGroup ?? "full_body", note: noteOf.get(id)?.note ?? "", skipped: noteOf.get(id)?.skipped ?? false, sets: [] };
       grouped.push(g);
     }
-    g.sets.push({ id: s.id, setNumber: s.set_number, reps: s.reps, weightKg: s.weight_kg === null ? null : Number(s.weight_kg), rpe: s.rpe === null ? null : Number(s.rpe), isWarmup: s.is_warmup });
+    return g;
+  };
+  for (const s of sets.data) {
+    addGroup(s.exercise_id).sets.push({
+      id: s.id,
+      setNumber: s.set_number,
+      reps: s.reps,
+      weightKg: s.weight_kg === null ? null : Number(s.weight_kg),
+      rpe: s.rpe === null ? null : Number(s.rpe),
+      isWarmup: s.is_warmup,
+      setType: (["normal", "warmup", "drop", "failure"] as const).find((t) => t === s.set_type) ?? (s.is_warmup ? "warmup" : "normal"),
+      durationSeconds: s.duration_seconds,
+      distanceM: s.distance_m === null ? null : Number(s.distance_m),
+    });
   }
+  // An exercise they skipped has no sets but is still part of the story.
+  for (const n of notes.data) if (n.skipped || n.note) addGroup(n.exercise_id);
 
+  const statSets: StatSet[] = sets.data.map((s) => ({ exerciseId: s.exercise_id, reps: s.reps, weightKg: s.weight_kg === null ? null : Number(s.weight_kg), durationSeconds: s.duration_seconds, distanceM: s.distance_m === null ? null : Number(s.distance_m), isWarmup: s.is_warmup }));
   return {
     session,
     exercises: grouped,
     prs: prs.data.map((p) => ({
       exerciseId: p.exercise_id,
-      name: names.get(p.exercise_id) ?? "Exercise",
+      name: info.get(p.exercise_id)?.name ?? "Exercise",
       type: p.type,
       value: Number(p.value),
       previousValue: p.previous_value === null ? null : Number(p.previous_value),
       isBaseline: p.is_baseline,
     })),
+    totals: sessionTotals(statSets, info),
+    elapsedSeconds: session.completed_at ? workoutSeconds(session.started_at, session.completed_at) : null,
+    muscles: muscleVolume(statSets, info),
   };
 }
 
@@ -215,6 +248,8 @@ export interface LoggerExercise {
   name: string;
   equipment: Enums<"equipment_type">;
   exerciseType: ExerciseType;
+  /** One of our twelve broad muscle groups, for the finish screen's graph. */
+  muscleGroup: string;
   programExerciseId: string | null;
   targetSets: number;
   targetReps: string;
@@ -222,6 +257,13 @@ export interface LoggerExercise {
   targetRpe: number | null;
   restSeconds: number | null;
   notes: string;
+  /** Exercises sharing a letter are a superset: done in turn, rest after the round. */
+  supersetGroup: string | null;
+  /** Their best at it before today, per kind of record, for the live "personal best" check. */
+  priorBests: Partial<Record<PrType, number>>;
+  /** What they wrote about it in this session before, and whether they skipped it. */
+  sessionNote: string;
+  skipped: boolean;
   /** The coach's coaching cues for the exercise (empty if none), and a link to a demo video. */
   cues: string;
   videoUrl: string | null;
@@ -246,6 +288,12 @@ export interface LoggerData {
   recentExerciseIds: string[];
   favouriteExerciseIds: string[];
   coachName: string;
+  /** When this workout began (the clock on the screen counts from here), its description, and whether it is being edited after finishing. */
+  startedAt: string;
+  description: string;
+  completed: boolean;
+  /** The workout this one repeats, if any. */
+  repeatOfTitle: string | null;
   sessionId: string;
   title: string;
   performedOn: string;
@@ -272,13 +320,13 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
   if (error) throw error;
   if (!session) return null;
 
-  const [catalog, saved, planned, coachNotes, recentSets, favourites] = await Promise.all([
+  const [catalog, saved, planned, coachNotes, recentSets, favourites, sessionNotes, repeatSets, repeatSession] = await Promise.all([
     listExercises(supabase),
     supabase.from("workout_sets").select("exercise_id, position, set_number, reps, weight_kg, rpe, is_warmup, set_type, duration_seconds, distance_m").eq("session_id", sessionId).order("position").order("set_number"),
     session.program_day_id
       ? supabase
           .from("program_exercises")
-          .select("id, position, exercise_id, sets, reps, target_load_kg, target_rpe, rest_seconds, notes")
+          .select("id, position, exercise_id, sets, reps, target_load_kg, target_rpe, rest_seconds, notes, superset_group")
           .eq("day_id", session.program_day_id)
           .order("position")
       : Promise.resolve({ data: [], error: null }),
@@ -286,12 +334,18 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
     supabase.from("exercise_coach_notes").select("exercise_id, cues, video_url").limit(2000),
     supabase.from("workout_sets").select("exercise_id").eq("client_id", clientId).order("created_at", { ascending: false }).limit(300),
     supabase.from("exercise_favourites").select("exercise_id").limit(500),
+    supabase.from("workout_exercise_notes").select("exercise_id, note, skipped").eq("session_id", sessionId).limit(100),
+    // A repeated workout starts from the sets of the one it repeats.
+    session.repeat_of && !session.program_day_id ? supabase.from("workout_sets").select("exercise_id, position, set_number, reps, weight_kg, is_warmup").eq("session_id", session.repeat_of).order("position").order("set_number").limit(500) : Promise.resolve({ data: [], error: null }),
+    session.repeat_of ? supabase.from("workout_sessions").select("title").eq("id", session.repeat_of).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   if (saved.error) throw saved.error;
   if (planned.error) throw planned.error;
   if (coachNotes.error) throw coachNotes.error;
   if (recentSets.error) throw recentSets.error;
   if (favourites.error) throw favourites.error;
+  if (sessionNotes.error) throw sessionNotes.error;
+  if (repeatSets.error) throw repeatSets.error;
 
   const info = new Map(catalog.map((e) => [e.id, e]));
   const noteOf = new Map(coachNotes.data.map((n) => [n.exercise_id, n]));
@@ -310,11 +364,32 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
     distanceM: s.distance_m === null ? null : Number(s.distance_m),
   }));
 
-  // Exercise ids to look history up for: planned ones plus anything already logged in this session.
-  const ids = [...new Set([...planned.data.map((p) => p.exercise_id), ...savedSets.map((s) => s.exerciseId)])];
-  const last = await lastSessionFor(supabase, clientId, ids, sessionId);
+  // A repeated workout has no program day: its plan is the earlier workout's exercises, in order, with the same number of sets.
+  const repeated = new Map<string, { position: number; sets: number; reps: number[]; weight: number | null }>();
+  for (const r of repeatSets.data ?? []) {
+    if (r.is_warmup) continue;
+    const g = repeated.get(r.exercise_id) ?? { position: r.position, sets: 0, reps: [], weight: null };
+    g.sets += 1;
+    if (r.reps !== null) g.reps.push(r.reps);
+    const w = r.weight_kg === null ? null : Number(r.weight_kg);
+    if (w !== null && (g.weight === null || w > g.weight)) g.weight = w;
+    repeated.set(r.exercise_id, g);
+  }
+  const plannedRows = planned.data.length > 0 ? planned.data.map((p) => ({ ...p, superset_group: p.superset_group as string | null })) : [...repeated.entries()].sort((a, b) => a[1].position - b[1].position).map(([exerciseId, g]) => ({
+    id: `repeat-${exerciseId}`, position: g.position, exercise_id: exerciseId, sets: Math.max(1, g.sets), reps: g.reps.length ? `${Math.min(...g.reps)}${Math.min(...g.reps) === Math.max(...g.reps) ? "" : `-${Math.max(...g.reps)}`}` : "", target_load_kg: g.weight, target_rpe: null as number | null, rest_seconds: null as number | null, notes: "", superset_group: null as string | null,
+  }));
+  const noteOfSession = new Map((sessionNotes.data ?? []).map((n) => [n.exercise_id, n]));
 
-  const exercises: LoggerExercise[] = planned.data.map((p) => {
+  // Exercise ids to look history up for: planned ones plus anything already logged in this session.
+  const ids = [...new Set([...plannedRows.map((p) => p.exercise_id), ...savedSets.map((s) => s.exerciseId)])];
+  const [last, ledger] = await Promise.all([
+    lastSessionFor(supabase, clientId, ids, sessionId),
+    ids.length > 0 ? supabase.from("personal_records").select("exercise_id, type, value").eq("client_id", clientId).in("exercise_id", ids).neq("session_id", sessionId).limit(2000) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (ledger.error) throw ledger.error;
+  const bests = foldBests((ledger.data ?? []).map((r) => ({ exercise_id: r.exercise_id, type: r.type as PrType, value: Number(r.value) })));
+
+  const exercises: LoggerExercise[] = plannedRows.map((p) => {
     const e = info.get(p.exercise_id);
     return {
       key: p.id,
@@ -322,13 +397,18 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
       name: e?.name ?? "Exercise",
       equipment: e?.equipment ?? "other",
       exerciseType: isExerciseType(e?.exercise_type) ? e.exercise_type : "weight_reps",
-      programExerciseId: p.id,
+      muscleGroup: e?.muscle_group ?? "full_body",
+      programExerciseId: planned.data.length > 0 ? p.id : null,
       targetSets: p.sets,
       targetReps: p.reps,
       targetLoadKg: p.target_load_kg === null ? null : Number(p.target_load_kg),
       targetRpe: p.target_rpe === null ? null : Number(p.target_rpe),
       restSeconds: p.rest_seconds,
       notes: p.notes,
+      supersetGroup: p.superset_group,
+      priorBests: bests[p.exercise_id] ?? {},
+      sessionNote: noteOfSession.get(p.exercise_id)?.note ?? "",
+      skipped: noteOfSession.get(p.exercise_id)?.skipped ?? false,
       cues: cuesFor(p.exercise_id),
       videoUrl: videoFor(p.exercise_id),
       last: last[p.exercise_id] ?? null,
@@ -345,6 +425,7 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
       name: e?.name ?? "Exercise",
       equipment: e?.equipment ?? "other",
       exerciseType: isExerciseType(e?.exercise_type) ? e.exercise_type : "weight_reps",
+      muscleGroup: e?.muscle_group ?? "full_body",
       programExerciseId: null,
       targetSets: 3,
       targetReps: "",
@@ -352,6 +433,10 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
       targetRpe: null,
       restSeconds: 90,
       notes: "",
+      supersetGroup: null,
+      priorBests: bests[s.exerciseId] ?? {},
+      sessionNote: noteOfSession.get(s.exerciseId)?.note ?? "",
+      skipped: noteOfSession.get(s.exerciseId)?.skipped ?? false,
       cues: cuesFor(s.exerciseId),
       videoUrl: videoFor(s.exerciseId),
       last: last[s.exerciseId] ?? null,
@@ -362,6 +447,10 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
     recentExerciseIds: [...new Set(recentSets.data.map((r) => r.exercise_id))].slice(0, 40),
     favouriteExerciseIds: favourites.data.map((f) => f.exercise_id),
     coachName,
+    startedAt: session.started_at,
+    description: session.description,
+    completed: session.completed_at !== null,
+    repeatOfTitle: repeatSession.data?.title ?? null,
     sessionId,
     title: session.title,
     performedOn: session.performed_on,
