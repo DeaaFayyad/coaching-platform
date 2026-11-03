@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import Link from "next/link";
 import { CheckCircle2Icon, CircleDashedIcon, SparklesIcon } from "lucide-react";
 import { HubSetupDialog } from "@/components/hub/hub-setup";
@@ -33,7 +34,7 @@ export function JourneyHeader({ d }: { d: HubData }) {
       </div>
       <Bar value={d.journey.progress} label={next ? `Progress toward ${next.label}` : "Progress toward your next 30 days"} />
       <p className="text-xs text-muted-foreground">
-        {next ? `${next.label} is on ${formatDMY(next.date)}` : `${d.journey.dayNumber} days in`}
+        {next ? `${next.label} is on ${formatDMY(next.date)}` : `${plural(d.journey.dayNumber, "day")} in`}
       </p>
     </header>
   );
@@ -154,7 +155,7 @@ export function WelcomeBack({ d }: { d: HubData }) {
     <Card className="border-primary/30 bg-primary/5">
       <CardContent className="grid gap-1 pt-4">
         <p className="text-lg font-semibold">Welcome back, {d.firstName}.</p>
-        <p className="text-sm text-muted-foreground">Whenever you&apos;re ready, one session is all it takes. Everything you&apos;ve done is still here: {d.counters.totalSessions} workouts and {nf.format(d.counters.totalKgLifted)} kg lifted so far.</p>
+        <p className="text-sm text-muted-foreground">Whenever you&apos;re ready, one session is all it takes. Everything you&apos;ve done is still here: {plural(d.counters.totalSessions, "workout")} and {nf.format(d.counters.totalKgLifted)} kg lifted so far.</p>
       </CardContent>
     </Card>
   );

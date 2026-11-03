@@ -83,8 +83,10 @@ export default async function WorkoutPreview({ searchParams }: { searchParams: P
           data={{
             sessions: 14,
             records: [
-              { exerciseId: "e1", name: "Barbell Bench Press", type: "weight_reps", muscleGroup: "chest", sessions: 9, heaviest: { value: 62.5, reps: 6, on: "2026-11-02" }, best1rm: { value: 75.1, on: "2026-11-02" }, bestSetVolume: { value: 480, on: "2026-10-27" }, bestSessionVolume: { value: 1295, on: "2026-11-02" }, longestSeconds: null, furthestMetres: null, byReps: [{ reps: 5, kg: 65, on: "2026-10-20" }, { reps: 6, kg: 62.5, on: "2026-11-02" }, { reps: 8, kg: 60, on: "2026-11-02" }, { reps: 10, kg: 50, on: "2026-10-06" }] },
-              { exerciseId: "e4", name: "Plank", type: "duration", muscleGroup: "core", sessions: 5, heaviest: null, best1rm: null, bestSetVolume: null, bestSessionVolume: null, longestSeconds: { value: 75, on: "2026-10-27" }, furthestMetres: null, byReps: [] },
+              { exerciseId: "e1", name: "Barbell Bench Press", type: "weight_reps", muscleGroup: "chest", sessions: 9, heaviest: { value: 62.5, reps: 6, on: "2026-11-02" }, best1rm: { value: 75.1, on: "2026-11-02" }, bestSetVolume: { value: 480, on: "2026-10-27", kg: 60, reps: 8 }, bestSessionVolume: { value: 1295, on: "2026-11-02" }, bestReps: null, leastAssist: null, longestSeconds: null, furthestMetres: null, byReps: [{ reps: 5, kg: 65, on: "2026-10-20" }, { reps: 6, kg: 62.5, on: "2026-11-02" }, { reps: 8, kg: 60, on: "2026-11-02" }, { reps: 10, kg: 50, on: "2026-10-06" }] },
+              { exerciseId: "e4", name: "Plank", type: "duration", muscleGroup: "core", sessions: 5, heaviest: null, best1rm: null, bestSetVolume: null, bestSessionVolume: null, bestReps: null, leastAssist: null, longestSeconds: { value: 75, on: "2026-10-27" }, furthestMetres: null, byReps: [] },
+              { exerciseId: "e6", name: "Pull-Up", type: "bodyweight_reps", muscleGroup: "back", sessions: 7, heaviest: null, best1rm: null, bestSetVolume: null, bestSessionVolume: null, bestReps: { value: 9, on: "2026-11-01" }, leastAssist: null, longestSeconds: null, furthestMetres: null, byReps: [] },
+              { exerciseId: "e7", name: "Assisted Pull-Up", type: "assisted_bodyweight", muscleGroup: "back", sessions: 4, heaviest: null, best1rm: null, bestSetVolume: null, bestSessionVolume: null, bestReps: { value: 8, on: "2026-10-30" }, leastAssist: { value: 25, on: "2026-10-30", reps: 6 }, longestSeconds: null, furthestMetres: null, byReps: [] },
             ],
           }}
         />

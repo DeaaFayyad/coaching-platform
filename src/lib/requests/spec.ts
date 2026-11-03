@@ -112,11 +112,24 @@ export const blankDraft = (type: RequestType = "form_check_video"): RequestDraft
 });
 
 /** The ready-made starting points every coach has. They can save their own beside these. */
-export const BUILTIN_TEMPLATES: { id: string; name: string; draft: RequestDraft }[] = [
+export const BUILTIN_TEMPLATES: { id: string; name: string; /** The library exercise this one is about, by name, looked up when the template is used. */ libraryName?: string; draft: RequestDraft }[] = [
   {
     id: "builtin-bench",
     name: "Bench press form video",
+    libraryName: "Barbell Bench Press",
     draft: { ...blankDraft("form_check_video"), title: "Bench press form video", instructions: "Film one working set from the side, with your whole body and the bar in frame. 20 to 30 seconds is plenty.", exerciseLabel: "Bench press", reminderMode: "at_exercise", repeatUntilDone: true },
+  },
+  {
+    id: "builtin-squat",
+    name: "Squat form video",
+    libraryName: "Barbell Back Squat",
+    draft: { ...blankDraft("form_check_video"), title: "Squat form video", instructions: "Film one working set from the side, whole body in frame. 20 to 30 seconds is plenty.", exerciseLabel: "Squat", reminderMode: "at_exercise", repeatUntilDone: true },
+  },
+  {
+    id: "builtin-deadlift",
+    name: "Deadlift form video",
+    libraryName: "Conventional Deadlift",
+    draft: { ...blankDraft("form_check_video"), title: "Deadlift form video", instructions: "Film one working set from the side, so I can see your back and the bar path.", exerciseLabel: "Deadlift", reminderMode: "at_exercise", repeatUntilDone: true },
   },
   {
     id: "builtin-pump",

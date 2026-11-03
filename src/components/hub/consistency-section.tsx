@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { HeartHandshakeIcon, RefreshCwIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { HubData } from "@/lib/data/hub";
@@ -20,7 +21,7 @@ function Ring({ w }: { w: WeekResult }) {
   const r = 15;
   const c = 2 * Math.PI * r;
   const frac = w.planned > 0 ? Math.min(1, w.done / w.planned) : 0;
-  const label = `Week of ${formatDMY(w.weekStart)}: ${w.done} of ${w.planned} sessions, ${STATE_WORDS[w.state]}`;
+  const label = `Week of ${formatDMY(w.weekStart)}: ${w.done} of ${plural(w.planned, "session")}, ${STATE_WORDS[w.state]}`;
   return (
     <li className="flex flex-col items-center gap-1" aria-label={label}>
       <svg viewBox="0 0 40 40" className="size-10" aria-hidden>
@@ -85,7 +86,7 @@ export function ConsistencySection({ d }: { d: HubData }) {
         ) : null}
 
         <div className="grid gap-1.5">
-          <div role="img" aria-label={`${total} sessions in the last 12 weeks`} className="grid gap-1 sm:max-w-md" style={{ gridTemplateColumns: `repeat(${d.heat.length}, minmax(0, 1fr))` }}>
+          <div role="img" aria-label={`${plural(total, "session")} in the last 12 weeks`} className="grid gap-1 sm:max-w-md" style={{ gridTemplateColumns: `repeat(${d.heat.length}, minmax(0, 1fr))` }}>
             {d.heat.map((col, i) => (
               <div key={i} className="grid gap-1">
                 {col.map((cell) => (

@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { WEEKDAY_NAMES, weekdayMon0 } from "@/lib/format/au";
 import { LOG_REASON_LABELS, type LogReason, type LogState } from "./constants";
 
@@ -34,7 +35,7 @@ export function weekSummaryLines(i: WeekSummaryInput): string[] {
     const reasons = [...new Set(off.flatMap((q) => q.reasons))].map((r) => LOG_REASON_LABELS[r].toLowerCase());
     lines.push(`You marked ${list(days)} as ${off.length === 1 ? "an off day" : "off days"}${reasons.length ? ` (${list(reasons)})` : ""}. There's a question below if you'd like to say what happened.`);
   } else if (i.quickLogs.length > 0) {
-    lines.push(`You noted how ${i.quickLogs.length === 1 ? "one day" : `${i.quickLogs.length} days`} went.`);
+    lines.push(`You noted how ${i.quickLogs.length === 1 ? "one day" : `${plural(i.quickLogs.length, "day")}`} went.`);
   }
   return lines;
 }

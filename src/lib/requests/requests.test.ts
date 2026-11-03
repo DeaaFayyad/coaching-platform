@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { effectiveReminder, matchExercise, resolveDraft } from "./resolve";
 import { createRequestsSchema, reviewSchema, requestEventSchema } from "@/lib/validation/requests";
 import { answered, bring, cardsAt, checklistItems, completionRate, finishList, initialPromptState, later, silence, isQuietTime, maxPrompts, needsAnswer, promptsFor, timingLine, todayList, type ClientRequest } from "./rules";
 import { BUILTIN_TEMPLATES, CANT_REASONS, CLIENT_STATUS, COACH_STATUS, REQUEST_TYPES, TYPE_SPECS, blankDraft, oneLine } from "./spec";
@@ -179,8 +180,8 @@ describe("the request form's rules", () => {
     expect(createRequestsSchema.safeParse({ ...base, example_url: "https://youtu.be/abc" }).success).toBe(true);
   });
 
-  it("'when they reach this exercise' needs a real exercise, and a type that has no exercise cannot carry one", () => {
-    expect(createRequestsSchema.safeParse({ ...base, reminder_mode: "at_exercise" }).success).toBe(false);
+  it("'when they reach this exercise' is accepted without an exercise (it falls back instead of blocking), but a type with no exercise cannot carry one", () => {
+    expect(createRequestsSchema.safeParse({ ...base, reminder_mode: "at_exercise" }).success).toBe(true);
     expect(createRequestsSchema.safeParse({ ...base, reminder_mode: "at_exercise", exercise_id: UUID }).success).toBe(true);
     expect(createRequestsSchema.safeParse({ ...base, type: "photo", reminder_mode: "today_screen", exercise_id: UUID }).success).toBe(false);
   });
@@ -276,5 +277,55 @@ describe("what is in front of the client during a workout", () => {
     let st = initialPromptState();
     st = silence(silence(st, "sq"), "pump");
     expect(bring(st, [pump, squat], { moment: "finish", exerciseId: null, quiet: false, doneExerciseIds: ["squat"] }).newlyShown).toEqual([]);
+  });
+});
+
+describe("linking a typed exercise to the library", () => {
+  const lib = [
+    { id: "bench", name: "Barbell Bench Press", muscle_group: "chest", equipment: "barbell", source: "builtin" },
+    { id: "bench-pl", name: "Bench Press - Powerlifting", muscle_group: "chest", equipment: "barbell", source: "free-exercise-db" },
+    { id: "squat", name: "Barbell Back Squat", muscle_group: "quads", equipment: "barbell", source: "builtin" },
+    { id: "dead", name: "Conventional Deadlift", muscle_group: "back", equipment: "barbell", source: "builtin" },
+    { id: "old", name: "Retired Press", muscle_group: "chest", equipment: "barbell", archived: true },
+  ];
+
+  it("finds the right lift for what a coach types", () => {
+    expect(matchExercise("Bench press", lib)?.id).toBe("bench");
+    expect(matchExercise("squat", lib)?.id).toBe("squat");
+    expect(matchExercise("deadlift", lib)?.id).toBe("dead");
+    expect(matchExercise("Barbell Back Squat", lib)?.id).toBe("squat");
+  });
+
+  it("does not guess: nothing, too short, or not in the library", () => {
+    for (const t of ["", "  ", "be", "posing", "zzzzzz", "Retired Press"]) expect(matchExercise(t, lib), t).toBeNull();
+  });
+
+  it("reminder falls back to 'during any workout' when there is no exercise, and is left alone otherwise", () => {
+    expect(effectiveReminder("at_exercise", null)).toBe("any_workout");
+    expect(effectiveReminder("at_exercise", undefined)).toBe("any_workout");
+    expect(effectiveReminder("at_exercise", "bench")).toBe("at_exercise");
+    expect(effectiveReminder("end_of_workout", null)).toBe("end_of_workout");
+  });
+
+  it("a built-in template is linked to its library exercise and sends as it is", () => {
+    for (const t of BUILTIN_TEMPLATES.filter((x) => x.libraryName)) {
+      const r = resolveDraft(t.draft, lib, t.libraryName);
+      expect(r.matched, t.name).not.toBeNull();
+      expect(r.draft.exerciseId).toBe(r.matched?.id);
+      expect(r.draft.exerciseLabel).toBe("");
+      expect(r.draft.reminderMode).toBe("at_exercise");
+    }
+    expect(BUILTIN_TEMPLATES.find((t) => t.id === "builtin-bench")?.libraryName).toBe("Barbell Bench Press");
+  });
+
+  it("typed text with no match keeps the words and uses 'during any workout' instead of blocking", () => {
+    const r = resolveDraft({ ...blankDraft("form_check_video"), exerciseLabel: "Zottman curl", reminderMode: "at_exercise" }, lib);
+    expect(r.matched).toBeNull();
+    expect(r.draft).toMatchObject({ exerciseId: null, exerciseLabel: "Zottman curl", reminderMode: "any_workout" });
+  });
+
+  it("a request type with no exercise never carries one", () => {
+    const r = resolveDraft({ ...blankDraft("posing_video"), exerciseLabel: "Bench press" }, lib);
+    expect(r.draft).toMatchObject({ exerciseId: null, exerciseLabel: "" });
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/format/plural";
 import { ExternalLinkIcon, Loader2Icon, StarIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -162,7 +163,7 @@ export function ExerciseDetailView({ detail, onChange }: { detail: ExerciseDetai
           <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3">
             <Sparkline values={trend} width={160} height={40} className="shrink-0 text-primary" fill />
             <p className="text-caption text-muted-foreground">
-              Estimated 1RM: {new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 }).format(trend[0])} to {new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 }).format(trend[trend.length - 1])} kg over {trend.length} sessions
+              Estimated 1RM: {new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 }).format(trend[0])} to {new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 }).format(trend[trend.length - 1])} kg over {plural(trend.length, "session")}
             </p>
           </div>
         ) : null}

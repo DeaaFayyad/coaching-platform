@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { addDays, daysBetween, type YMD } from "@/lib/format/au";
 import { movingAverage } from "@/lib/progress/moving-average";
 import type { HubComputed, HubRaw } from "@/lib/stats/assemble";
@@ -95,6 +96,6 @@ export function defaultCaption(s: RecapStats, coachFirstName: string): string {
   const bits = [`${s.sessions} ${s.sessions === 1 ? "workout" : "workouts"}`, `${nf.format(s.kgLifted)} kg lifted`];
   const strength = s.lift ? `, and your ${s.lift.name.replace(/,? estimated.*$/i, "").toLowerCase()} is up ${s.lift.deltaKg} kg` : "";
   const close = s.goodWeeks >= 2 ? "Showing up week after week." : "Every session counts.";
-  const text = `${s.dayNumber} days in with ${coachFirstName}: ${bits.join(" and ")}${strength}. ${close}`;
+  const text = `${plural(s.dayNumber, "day")} in with ${coachFirstName}: ${bits.join(" and ")}${strength}. ${close}`;
   return text.length <= 400 ? text : `${text.slice(0, 397)}...`;
 }

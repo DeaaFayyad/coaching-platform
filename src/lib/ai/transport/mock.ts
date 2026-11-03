@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { parseFacts } from "../prompt-format";
 import { detectSentiment, detectThemes } from "../themes";
 import type { LlmMessage, LlmRequest, LlmResponse, LlmTransport } from "./types";
@@ -98,7 +99,7 @@ function recapCaption(req: LlmRequest): LlmResponse {
   const f = facts(req);
   const sessions = typeof f.sessions === "number" ? f.sessions : null;
   const day = typeof f.dayNumber === "number" ? f.dayNumber : null;
-  return respond(req, { caption: `${day ? `${day} days in` : "A great month"} with ${str(f.coachFirstName, "your coach")}${sessions !== null ? `: ${sessions} ${sessions === 1 ? "workout" : "workouts"} done` : ""}. That consistency is what builds results.` });
+  return respond(req, { caption: `${day ? `${plural(day, "day")} in` : "A great month"} with ${str(f.coachFirstName, "your coach")}${sessions !== null ? `: ${sessions} ${sessions === 1 ? "workout" : "workouts"} done` : ""}. That consistency is what builds results.` });
 }
 
 const lastToolResults = (messages: LlmMessage[]) => [...messages].reverse().find((m) => m.role === "tool_results") as Extract<LlmMessage, { role: "tool_results" }> | undefined;

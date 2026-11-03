@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { addDays, daysBetween, type YMD } from "@/lib/format/au";
 import { comebacks, streakReachedOn, type WeekResult } from "./consistency";
 
@@ -67,7 +68,7 @@ export function detectMilestones(i: MilestoneInput): Milestone[] {
   const prs = [...i.prs].sort((a, b) => a.achievedOn.localeCompare(b.achievedOn));
   if (prs[0] && early(prs[0].achievedOn)) add({ key: "early:first_pr", kind: "early", title: "Your first PR", detail: `${prs[0].exerciseName}. The first of many.`, achievedOn: prs[0].achievedOn, priority: 50 });
 
-  for (const n of SESSION_STEPS) if (sessions.length >= n) add({ key: `sessions:${n}`, kind: "sessions", title: `Your ${ordinal(n)} workout`, detail: `${n} sessions done.`, achievedOn: sessions[n - 1].performedOn, priority: 60 });
+  for (const n of SESSION_STEPS) if (sessions.length >= n) add({ key: `sessions:${n}`, kind: "sessions", title: `Your ${ordinal(n)} workout`, detail: `${plural(n, "session")} done.`, achievedOn: sessions[n - 1].performedOn, priority: 60 });
 
   let running = 0;
   const kgReached = new Map<number, YMD>();
@@ -86,7 +87,7 @@ export function detectMilestones(i: MilestoneInput): Milestone[] {
   for (const p of prs) add({ key: `pr:${p.id}`, kind: "pr", title: `New PR: ${p.exerciseName}`, detail: "You lifted more than ever before.", achievedOn: p.achievedOn, priority: 90 });
 
   for (const c of comebacks(sessions.map((s) => s.performedOn))) {
-    if (daysBetween(c.on, i.today) <= 30) add({ key: `comeback:${c.on}`, kind: "comeback", title: "Welcome back", detail: `Back in the gym after ${Math.round(c.gapDays / 7)} weeks. That takes something.`, achievedOn: c.on, priority: 85 });
+    if (daysBetween(c.on, i.today) <= 30) add({ key: `comeback:${c.on}`, kind: "comeback", title: "Welcome back", detail: `Back in the gym after ${plural(Math.round(c.gapDays / 7), "week")}. That takes something.`, achievedOn: c.on, priority: 85 });
   }
 
   return out.sort((a, b) => (a.achievedOn < b.achievedOn ? 1 : a.achievedOn > b.achievedOn ? -1 : b.priority - a.priority));

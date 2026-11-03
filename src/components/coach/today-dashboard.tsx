@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import Link from "next/link";
 import { AlertTriangleIcon, CalendarClockIcon, InboxIcon, MessageSquareIcon, UsersIcon } from "lucide-react";
 import { AiLabel } from "@/components/ai/ai-bits";
@@ -19,7 +20,6 @@ import { formatDMY, formatDateTime } from "@/lib/format/au";
 
 const link = "font-medium underline-offset-4 hover:underline";
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Says who the list leaves out, so "9 active" and "7 listed" never look like a mistake. */
 export function RiskCoverageNote({ coverage }: { coverage: TodayDashboard["riskCoverage"] }) {
@@ -260,7 +260,7 @@ export function TodayDashboardView({ d, today, fullName, timeZone }: { d: TodayD
                         <Link href={`/coach/clients/${c.clientId}?tab=nutrition`} className={link}>
                           {c.name}
                         </Link>
-                        <span className="text-muted-foreground">{c.daysSinceLog === null ? "never logged" : `${c.daysSinceLog} days`}</span>
+                        <span className="text-muted-foreground">{c.daysSinceLog === null ? "never logged" : `${plural(c.daysSinceLog, "day")}`}</span>
                       </li>
                     ))}
                   </ul>

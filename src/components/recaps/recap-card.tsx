@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import Image from "next/image";
 import { cardLines, periodLabel } from "@/lib/recaps/lines";
 import type { RecapStats } from "@/lib/recaps/stats";
@@ -24,7 +25,7 @@ export function RecapCardPreview({ stats, caption, options, brand, firstName }: 
         </div>
         <div className="grid gap-1">
           <p className="text-3xl font-extrabold leading-tight">
-            {firstName}&apos;s {stats.dayNumber} days
+            {firstName}&apos;s {plural(stats.dayNumber, "day")}
           </p>
           <p className="text-sm text-[#b7bdc9]">{periodLabel(stats)}</p>
           <span aria-hidden className="mt-2 h-1.5 w-16 rounded" style={{ background: brand.colour }} />

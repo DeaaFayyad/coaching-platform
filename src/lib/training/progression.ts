@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import type { ProgramTree } from "./tree";
 
 /**
@@ -74,7 +75,7 @@ export function suggestProgression(ex: ProgressionExercise, recent: RecentSets[]
     name: ex.name,
     fromKg: weight,
     toKg,
-    reason: `Reached ${top} reps on all ${setsAtWeight} sets at ${weight} kg in each of their last two sessions.`,
+    reason: `Reached ${plural(top, "rep")} on all ${plural(setsAtWeight, "set")} at ${weight} kg in each of their last two sessions.`,
   };
 }
 

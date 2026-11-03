@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeftIcon, ChevronRightIcon, SendIcon } from "lucide-react";
 import { RequestsCard } from "@/components/client/requests/requests-card";
 import { EmptyState } from "@/components/shared/empty-state";
+import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { requireClient } from "@/lib/auth/session";
 import { listClientRequests } from "@/lib/data/requests";
 import { formatDMY, todayIn } from "@/lib/format/au";
@@ -21,6 +22,7 @@ export default async function ClientRequestsPage() {
 
   return (
     <div className="grid gap-5">
+      <AutoRefresh />
       <Link href="/client" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
         <ArrowLeftIcon className="size-4" aria-hidden /> Today
       </Link>

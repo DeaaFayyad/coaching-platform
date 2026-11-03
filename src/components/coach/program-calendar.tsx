@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/format/plural";
 import { ArrowLeftIcon, ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, GripVerticalIcon, MoreHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 import { SegmentedControl } from "@/components/ds/segmented-control";
@@ -79,7 +80,7 @@ export function ProgramCalendar({
                 {title}
               </h3>
               <p className="text-caption text-muted-foreground">
-                {week.days.length} {week.days.length === 1 ? "day" : "days"} · {totalSets} sets{layout.scheduled ? "" : week.days.length > 0 ? " · any order" : ""}
+                {week.days.length} {week.days.length === 1 ? "day" : "days"} · {plural(totalSets, "set")}{layout.scheduled ? "" : week.days.length > 0 ? " · any order" : ""}
               </p>
             </div>
 
@@ -252,7 +253,7 @@ function DayCard({
       </div>
       <p className="text-caption tabular-nums text-muted-foreground">
         {weekday !== null ? `${WEEKDAY_SHORT[weekday]} · ` : ""}
-        {stats.exercises} {stats.exercises === 1 ? "exercise" : "exercises"} · {stats.sets} sets
+        {stats.exercises} {stats.exercises === 1 ? "exercise" : "exercises"} · {plural(stats.sets, "set")}
       </p>
       {stats.groups.length > 0 ? <p className="truncate text-micro text-muted-foreground">{stats.groups.map(pretty).join(", ")}</p> : null}
     </div>

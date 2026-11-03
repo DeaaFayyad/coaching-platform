@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDaysIcon, ChevronRightIcon, DumbbellIcon, TrophyIcon } from "lucide-react";
@@ -64,7 +65,7 @@ export default async function TrainPage() {
                     <div>
                       <p className="font-semibold">{day.name}</p>
                       <p className="text-sm text-muted-foreground">
-                        {exerciseCount.get(day.dayId) ?? 0} exercises
+                        {plural(exerciseCount.get(day.dayId) ?? 0, "exercise")}
                         {day.scheduledOn ? ` · ${WEEKDAY_NAMES[weekdayMon0(day.scheduledOn)].slice(0, 3)} ${formatDMY(day.scheduledOn).slice(0, 5)}` : ""}
                       </p>
                     </div>
@@ -131,7 +132,7 @@ export default async function TrainPage() {
                   <span>
                     <span className="block font-medium">{s.title}</span>
                     <span className="block text-sm text-muted-foreground">
-                      {formatDMY(s.performed_on)} · {s.completed_at ? `${s.setCount} sets` : "not finished"}
+                      {formatDMY(s.performed_on)} · {s.completed_at ? `${plural(s.setCount, "set")}` : "not finished"}
                     </span>
                   </span>
                   <span className="flex items-center gap-2">

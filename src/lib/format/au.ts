@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 /**
  * Australian conventions: Australia/Sydney by default, DD/MM/YYYY, weeks start Monday,
  * metric units, AUD. All "which calendar day is it for this person" logic goes through here
@@ -118,7 +119,7 @@ export function relativeDayLabel(ymd: YMD, today: YMD): string {
   const diff = daysBetween(ymd, today);
   if (diff === 0) return "Today";
   if (diff === 1) return "Yesterday";
-  if (diff > 1 && diff < 14) return `${diff} days ago`;
+  if (diff > 1 && diff < 14) return `${plural(diff, "day")} ago`;
   if (diff === -1) return "Tomorrow";
   return formatDMY(ymd);
 }

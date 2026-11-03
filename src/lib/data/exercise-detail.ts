@@ -1,3 +1,4 @@
+import { bestOfSession } from "@/lib/training/records";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
@@ -78,10 +79,7 @@ export async function loadExerciseDetail(db: Db, p: { exerciseId: string; profil
     const work = list.filter((s) => !s.is_warmup);
     const values = work.map((s) => ({ weightKg: s.weight_kg === null ? null : Number(s.weight_kg), reps: s.reps, durationSeconds: s.duration_seconds, distanceM: s.distance_m === null ? null : Number(s.distance_m) }));
     const summary = summariseLast({ performedOn: date, sets: list.map((s) => ({ setNumber: s.set_number, reps: s.reps, weightKg: s.weight_kg === null ? null : Number(s.weight_kg), isWarmup: s.is_warmup, durationSeconds: s.duration_seconds, distanceM: s.distance_m === null ? null : Number(s.distance_m) })) }, type);
-    const bestVolume = Math.max(0, ...values.map((v) => setVolumeKg(type, { weightKg: v.weightKg, reps: v.reps, durationSeconds: v.durationSeconds, distanceM: v.distanceM })));
-    const longest = Math.max(0, ...values.map((v) => v.durationSeconds ?? 0));
-    const furthest = Math.max(0, ...values.map((v) => v.distanceM ?? 0));
-    const best = bestVolume > 0 ? `Best set ${new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 }).format(bestVolume)} kg lifted` : furthest > 0 ? `Furthest ${formatDistance(furthest)}` : longest > 0 ? `Longest ${formatDuration(longest)}` : null;
+    const best = bestOfSession(type, values);
     return { date, summary: summary || "Logged", best };
   });
 

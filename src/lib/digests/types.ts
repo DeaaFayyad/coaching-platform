@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { addDays, weekStart, type YMD } from "@/lib/format/au";
 
 /**
@@ -25,7 +26,6 @@ export interface DigestText {
   focus: string[];
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * The wording when AI is off, unavailable, or not allowed for this client: built only from the stats, so a digest
@@ -34,7 +34,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function fallbackDigestText(stats: DigestStats): DigestText {
   const wins: string[] = [];
   if (stats.sessionsCompleted > 0) wins.push(stats.sessionsPlanned ? `Completed ${stats.sessionsCompleted} of ${plural(stats.sessionsPlanned, "planned session", "planned sessions")}` : `Completed ${plural(stats.sessionsCompleted, "session", "sessions")}`);
-  if (stats.daysLogged >= 5) wins.push(`Logged your food on ${stats.daysLogged} days`);
+  if (stats.daysLogged >= 5) wins.push(`Logged your food on ${plural(stats.daysLogged, "day")}`);
   if (stats.checkIn === "submitted") wins.push("Sent your weekly check-in");
   return { headline: "Your week at a glance", wins: wins.slice(0, 3), focus: [] };
 }

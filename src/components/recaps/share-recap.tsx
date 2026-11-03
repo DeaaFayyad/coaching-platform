@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/format/plural";
 import { DownloadIcon, Loader2Icon, Share2Icon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -47,7 +48,7 @@ export function ShareRecap({ recapId, stats, caption, brand, firstName, photoPai
         toast.message("We couldn't load your photos, so the image was made without them.");
       }
     }
-    drawRecap(canvas, { size, colour: brand.colour, coachName: brand.name, logo, title: `${firstName}'s ${stats.dayNumber} days`, subtitle: periodLabel(stats), lines, caption, photos });
+    drawRecap(canvas, { size, colour: brand.colour, coachName: brand.name, logo, title: `${firstName}'s ${plural(stats.dayNumber, "day")}`, subtitle: periodLabel(stats), lines, caption, photos });
     return canvasToBlob(canvas);
   }
 

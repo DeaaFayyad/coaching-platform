@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import type { LoggerData, LoggerExercise, SavedSet } from "@/lib/data/training";
 import { TYPE_SPECS, formatDuration, parseDuration, parseKm, type ExerciseType } from "./exercise-types";
 import type { StatExercise, StatSet } from "./session-stats";
@@ -160,7 +161,7 @@ export function describePrevious(type: ExerciseType, s: { weightKg: number | nul
   const parts: string[] = [];
   const hasWeight = spec.fields.includes("weight") && !!s.weightKg;
   if (hasWeight) parts.push(compact ? kg(s.weightKg as number) : `${kg(s.weightKg as number)} kg`);
-  if (spec.fields.includes("reps") && s.reps !== null) parts.push(hasWeight ? (compact ? `×${s.reps}` : `× ${s.reps}`) : compact ? String(s.reps) : `${s.reps} reps`);
+  if (spec.fields.includes("reps") && s.reps !== null) parts.push(hasWeight ? (compact ? `×${s.reps}` : `× ${s.reps}`) : compact ? String(s.reps) : `${plural(s.reps, "rep")}`);
   if (spec.fields.includes("distance") && s.distanceM) parts.push(compact ? kg(s.distanceM / 1000) : `${kg(s.distanceM / 1000)} km`);
   if (spec.fields.includes("duration") && s.durationSeconds) parts.push(formatDuration(s.durationSeconds));
   return parts.length ? parts.join(compact ? "" : " ") : "–";

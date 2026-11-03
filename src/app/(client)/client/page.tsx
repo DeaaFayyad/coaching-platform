@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarCheckIcon, UtensilsIcon } from "lucide-react";
@@ -63,7 +64,7 @@ export default async function ClientTodayPage() {
           ? { kind: "log", logged, title: "You've finished this program", subtitle: `Ask ${ctx.coachName} what's next.` }
           : nextDay
             ? { kind: nextDay.state === "in_progress" ? ("resume" as const) : ("start" as const), dayId: nextDay.dayId, title: nextDay.name, subtitle: `${program.name} · week ${week.weekIndex + 1} of ${week.totalWeeks}` }
-            : { kind: "log", logged, title: `All ${week.days.length} workouts done this week`, subtitle: "Nice work. Log how today went, or take the rest." };
+            : { kind: "log", logged, title: `All ${plural(week.days.length, "workout")} done this week`, subtitle: "Nice work. Log how today went, or take the rest." };
 
   return (
     <div className="grid gap-5">
@@ -83,7 +84,7 @@ export default async function ClientTodayPage() {
               <CalendarCheckIcon className="size-5 text-primary" aria-hidden /> Your check-in is ready
             </CardTitle>
             <CardDescription>
-              Ready when you are · about {Math.max(2, Math.ceil(checkIn.questions.length * 0.4))} minutes
+              Ready when you are · about {plural(Math.max(2, Math.ceil(checkIn.questions.length * 0.4)), "minute")}
             </CardDescription>
           </CardHeader>
           <CardContent>

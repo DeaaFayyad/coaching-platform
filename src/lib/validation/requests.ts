@@ -29,9 +29,7 @@ export const createRequestsSchema = z
     origin: z.enum(["coach", "suggestion"]).default("coach"),
   })
   .refine((v) => v.due_kind !== "by_date" || !!v.due_on, { path: ["due_on"], message: "Pick a date" })
-  .refine((v) => TYPE_SPECS[v.type].exercise || (!v.exercise_id && v.exercise_label === ""), { path: ["exercise_id"], message: "This kind of request doesn't use an exercise" })
-  // "When they reach this exercise" only makes sense with an exercise (a free-text one cannot be matched, so it needs a real one).
-  .refine((v) => v.reminder_mode !== "at_exercise" || !!v.exercise_id, { path: ["reminder_mode"], message: "Pick an exercise from the list to remind them at that exercise" });
+  .refine((v) => TYPE_SPECS[v.type].exercise || (!v.exercise_id && v.exercise_label === ""), { path: ["exercise_id"], message: "This kind of request doesn't use an exercise" });
 export type CreateRequestsInput = z.infer<typeof createRequestsSchema>;
 
 export const saveTemplateSchema = z.object({

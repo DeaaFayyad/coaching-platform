@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { addDays, formatWeekdayDM, weekdayMon0, type YMD } from "@/lib/format/au";
 import { LOG_REASON_LABELS, type LogReason, type LogState } from "./constants";
 
@@ -22,7 +23,6 @@ export interface Pattern {
 }
 
 const isOff = (l: WeekLog) => l.training === "off" || l.nutrition === "off";
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const sorted = (logs: WeekLog[]) => [...logs].sort((a, b) => a.date.localeCompare(b.date));
 
 /** Longest runs of consecutive calendar days that were each off. */
@@ -99,10 +99,10 @@ export function selfVsData(i: SelfVsDataInput): Mismatch[] {
   // Only meaningful for someone who normally logs food: a client who never does would "mismatch" every day.
   const foodDaysInWindow = logs.filter((l) => ate.has(l.date)).length + i.foodLoggedDates.filter((d) => !logs.some((l) => l.date === d)).length;
   const noFood = logs.filter((l) => l.nutrition === "on_plan" && !ate.has(l.date)).map((l) => l.date);
-  if (noFood.length >= 2 && foodDaysInWindow >= 3) out.push({ id: "on_plan_no_food", days: noFood, note: `Marked food as on plan on ${noFood.length} days with no food logged (${dayList(noFood)}).` });
+  if (noFood.length >= 2 && foodDaysInWindow >= 3) out.push({ id: "on_plan_no_food", days: noFood, note: `Marked food as on plan on ${plural(noFood.length, "day")} with no food logged (${dayList(noFood)}).` });
 
   const hardOnSelf = logs.filter((l) => l.training === "off" && trained.has(l.date)).map((l) => l.date);
-  if (hardOnSelf.length >= 2) out.push({ id: "off_but_trained", days: hardOnSelf, note: `Marked training as an off day on ${hardOnSelf.length} days when a session was logged (${dayList(hardOnSelf)}). They may be being harder on themselves than the data is.` });
+  if (hardOnSelf.length >= 2) out.push({ id: "off_but_trained", days: hardOnSelf, note: `Marked training as an off day on ${plural(hardOnSelf.length, "day")} when a session was logged (${dayList(hardOnSelf)}). They may be being harder on themselves than the data is.` });
 
   return out;
 }

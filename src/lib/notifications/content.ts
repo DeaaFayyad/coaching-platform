@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 /**
  * What notifications say (DECISIONS.md D-079). In-app notifications and emails are built from the same words, so
  * the rule is simple and tested: names and counts only. Never a message's text, a check-in answer, or why a
@@ -101,7 +102,7 @@ export const notify = {
   /** A coach asked for something. Names only: never what they asked for. */
   requestNewToClient: (coachName: string, count: number): NotificationContent => ({
     type: "request_new",
-    title: count > 1 ? `${firstName(coachName)} has ${count} requests for you` : `${firstName(coachName)} has a request for you`,
+    title: count > 1 ? `${firstName(coachName)} has ${plural(count, "request")} for you` : `${firstName(coachName)} has a request for you`,
     body: "Whenever suits. It's waiting on your Today screen.",
     link: "/client/requests",
   }),

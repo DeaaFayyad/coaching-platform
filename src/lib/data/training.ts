@@ -462,23 +462,51 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
   };
 }
 
-/** Most recent completed session per exercise, excluding the session being logged. */
+/**
+ * What this person did last time, per exercise: the most recent finished session that included it, whether that session was from
+ * a plan or an empty one they started themselves, excluding the one being logged. Each exercise is looked up on its own, so one
+ * lift with a long history can never crowd another out of a shared row limit.
+ */
 export async function lastSessionFor(supabase: Db, clientId: string, exerciseIds: string[], excludeSessionId: string): Promise<Record<string, LastSessionSets>> {
-  if (exerciseIds.length === 0) return {};
-  const { data: sets, error } = await supabase
-    .from("workout_sets")
-    .select("exercise_id, session_id, set_number, reps, weight_kg, is_warmup, duration_seconds, distance_m")
-    .eq("client_id", clientId)
-    .in("exercise_id", exerciseIds)
-    .neq("session_id", excludeSessionId)
-    .order("created_at", { ascending: false })
-    .limit(600);
-  if (error) throw error;
+  const ids = [...new Set(exerciseIds)].slice(0, 40);
+  if (ids.length === 0) return {};
+  const results = await Promise.all(
+    ids.map((id) =>
+      supabase
+        .from("workout_sets")
+        .select("exercise_id, session_id, set_number, reps, weight_kg, is_warmup, duration_seconds, distance_m")
+        .eq("client_id", clientId)
+        .eq("exercise_id", id)
+        .neq("session_id", excludeSessionId)
+        .order("created_at", { ascending: false })
+        .limit(150),
+    ),
+  );
+  const sets = results.flatMap((r) => {
+    if (r.error) throw r.error;
+    return r.data;
+  });
   const sessionIds = [...new Set(sets.map((s) => s.session_id))];
   if (sessionIds.length === 0) return {};
   const { data: sessions, error: sessionError } = await supabase.from("workout_sessions").select("id, performed_on, completed_at").in("id", sessionIds);
   if (sessionError) throw sessionError;
   return pickLastSessions(sets, sessions);
+}
+
+export interface ExerciseHistory {
+  last: LastSessionSets | null;
+  priorBests: Partial<Record<PrType, number>>;
+}
+
+/** Last time and best-so-far for one exercise, for a lift added to a workout on the fly (so it has the same history a planned one does). */
+export async function exerciseHistoryFor(supabase: Db, clientId: string, exerciseId: string, excludeSessionId: string): Promise<ExerciseHistory> {
+  const [last, ledger] = await Promise.all([
+    lastSessionFor(supabase, clientId, [exerciseId], excludeSessionId),
+    supabase.from("personal_records").select("exercise_id, type, value").eq("client_id", clientId).eq("exercise_id", exerciseId).neq("session_id", excludeSessionId).limit(500),
+  ]);
+  if (ledger.error) throw ledger.error;
+  const bests = foldBests(ledger.data.map((r) => ({ exercise_id: r.exercise_id, type: r.type as PrType, value: Number(r.value) })));
+  return { last: last[exerciseId] ?? null, priorBests: bests[exerciseId] ?? {} };
 }
 
 // --- the client's current plan ------------------------------------------------------------------------

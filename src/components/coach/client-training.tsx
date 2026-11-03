@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import Link from "next/link";
 import { ChevronRightIcon, DumbbellIcon, TrophyIcon } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -112,7 +113,7 @@ export function ClientTrainingCard({
                       <span className="font-medium">{s.title}</span>
                       <span className="text-muted-foreground">
                         {" "}
-                        · {formatDMY(s.performed_on)} · {s.completed_at ? `${s.setCount} sets` : "not finished"}
+                        · {formatDMY(s.performed_on)} · {s.completed_at ? `${plural(s.setCount, "set")}` : "not finished"}
                       </span>
                     </span>
                     <span className="flex items-center gap-2">

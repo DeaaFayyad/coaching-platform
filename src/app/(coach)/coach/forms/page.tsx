@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ClipboardCheckIcon, PlusIcon } from "lucide-react";
@@ -52,7 +53,7 @@ export default async function FormsPage() {
                     <span className="flex items-center gap-2 font-medium">
                       {f.name} {f.is_default ? <Badge variant="secondary">Default</Badge> : null}
                     </span>
-                    <span className="text-sm text-muted-foreground">{f.questionCount} questions</span>
+                    <span className="text-sm text-muted-foreground">{plural(f.questionCount, "question")}</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button asChild variant="outline" size="sm">

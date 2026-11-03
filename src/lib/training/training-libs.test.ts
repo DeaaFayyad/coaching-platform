@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BAR_CHOICES_KG, DEFAULT_PLATE_CONFIG, describePlan, parsePlateConfig, platesFor } from "./plates";
-import { buildRecords, type HistorySet } from "./records";
+import { bestOfSession, buildRecords, type HistorySet } from "./records";
 import { describeWorkoutTime, muscleVolume, sessionTotals, workoutSeconds, type StatExercise, type StatSet } from "./session-stats";
 import { livePrCheck, livePrMessage } from "./pr-live";
 
@@ -93,7 +93,7 @@ describe("records from history", () => {
   it("finds the heaviest, the best estimated 1RM, the best set and the best session", () => {
     expect(r.heaviest).toEqual({ value: 110, reps: 1, on: "2026-10-15" });
     expect(r.best1rm).toEqual({ value: 116.7, on: "2026-10-01" }); // 100 x 5 = 116.7 beats 105 x 3 = 115.5, 90 x 8 = 114 and 110 x 1
-    expect(r.bestSetVolume).toEqual({ value: 720, on: "2026-10-08" });
+    expect(r.bestSetVolume).toEqual({ value: 720, on: "2026-10-08", kg: 90, reps: 8 }); // and says what the set was
     expect(r.bestSessionVolume).toEqual({ value: 1035, on: "2026-10-08" });
     expect(r.sessions).toBe(3);
   });
@@ -107,8 +107,49 @@ describe("records from history", () => {
     expect(t.heaviest).toBeNull();
     expect(buildRecords([h("s1", "2026-10-01", null, 20)], () => "bodyweight_reps")[0].heaviest).toBeNull();
   });
+  it("records most reps for bodyweight work, so a pull-up or a hanging leg raise has something to show", () => {
+    const pull = buildRecords([h("s1", "2026-10-01", null, 6), h("s1", "2026-10-01", null, 8), h("s2", "2026-10-08", null, 9), h("s2", "2026-10-08", null, 12, { isWarmup: true })], () => "bodyweight_reps")[0];
+    expect(pull.bestReps).toEqual({ value: 9, on: "2026-10-08" });
+    expect(pull.heaviest).toBeNull();
+    expect(pull.bestSetVolume).toBeNull();
+    expect(pull.sessions).toBe(2);
+  });
+
+  it("records the heaviest added load and most reps for weighted bodyweight work", () => {
+    const dip = buildRecords([h("s1", "2026-10-01", 10, 8), h("s2", "2026-10-08", 15, 6), h("s2", "2026-10-08", 15, 5)], () => "weighted_bodyweight")[0];
+    expect(dip.heaviest).toEqual({ value: 15, reps: 6, on: "2026-10-08" });
+    expect(dip.bestReps).toEqual({ value: 8, on: "2026-10-01" });
+  });
+
+  it("records the least help needed for assisted work, where lower is better and none is best", () => {
+    const assisted = buildRecords([h("s1", "2026-10-01", 30, 8), h("s2", "2026-10-08", 25, 6), h("s2", "2026-10-08", 25, 5)], () => "assisted_bodyweight")[0];
+    expect(assisted.leastAssist).toEqual({ value: 25, reps: 6, on: "2026-10-08" });
+    const free = buildRecords([h("s1", "2026-10-01", 20, 8), h("s2", "2026-10-15", null, 1)], () => "assisted_bodyweight")[0];
+    expect(free.leastAssist).toEqual({ value: 0, reps: 1, on: "2026-10-15" });
+  });
+
   it("is empty for no history", () => {
     expect(buildRecords([], () => "weight_reps")).toEqual([]);
+  });
+});
+
+describe("the best of one workout, in words", () => {
+  const sets = (...x: [number | null, number | null][]) => x.map(([weightKg, reps]) => ({ weightKg, reps }));
+  it("says what the best set was, not just a total", () => {
+    expect(bestOfSession("weight_reps", sets([60, 8], [57.5, 8], [40, 10]))).toBe("Best set (volume) 480 kg: 60 kg × 8");
+  });
+  it("gives most reps for bodyweight, least help for assisted, and time or distance for those", () => {
+    expect(bestOfSession("bodyweight_reps", sets([null, 6], [null, 9]))).toBe("Most reps 9");
+    expect(bestOfSession("assisted_bodyweight", sets([30, 8], [25, 6]))).toBe("Least assistance 25 kg × 6");
+    expect(bestOfSession("duration", [{ weightKg: null, reps: null, durationSeconds: 75 }])).toBe("Longest 1:15");
+    expect(bestOfSession("distance_duration", [{ weightKg: null, reps: null, distanceM: 5200, durationSeconds: 1800 }])).toBe("Furthest 5.2 km");
+  });
+  it("is silent when nothing was done", () => {
+    expect(bestOfSession("weight_reps", [])).toBeNull();
+    expect(bestOfSession("weight_reps", sets([null, null]))).toBeNull();
+  });
+  it("never says 'lifted' for a volume figure", () => {
+    expect(bestOfSession("weight_reps", sets([60, 8]))).not.toMatch(/lifted/);
   });
 });
 

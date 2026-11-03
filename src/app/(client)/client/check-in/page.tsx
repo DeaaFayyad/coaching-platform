@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import type { Metadata } from "next";
 import { CalendarCheckIcon } from "lucide-react";
 import { CheckInWizardLoader } from "@/components/client/check-in-wizard-loader";
@@ -33,7 +34,7 @@ export default async function ClientCheckInPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{pending ? pending.formName : "Check-in"}</h1>
         {pending ? (
           <p className="text-sm text-muted-foreground">
-            Ready when you are · about {Math.max(2, Math.ceil(pending.questions.length * 0.4))} minutes
+            Ready when you are · about {plural(Math.max(2, Math.ceil(pending.questions.length * 0.4)), "minute")}
           </p>
         ) : null}
       </div>

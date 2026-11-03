@@ -1,11 +1,11 @@
 "use client";
 
+import { plural } from "@/lib/format/plural";
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, InfoIcon, Loader2Icon, PlayCircleIcon, PlusIcon, RefreshCwIcon, SkipForwardIcon, TimerIcon, TrophyIcon, UndoIcon, WeightIcon, WifiOffIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
 import { Confetti } from "@/components/ds/confetti";
-import { StickyActionBar } from "@/components/ds/sticky-action-bar";
 import { FormMessage } from "@/components/shared/form-fields";
 import { AnswerSheet } from "@/components/client/requests/answer-panel";
 import { ReadinessCard } from "@/components/client/workout/readiness-card";
@@ -16,7 +16,7 @@ import { ExerciseSheet } from "@/components/training/exercise-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { discardSession, finishWorkout, type FinishedWorkout } from "@/lib/actions/workouts";
+import { discardSession, finishWorkout, getExerciseHistory, type FinishedWorkout } from "@/lib/actions/workouts";
 import type { Readiness } from "@/lib/readiness/spec";
 import type { ClientRequest } from "@/lib/requests/rules";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
@@ -43,6 +43,7 @@ export { SetRow };
 
 // Wall-clock reads live at module scope: components stay pure, and timers read the clock only in handlers/effects.
 const nowMs = () => Date.now();
+const shortId = () => crypto.randomUUID().slice(0, 6);
 
 const storageKey = (sessionId: string) => `fitnessapp:workout:${sessionId}`;
 const outboxKey = (sessionId: string) => `fitnessapp:workout-outbox:${sessionId}`;
@@ -118,7 +119,7 @@ function RestTimer({ endsAt, prefs, onAdjust, onStop }: { endsAt: number; prefs:
   }, [remaining, prefs.vibrate, prefs.sound]);
 
   return (
-    <div role="timer" aria-live="off" className="fixed inset-x-0 z-40 mx-auto flex max-w-lg items-center gap-2 border-t bg-card px-4 py-2 shadow-pop" style={{ bottom: "calc(var(--bottom-nav-h, 4.5rem) + 4.5rem + env(safe-area-inset-bottom))" }}>
+    <div role="timer" aria-live="off" className="fixed inset-x-0 z-40 mx-auto flex max-w-lg items-center gap-2 border-t bg-card px-4 py-2 shadow-pop" style={{ bottom: "calc(var(--bottom-nav-h, 4.5rem) + 1rem + env(safe-area-inset-bottom))" }}>
       <TimerIcon className="size-5 text-primary" aria-hidden />
       <span className={cn("min-w-14 text-xl font-semibold tabular-nums", remaining === 0 && "text-primary")}>{remaining === 0 ? "Go!" : clockText(remaining)}</span>
       <span className="flex-1 text-sm text-muted-foreground">Rest</span>
@@ -227,6 +228,42 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
   const mediaQueue = useMediaQueue(data.sessionId, () => router.refresh());
   // What the coach has asked for, brought up gently (see lib/requests/rules.ts). None of it can stop a set or the finish.
   const req = useWorkoutRequests({ requests, shownInitial: shownCounts, sessionId: data.sessionId, timeZone, firstExerciseId: data.exercises[0]?.exerciseId ?? null });
+  // A lift added on the fly (or swapped in) has no history from the page, so look it up: last time per set, and the records to beat.
+  const [lookingUp, setLookingUp] = useState<string[]>(() => draft.exercises.filter((ex) => ex.programExerciseId === null && ex.last === null && Object.keys(ex.priorBests).length === 0).map((ex) => ex.key));
+  const fetchHistory = useCallback(
+    async (key: string, exerciseId: string) => {
+      try {
+        const res = await getExerciseHistory({ session_id: data.sessionId, exercise_id: exerciseId });
+        if (!res.ok) return;
+        update((d) => {
+          const ex = d.exercises.find((x) => x.key === key);
+          if (!ex || ex.exerciseId !== exerciseId) return;
+          ex.last = res.data.last;
+          ex.priorBests = res.data.priorBests;
+        });
+      } finally {
+        setLookingUp((k) => k.filter((x) => x !== key));
+      }
+    },
+    // `update` is stable; the session never changes while the screen is open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data.sessionId],
+  );
+  const loadHistory = (key: string, exerciseId: string) => {
+    setLookingUp((k) => [...k, key]);
+    void fetchHistory(key, exerciseId);
+  };
+  // Drafts saved before this existed can hold on-the-fly lifts with no history: fill them in once.
+  useEffect(() => {
+    for (const ex of draft.exercises) if (ex.programExerciseId === null && ex.last === null && Object.keys(ex.priorBests).length === 0) void fetchHistory(ex.key, ex.exerciseId);
+    // once, when the screen opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openFinish = () => {
+    req.bringAt("finish", null, draft.exercises.filter((x) => x.sets.some((y) => y.done)).map((x) => x.exerciseId));
+    setFinishOpen(true);
+  };
   const openExercise = (key: string | null, exerciseId?: string) => {
     setOpenKey(key);
     if (key && exerciseId) req.bringAt("enter_exercise", exerciseId);
@@ -312,7 +349,7 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
   // --- the list of exercises --------------------------------------------------------------------------------------
   function addExercise(e: PickerExercise) {
     const info = data.catalog.find((c) => c.id === e.id);
-    const key = `adhoc-${e.id}-${Math.random().toString(36).slice(2, 6)}`;
+    const key = `adhoc-${e.id}-${shortId()}`;
     update((d) => {
       d.exercises.push({
         key,
@@ -340,6 +377,7 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
       });
     });
     openExercise(key, e.id);
+    loadHistory(key, e.id);
   }
 
   function replaceExercise(key: string, e: PickerExercise) {
@@ -350,6 +388,7 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
       Object.assign(ex, { exerciseId: e.id, name: e.name, equipment: e.equipment, exerciseType: e.exercise_type, muscleGroup: e.muscle_group, programExerciseId: null, priorBests: {}, last: null, cues: info?.cues ?? "", videoUrl: info?.videoUrl ?? null, sets: ex.sets.map(() => blankSet()) });
     });
     toast.success(`Swapped for ${e.name}`);
+    loadHistory(key, e.id);
   }
 
   const move = (ei: number, delta: number) =>
@@ -429,8 +468,8 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
   const elapsed = workoutSeconds(data.startedAt, new Date(nowMs()));
 
   return (
-    <div className={cn("grid gap-4", rest ? "pb-44" : "pb-28")}>
-      <WorkoutClock startedAt={data.startedAt} prefs={prefs} onPrefs={changePrefs} wakeLockState={wakeLockState} />
+    <div className={cn("grid gap-4", rest ? "pb-48" : "pb-32")}>
+      <WorkoutClock startedAt={data.startedAt} prefs={prefs} onPrefs={changePrefs} wakeLockState={wakeLockState} onFinish={data.completed ? undefined : openFinish} canFinish={loggedSets > 0} />
 
       <div>
         <h1 className="text-title">{draft.title || data.title}</h1>
@@ -502,7 +541,7 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
                 <button type="button" onClick={() => setSheet({ id: ex.exerciseId, name: ex.name })} className="min-w-0 flex-1 rounded-xl px-2 py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                   <span className="block truncate font-semibold">{ex.name}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {ex.skipped ? "Skipped" : ex.targetReps ? `${ex.targetSets} × ${ex.targetReps}` : `${ex.sets.length} sets`}
+                    {ex.skipped ? "Skipped" : ex.targetReps ? `${ex.targetSets} × ${ex.targetReps}` : `${plural(ex.sets.length, "set")}`}
                     {ex.targetLoadKg && !ex.skipped ? ` @ ${ex.targetLoadKg} kg` : ""}
                     {ex.targetRpe && !ex.skipped ? ` · RPE ${ex.targetRpe}` : ""}
                   </span>
@@ -551,7 +590,7 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
                     </Button>
                   ) : (
                     <>
-                      <p className="text-sm text-muted-foreground">{lastSummary ? <><span className="font-medium text-foreground">Last time:</span> {lastSummary}</> : "First time logging this one."}</p>
+                      <p className="text-sm text-muted-foreground">{lastSummary ? <><span className="font-medium text-foreground">Last time:</span> {lastSummary}</> : lookingUp.includes(ex.key) ? "Looking up last time…" : "First time logging this one."}</p>
 
                       <div className="grid gap-2">
                         <SetTableHeader type={ex.exerciseType} trackRpe={draft.trackRpe} />
@@ -679,6 +718,13 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
         <PlusIcon aria-hidden /> Add exercise
       </Button>
 
+      <div className="grid gap-1.5">
+        <Button type="button" className="h-14 w-full text-base" onClick={openFinish} disabled={loggedSets === 0}>
+          Finish workout
+        </Button>
+        {loggedSets === 0 ? <p className="text-center text-caption text-muted-foreground">Tick off a set when you&apos;ve done it, then you can finish.</p> : null}
+      </div>
+
       <RequestChecklist items={req.endItems} isAnswered={req.isAnswered} coachName={data.coachName} onNow={(r) => req.answer(r)} />
 
       <section aria-labelledby="whole-media" className="grid gap-2">
@@ -692,16 +738,6 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
 
       {data.completed ? null : <DiscardButton sessionId={data.sessionId} />}
 
-      <StickyActionBar aboveNav>
-        <Button type="button" className="h-12 w-full text-base sm:w-auto" onClick={() => {
-            req.bringAt("finish", null, draft.exercises.filter((x) => x.sets.some((y) => y.done)).map((x) => x.exerciseId));
-            setFinishOpen(true);
-          }}
-          disabled={loggedSets === 0}
-        >
-          Finish workout
-        </Button>
-      </StickyActionBar>
 
       {rest ? <RestTimer endsAt={rest.endsAt} prefs={prefs} onAdjust={(delta) => setRest((r) => (r ? { endsAt: Math.max(nowMs(), r.endsAt + delta) } : r))} onStop={() => setRest(null)} /> : null}
 

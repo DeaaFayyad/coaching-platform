@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { daysBetween, type YMD } from "@/lib/format/au";
 import type { RiskLevel } from "@/lib/risk/config";
 
@@ -65,6 +66,6 @@ export function lastActiveLabel(days: number | null): string {
   if (days === null) return "Not yet";
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
-  if (days < 14) return `${days} days ago`;
-  return `${Math.floor(days / 7)} weeks ago`;
+  if (days < 14) return `${plural(days, "day")} ago`;
+  return `${plural(Math.floor(days / 7), "week")} ago`;
 }

@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { addDays, daysBetween, localDate, weekStart, type YMD } from "@/lib/format/au";
 import { weightTrend, type WeightPoint } from "@/lib/progress/moving-average";
 
@@ -48,5 +49,5 @@ export function agoLabel(on: YMD, today: YMD): string {
   const d = daysBetween(on, today);
   if (d <= 0) return "today";
   if (d === 1) return "yesterday";
-  return `${d} days ago`;
+  return `${plural(d, "day")} ago`;
 }

@@ -19,7 +19,7 @@ const nowMs = () => Date.now();
  * a refresh or a locked phone). Beside it, three switches the person can reach with a thumb: keep the screen awake, a tone and
  * a buzz when a rest is over.
  */
-export function WorkoutClock({ startedAt, prefs, onPrefs, wakeLockState }: { startedAt: string; prefs: WorkoutPrefs; onPrefs: (p: WorkoutPrefs) => void; wakeLockState: "on" | "off" | "unsupported" }) {
+export function WorkoutClock({ startedAt, prefs, onPrefs, wakeLockState, onFinish, canFinish = true }: { startedAt: string; prefs: WorkoutPrefs; onPrefs: (p: WorkoutPrefs) => void; wakeLockState: "on" | "off" | "unsupported"; /** A quick way to the finish step from the top bar, which never covers a set. */ onFinish?: () => void; canFinish?: boolean }) {
   const [now, setNow] = useState(nowMs);
   useEffect(() => {
     const t = setInterval(() => setNow(nowMs()), 1000);
@@ -45,10 +45,16 @@ export function WorkoutClock({ startedAt, prefs, onPrefs, wakeLockState }: { sta
       <span role="timer" aria-label="Workout time" className="min-w-16 text-title tabular-nums">
         {clockText(elapsed)}
       </span>
-      <span className="flex-1 text-caption text-muted-foreground">Workout time</span>
+      <span className="hidden flex-1 text-caption text-muted-foreground sm:inline">Workout time</span>
+      <span className="flex-1 sm:hidden" />
       {toggle("Keep screen on", wakeLockState === "on" || (prefs.wakeLock && wakeLockState !== "unsupported"), <MonitorIcon className="size-5" aria-hidden />, () => onPrefs({ ...prefs, wakeLock: !prefs.wakeLock }), wakeLockState === "unsupported", wakeLockState === "unsupported" ? "not available in this browser" : undefined)}
       {toggle("Sound when rest ends", prefs.sound, <Volume2Icon className="size-5" aria-hidden />, () => onPrefs({ ...prefs, sound: !prefs.sound }))}
       {toggle("Buzz when rest ends", prefs.vibrate, <VibrateIcon className="size-5" aria-hidden />, () => onPrefs({ ...prefs, vibrate: !prefs.vibrate }))}
+      {onFinish ? (
+        <button type="button" onClick={onFinish} disabled={!canFinish} className="ml-1 h-9 rounded-full bg-primary px-3 text-caption font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-40">
+          Finish
+        </button>
+      ) : null}
     </div>
   );
 }

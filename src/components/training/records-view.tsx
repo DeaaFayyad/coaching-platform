@@ -38,11 +38,13 @@ export function RecordsView({ data }: { data: RecordsPageData }) {
             {r.sessions} {r.sessions === 1 ? "workout" : "workouts"}
           </p>
           <dl className="mt-2 grid gap-1.5">
-            {r.heaviest ? <Line label="Heaviest" value={`${nf.format(r.heaviest.value)} kg × ${r.heaviest.reps}`} on={r.heaviest.on} /> : null}
+            {r.heaviest ? <Line label={r.type === "weighted_bodyweight" ? "Heaviest added load" : "Heaviest"} value={`${nf.format(r.heaviest.value)} kg × ${r.heaviest.reps}`} on={r.heaviest.on} /> : null}
             {r.best1rm ? <Line label="Estimated 1RM" value={`${nf.format(r.best1rm.value)} kg`} on={r.best1rm.on} /> : null}
-            {r.bestSetVolume ? <Line label="Best set" value={`${nf.format(r.bestSetVolume.value)} kg lifted`} on={r.bestSetVolume.on} /> : null}
-            {r.bestSessionVolume ? <Line label="Best workout" value={`${nf.format(r.bestSessionVolume.value)} kg lifted`} on={r.bestSessionVolume.on} /> : null}
-            {r.longestSeconds ? <Line label="Longest" value={formatDuration(r.longestSeconds.value)} on={r.longestSeconds.on} /> : null}
+            {r.bestReps ? <Line label="Most reps in a set" value={String(r.bestReps.value)} on={r.bestReps.on} /> : null}
+            {r.leastAssist ? <Line label="Least assistance" value={r.leastAssist.value === 0 ? `Unassisted × ${r.leastAssist.reps}` : `${nf.format(r.leastAssist.value)} kg × ${r.leastAssist.reps}`} on={r.leastAssist.on} /> : null}
+            {r.bestSetVolume ? <Line label="Best set (volume)" value={`${nf.format(r.bestSetVolume.value)} kg: ${nf.format(r.bestSetVolume.kg)} kg × ${r.bestSetVolume.reps}`} on={r.bestSetVolume.on} /> : null}
+            {r.bestSessionVolume ? <Line label="Best workout (volume)" value={`${nf.format(r.bestSessionVolume.value)} kg`} on={r.bestSessionVolume.on} /> : null}
+            {r.longestSeconds ? <Line label="Longest time" value={formatDuration(r.longestSeconds.value)} on={r.longestSeconds.on} /> : null}
             {r.furthestMetres ? <Line label="Furthest" value={formatDistance(r.furthestMetres.value)} on={r.furthestMetres.on} /> : null}
           </dl>
           {r.byReps.length > 0 ? (

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeftIcon } from "lucide-react";
 import { AnswerDetail, WithdrawButton } from "@/components/client/requests/answer-detail";
 import { ReviewLine, SubmissionBody } from "@/components/coach/requests/submission-view";
+import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { requireClient } from "@/lib/auth/session";
 import { getClientRequest } from "@/lib/data/requests";
 import { formatDMY, todayIn } from "@/lib/format/au";
@@ -28,6 +29,7 @@ export default async function ClientRequestPage({ params }: { params: Promise<{ 
 
   return (
     <div className="grid max-w-2xl gap-5">
+      <AutoRefresh />
       <Link href="/client/requests" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
         <ArrowLeftIcon className="size-4" aria-hidden /> Requests
       </Link>

@@ -11,6 +11,7 @@ import { log } from "@/lib/logger";
 import { checkMedia, isRequestMediaPathFor, REQUEST_MEDIA_BUCKET, requestMediaPath, requestThumbPath } from "@/lib/media/rules";
 import { notify } from "@/lib/notifications/content";
 import { createNotification } from "@/lib/notifications/service";
+import { effectiveReminder } from "@/lib/requests/resolve";
 import { TYPE_SPECS } from "@/lib/requests/spec";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import {
@@ -31,6 +32,8 @@ import {
 } from "@/lib/validation/requests";
 
 const refresh = (clientId?: string) => {
+  // The whole coach layout too: its menu shows how many answers are waiting for review.
+  revalidatePath("/coach", "layout");
   revalidatePath("/coach/requests");
   revalidatePath("/client");
   revalidatePath("/client/requests");
@@ -73,7 +76,8 @@ export const createRequests = jsonAction("createRequests", createRequestsSchema,
         example_url: input.example_url ?? null,
         due_kind: input.due_kind,
         due_on: input.due_kind === "by_date" ? (input.due_on ?? null) : null,
-        reminder_mode: input.reminder_mode,
+        // "When they reach this exercise" needs an exercise; without one it becomes "during any workout" rather than blocking the request.
+        reminder_mode: effectiveReminder(input.reminder_mode, input.exercise_id),
         repeat_until_done: input.repeat_until_done,
         repeat_cap: input.repeat_cap,
         origin: input.origin,

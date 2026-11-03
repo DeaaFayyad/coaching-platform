@@ -19,7 +19,7 @@ const DETAIL: ExerciseDetail = {
   images: [], source: { label: "Built-in library", license: "Unlicense (public domain dedication); see docs/exercise-data.md" },
   cues: "Chest proud, knees out. Own the brace before you move.", video: { provider: "youtube", label: "YouTube", url: "https://youtu.be/example" },
   myNote: { cues: "Chest proud, knees out. Own the brace before you move.", videoUrl: "https://youtu.be/example" }, isFavourite: true,
-  history: [{ date: "2026-11-02", summary: "60 kg × 8, 8, 7", best: "Best set 480 kg lifted" }, { date: "2026-10-26", summary: "57.5 kg × 8, 8, 8", best: "Best set 460 kg lifted" }, { date: "2026-10-19", summary: "55 kg × 8, 8, 8", best: "Best set 440 kg lifted" }],
+  history: [{ date: "2026-11-02", summary: "60 kg × 8, 8, 7", best: "Best set (volume) 480 kg: 60 kg × 8" }, { date: "2026-10-26", summary: "57.5 kg × 8, 8, 8", best: "Best set (volume) 460 kg: 57.5 kg × 8" }, { date: "2026-10-19", summary: "55 kg × 8, 8, 8", best: "Best set (volume) 440 kg: 55 kg × 8" }],
   records: { summary: "Heaviest 62.5 kg · Est. 1RM 78.1 kg", record: { exerciseId: "x", achievedOn: "2026-10-12", maxWeight: 62.5, est1rm: 78.1, maxReps: null } },
   est1rm: [{ date: "2026-10-05", value: 68 }, { date: "2026-10-12", value: 72.5 }, { date: "2026-10-19", value: 73.3 }, { date: "2026-10-26", value: 76.7 }, { date: "2026-11-02", value: 78.1 }],
 };

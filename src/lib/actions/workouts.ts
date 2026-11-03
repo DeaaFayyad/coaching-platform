@@ -5,12 +5,13 @@ import { redirect } from "next/navigation";
 import { rethrowDb } from "@/lib/actions/db-errors";
 import { formAction, jsonAction, UserError } from "@/lib/actions/safe-action";
 import { requireClient } from "@/lib/auth/session";
+import { exerciseHistoryFor } from "@/lib/data/training";
 import { addDays, todayIn } from "@/lib/format/au";
 import { log } from "@/lib/logger";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { detectPrs, foldBests, type PrType } from "@/lib/training/pr";
 import { isExerciseType, type ExerciseType } from "@/lib/training/exercise-types";
-import { discardSessionSchema, finishWorkoutSchema, repeatWorkoutSchema, startSessionSchema } from "@/lib/validation/training";
+import { discardSessionSchema, exerciseHistorySchema, finishWorkoutSchema, repeatWorkoutSchema, startSessionSchema } from "@/lib/validation/training";
 
 /**
  * Start (or resume) a workout. With a program day it resumes an unfinished session for that day from the
@@ -142,4 +143,11 @@ export const discardSession = formAction("discardSession", discardSessionSchema,
   if (error) rethrowDb(error);
   revalidatePath("/client/train");
   redirect("/client/train");
+});
+
+/** Last time and personal bests for one exercise, for a lift added to the workout on the fly or swapped in (planned ones come with the page). */
+export const getExerciseHistory = jsonAction("getExerciseHistory", exerciseHistorySchema, async ({ session_id, exercise_id }) => {
+  const ctx = await requireClient();
+  const supabase = await supabaseServer();
+  return exerciseHistoryFor(supabase, ctx.client.id, exercise_id, session_id);
 });

@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import type { WeekResult } from "./consistency";
 
 /**
@@ -45,7 +46,7 @@ export function pickWins(i: WinInput): Win[] {
   if (i.bestHabit && i.bestHabit.daysMet >= 4) ranked.push({ kind: "habit", title: `${i.bestHabit.name} on ${i.bestHabit.daysMet} of 7 days`, detail: "Small things, done often." });
   // Real, modest wins from what was simply done. These keep a flat week from looking empty.
   if (i.sessionsThisWeek > 0) ranked.push({ kind: "other", title: i.sessionsThisWeek === 1 ? "You trained this week" : `You trained ${i.sessionsThisWeek} times this week`, detail: "Every session counts." });
-  if (i.foodDaysLogged >= 3) ranked.push({ kind: "other", title: `You logged your food on ${i.foodDaysLogged} days`, detail: "That's what makes the numbers useful." });
+  if (i.foodDaysLogged >= 3) ranked.push({ kind: "other", title: `You logged your food on ${plural(i.foodDaysLogged, "day")}`, detail: "That's what makes the numbers useful." });
   if (i.checkInSentThisWeek) ranked.push({ kind: "other", title: "You sent your check-in", detail: "Your coach can plan with real information." });
   // Never empty: a total that only ever goes up.
   if (ranked.length === 0) {

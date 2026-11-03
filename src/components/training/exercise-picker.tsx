@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/format/plural";
 import { SearchIcon, StarIcon } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
@@ -79,7 +80,7 @@ export function ExercisePicker({ open, onOpenChange, exercises, recentIds, favou
         if (!o) reset();
       }}
       title={creating !== null ? "New exercise" : title}
-      description={creating !== null ? "Say how it is logged, so the right boxes show up." : `${all.filter((e) => !e.archived).length} exercises. Type a name, or filter.`}
+      description={creating !== null ? "Say how it is logged, so the right boxes show up." : `${plural(all.filter((e) => !e.archived).length, "exercise")}. Type a name, or filter.`}
       className="min-h-[75dvh] md:min-h-[34rem] md:max-w-xl"
       initialFocus={creating === null ? searchBox : undefined}
     >

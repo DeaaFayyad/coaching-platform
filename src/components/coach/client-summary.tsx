@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { RiskBadge } from "@/components/coach/risk-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { agoLabel, type ClientOverview } from "@/lib/data/overview-model";
@@ -33,7 +34,7 @@ export function ClientSummary({ o, today, firstName }: { o: ClientOverview; toda
             {o.sessions.planned === null ? o.sessions.done : `${o.sessions.done} of ${o.sessions.planned}`}
           </Tile>
           <Tile label="Food logged" hint="last 7 days">
-            {o.foodDays.logged} of {o.foodDays.of} days
+            {o.foodDays.logged} of {plural(o.foodDays.of, "day")}
           </Tile>
           <Tile label="Weight" hint={o.weight.lastOn ? `last ${formatDMY(o.weight.lastOn)}` : undefined}>
             {o.weight.current === null ? "No weigh-ins" : (

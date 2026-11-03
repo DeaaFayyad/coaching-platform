@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { addDays, daysBetween, type YMD } from "@/lib/format/au";
 import { isOverdue } from "@/lib/checkins/schedule";
 import { isStalled, weightTrend, type WeightPoint } from "@/lib/progress/moving-average";
@@ -76,7 +77,7 @@ export function missedLogs(i: RiskInput): SignalResult {
   const loggedCount = days.filter((d) => logged.has(d)).length;
   const unlogged = days.length - loggedCount;
   const full = Math.max(c.toleranceDays + 1, Math.min(c.fullAtUnlogged, days.length));
-  return result("missedLogs", (unlogged - c.toleranceDays) / (full - c.toleranceDays), `Logged food on ${loggedCount} of the last ${days.length} days`);
+  return result("missedLogs", (unlogged - c.toleranceDays) / (full - c.toleranceDays), `Logged food on ${loggedCount} of the last ${plural(days.length, "day")}`);
 }
 
 export function adherenceDrop(i: RiskInput): SignalResult {
@@ -125,7 +126,7 @@ export function messageSilence(i: RiskInput): SignalResult {
     return result("messageSilence", c.neverMessagedStrength, "Hasn't sent a message yet");
   }
   const days = daysBetween(i.lastClientMessageOn, i.today);
-  return result("messageSilence", (days - c.startsAfterDays) / (c.fullAtDays - c.startsAfterDays), `No message from them for ${days} days`);
+  return result("messageSilence", (days - c.startsAfterDays) / (c.fullAtDays - c.startsAfterDays), `No message from them for ${plural(days, "day")}`);
 }
 
 /**
@@ -137,7 +138,7 @@ export function quickLogSilence(i: RiskInput): SignalResult {
   const q = i.quickLogs;
   if (!q || q.lastOn === null || q.days < c.minDays) return none("quickLogSilence");
   const days = daysBetween(q.lastOn, i.today);
-  return result("quickLogSilence", (days - c.startsAfterDays) / (c.fullAtDays - c.startsAfterDays), `Hasn't shared a quick log for ${days} days`);
+  return result("quickLogSilence", (days - c.startsAfterDays) / (c.fullAtDays - c.startsAfterDays), `Hasn't shared a quick log for ${plural(days, "day")}`);
 }
 
 /** Someone who was using the app regularly and has not opened it. Dates only. */
@@ -146,7 +147,7 @@ export function appInactivity(i: RiskInput): SignalResult {
   const u = i.appUse;
   if (!u || u.lastActiveOn === null || u.activeDays < c.minActiveDays) return none("appInactivity");
   const days = daysBetween(u.lastActiveOn, i.today);
-  return result("appInactivity", (days - c.startsAfterDays) / (c.fullAtDays - c.startsAfterDays), `Hasn't opened the app for ${days} days`);
+  return result("appInactivity", (days - c.startsAfterDays) / (c.fullAtDays - c.startsAfterDays), `Hasn't opened the app for ${plural(days, "day")}`);
 }
 
 export function negativeSentiment(i: RiskInput): SignalResult {

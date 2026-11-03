@@ -20,6 +20,7 @@ import { listSharedNotes, quickLogActivity } from "@/lib/data/honest";
 import { parseRange } from "@/lib/stats/range";
 import { ReviewBadge } from "@/components/coach/review-badge";
 import { ClientNutrition } from "@/components/coach/client-nutrition";
+import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { ProgressionPanel } from "@/components/coach/progression-panel";
 import { getProgressionSuggestions } from "@/lib/data/progression";
 import { RequestRows } from "@/components/coach/requests/request-rows";
@@ -376,6 +377,7 @@ async function RequestsTab({ clientId, startDate, today, joined }: { clientId: s
   const suggestions = facts ? suggestRequests(facts) : [];
   return (
     <div className="grid gap-5">
+      <AutoRefresh />
       {joined ? <SuggestionsPanel clientId={clientId} suggestions={suggestions} /> : <p className="text-sm text-muted-foreground">You can ask for things once they have joined.</p>}
       <section aria-labelledby="sent" className="grid gap-2">
         <h2 id="sent" className="text-headline">

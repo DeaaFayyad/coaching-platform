@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { z } from "zod";
 import { emptyToUndefined, requiredText, uuidField } from "@/lib/validation/common";
 import { LINKED_METRICS, MAX_QUESTIONS, MAX_TEXT_ANSWER, METRIC_RANGES, QUESTION_TYPES, SCALE_DEFAULTS, type AnswerInput, type Question } from "./types";
@@ -41,7 +42,7 @@ export const questionSchema = z
 
 export const formQuestionsSchema = z
   .array(questionSchema)
-  .max(MAX_QUESTIONS, `${MAX_QUESTIONS} questions at most`)
+  .max(MAX_QUESTIONS, `${plural(MAX_QUESTIONS, "question")} at most`)
   .superRefine((qs, ctx) => {
     const ids = new Set<string>();
     const metrics = new Set<string>();

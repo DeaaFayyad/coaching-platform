@@ -189,3 +189,5 @@ export const discardSessionSchema = z.object({ session_id: uuidField });
 export type FinishWorkoutInput = z.infer<typeof finishWorkoutSchema>;
 
 export const progressionDecisionSchema = z.object({ client_id: uuidField, key: z.string().trim().min(1).max(120), decision: z.enum(["approved", "dismissed"]) });
+
+export const exerciseHistorySchema = z.object({ session_id: uuidField, exercise_id: uuidField });

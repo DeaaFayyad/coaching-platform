@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { RequestRows } from "@/components/coach/requests/request-rows";
 import { RequestButton } from "@/components/coach/requests/request-sheet";
 import { TemplatesPanel } from "@/components/coach/requests/templates-panel";
@@ -29,6 +30,7 @@ export default async function RequestsPage() {
 
   return (
     <>
+      <AutoRefresh />
       <PageHeader title="Requests" description="Ask a client for a form video, a photo, a weigh-in or a few words, and they're reminded in context until it's done." actions={<RequestButton label="New request" variant="default" size="default" />} />
       <div className="grid gap-8">
         <section aria-label="Summary" className="grid gap-3 sm:grid-cols-3">

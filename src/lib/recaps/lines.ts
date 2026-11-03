@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { formatDMY } from "@/lib/format/au";
 import type { RecapStats } from "./stats";
 import type { ShareOptions } from "./view";
@@ -25,7 +26,7 @@ export function cardLines(s: RecapStats, o: ShareOptions): CardLine[] {
   if (o.totalLifted) out.push({ key: "lifted", value: `${nf.format(s.kgLifted)} kg`, label: "lifted this month", note: `${nf.format(s.totalKgLifted)} kg in total` });
   if (o.strength && s.lift) out.push({ key: "strength", value: `+${nf1.format(s.lift.deltaKg)} kg`, label: `${s.lift.name.replace(/,? estimated.*$/i, "")}`, note: `${nf1.format(s.lift.thenKg)} to ${nf1.format(s.lift.nowKg)} kg` });
   if (o.consistency && s.weeksInPeriod > 0 && s.goodWeeks > 0) out.push({ key: "consistency", value: `${s.goodWeeks} of ${s.weeksInPeriod}`, label: "good weeks" });
-  if (o.milestones && s.milestones.length > 0) out.push({ key: "milestones", value: s.milestones.length === 1 ? "1 milestone" : `${s.milestones.length} milestones`, label: s.milestones.slice(0, 2).join(" · ") });
+  if (o.milestones && s.milestones.length > 0) out.push({ key: "milestones", value: s.milestones.length === 1 ? "1 milestone" : `${plural(s.milestones.length, "milestone")}`, label: s.milestones.slice(0, 2).join(" · ") });
   if (o.weight && s.weight && s.weight.deltaKg !== 0) out.push({ key: "weight", value: `${s.weight.deltaKg > 0 ? "+" : "−"}${nf1.format(Math.abs(s.weight.deltaKg))} kg`, label: "7-day average weight", note: `${nf1.format(s.weight.thenKg)} to ${nf1.format(s.weight.nowKg)} kg` });
   return out;
 }

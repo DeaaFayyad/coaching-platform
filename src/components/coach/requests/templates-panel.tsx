@@ -17,7 +17,7 @@ const toDraft = (t: TemplateItem): Partial<RequestDraft> => ({
   exerciseLabel: t.exerciseLabel,
   exampleUrl: t.exampleUrl ?? "",
   dueKind: (DUE_KINDS as readonly string[]).includes(t.dueKind) ? (t.dueKind as RequestDraft["dueKind"]) : "no_rush",
-  reminderMode: (REMINDER_MODES as readonly string[]).includes(t.reminderMode) && t.reminderMode !== "at_exercise" ? (t.reminderMode as RequestDraft["reminderMode"]) : "any_workout",
+  reminderMode: (REMINDER_MODES as readonly string[]).includes(t.reminderMode) ? (t.reminderMode as RequestDraft["reminderMode"]) : "today_screen",
   repeatUntilDone: t.repeatUntilDone,
   repeatCap: t.repeatCap,
 });
@@ -34,7 +34,7 @@ export function TemplatesPanel({ templates }: { templates: TemplateItem[] }) {
             <span className="truncate text-body font-medium">{t.name}</span>
             <span className="truncate text-caption text-muted-foreground">Ready-made · {TYPE_SPECS[t.draft.type].label}</span>
           </span>
-          <RequestButton label="Send" prefill={{ ...t.draft, reminderMode: t.draft.reminderMode === "at_exercise" ? "any_workout" : t.draft.reminderMode }} />
+          <RequestButton label="Send" prefill={t.draft} libraryName={t.libraryName} />
         </li>
       ))}
       {templates.map((t) => (

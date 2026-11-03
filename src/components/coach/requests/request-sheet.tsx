@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/format/plural";
 import { Loader2Icon, SendIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState, useTransition } from "react";
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { createRequests, loadRequestForm, saveRequestTemplate } from "@/lib/actions/requests";
 import type { TemplateItem } from "@/lib/data/requests";
+import { effectiveReminder, matchExercise, resolveDraft } from "@/lib/requests/resolve";
 import { BUILTIN_TEMPLATES, DUE_KINDS, DUE_LABELS, REMINDER_LABELS, REMINDER_MODES, REQUEST_TYPES, TYPE_SPECS, blankDraft, isRequestType, type RequestDraft } from "@/lib/requests/spec";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +48,7 @@ export function RequestButton({
   clientId,
   sessionId = null,
   prefill,
+  libraryName,
   suggestionKey,
   label = "Request",
   variant = "outline",
@@ -55,6 +58,8 @@ export function RequestButton({
   clientId?: string;
   sessionId?: string | null;
   prefill?: Partial<RequestDraft>;
+  /** The exact library exercise a built-in template means; the form links it on open. */
+  libraryName?: string;
   suggestionKey?: string;
   label?: string;
   variant?: React.ComponentProps<typeof Button>["variant"];
@@ -89,17 +94,20 @@ export function RequestButton({
             <Loader2Icon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> Loading
           </div>
         ) : (
-          <RequestForm data={data} clientId={clientId} sessionId={sessionId} prefill={prefill} suggestionKey={suggestionKey} onDone={() => setOpen(false)} />
+          <RequestForm data={data} clientId={clientId} sessionId={sessionId} prefill={prefill} libraryName={libraryName} suggestionKey={suggestionKey} onDone={() => setOpen(false)} />
         )}
       </BottomSheet>
     </>
   );
 }
 
-export function RequestForm({ data, clientId, sessionId, prefill, suggestionKey, onDone }: { data: RequestFormData; clientId?: string; sessionId: string | null; prefill?: Partial<RequestDraft>; suggestionKey?: string; onDone: () => void }) {
+export function RequestForm({ data, clientId, sessionId, prefill, libraryName, suggestionKey, onDone }: { data: RequestFormData; clientId?: string; sessionId: string | null; prefill?: Partial<RequestDraft>; libraryName?: string; suggestionKey?: string; onDone: () => void }) {
   const router = useRouter();
   const uid = useId();
-  const [draft, setDraft] = useState<RequestDraft>(() => ({ ...blankDraft(prefill?.type ?? "form_check_video"), ...prefill }));
+  // A template or suggestion opens with its exercise already linked to the library, so it can be sent as it is.
+  const start0 = useMemo(() => resolveDraft({ ...blankDraft(prefill?.type ?? "form_check_video"), ...prefill }, data.exercises, libraryName), [data.exercises, prefill, libraryName]);
+  const [draft, setDraft] = useState<RequestDraft>(() => start0.draft);
+  const [matchedFrom, setMatchedFrom] = useState<string | null>(() => (start0.matched && (prefill?.exerciseLabel || libraryName) ? (prefill?.exerciseLabel || libraryName || null) : null));
   const [clients, setClients] = useState<string[]>(clientId ? [clientId] : []);
   const [picker, setPicker] = useState(false);
   const [saveAs, setSaveAs] = useState("");
@@ -125,26 +133,34 @@ export function RequestForm({ data, clientId, sessionId, prefill, suggestionKey,
     const own = data.templates.find((t) => t.id === id);
     const next = builtin ? builtin.draft : own ? fromTemplate(own) : null;
     if (!next) return;
-    // A template has no exercise picked (the coach does that), so "when they reach this exercise" waits for one.
-    setDraft({ ...next, reminderMode: next.reminderMode === "at_exercise" && !next.exerciseId ? "at_exercise" : next.reminderMode });
+    // Link its exercise to the library; with no confident match, "when they reach this exercise" becomes "during any workout".
+    const r = resolveDraft(next, data.exercises, builtin?.libraryName);
+    setDraft(r.draft);
+    setMatchedFrom(r.matched ? (next.exerciseLabel || builtin?.libraryName || null) : null);
   };
+
+  // What was typed for the exercise, matched to the library: offered as a one-tap confirm, and used on Send if they leave it.
+  const typedMatch = useMemo(() => (!draft.exerciseId && spec.exercise ? matchExercise(draft.exerciseLabel, data.exercises) : null), [draft.exerciseId, draft.exerciseLabel, spec.exercise, data.exercises]);
 
   const submit = () => {
     setError(null);
     setFieldErrors({});
     if (clients.length === 0) return setError("Pick at least one client.");
     start(async () => {
+      // Typed text is linked to the library where it clearly means one exercise; a reminder at an exercise needs one, so without a match it is "during any workout".
+      const exerciseId = draft.exerciseId ?? typedMatch?.id ?? null;
+      const mode = effectiveReminder(draft.reminderMode, exerciseId);
       const res = await createRequests({
         client_ids: clients,
         type: draft.type,
         title: draft.title,
         instructions: draft.instructions,
-        exercise_id: draft.exerciseId,
-        exercise_label: draft.exerciseId ? "" : draft.exerciseLabel,
+        exercise_id: exerciseId,
+        exercise_label: exerciseId ? "" : draft.exerciseLabel,
         example_url: draft.exampleUrl,
         due_kind: draft.dueKind,
         due_on: draft.dueKind === "by_date" ? draft.dueOn : null,
-        reminder_mode: draft.reminderMode,
+        reminder_mode: mode,
         repeat_until_done: draft.repeatUntilDone,
         repeat_cap: draft.repeatCap,
         session_id: sessionId,
@@ -153,13 +169,15 @@ export function RequestForm({ data, clientId, sessionId, prefill, suggestionKey,
       });
       if (!res.ok) {
         setFieldErrors(res.fieldErrors ?? {});
-        return setError(res.message);
+        // Say it once: next to the field when there is one, otherwise here.
+        return setError(Object.values(res.fieldErrors ?? {}).some((v) => v && v.length > 0) ? null : res.message);
       }
+      if (mode !== draft.reminderMode) toast.info("No library exercise matched, so the reminder is set to “During any workout”.");
       if (saveTemplate && saveAs.trim()) {
         const saved = await saveRequestTemplate({ name: saveAs, type: draft.type, title: draft.title, instructions: draft.instructions, exercise_label: exerciseName ?? draft.exerciseLabel, example_url: draft.exampleUrl, due_kind: draft.dueKind, reminder_mode: draft.reminderMode, repeat_until_done: draft.repeatUntilDone, repeat_cap: draft.repeatCap });
         if (!saved.ok) toast.error(`The request was sent, but the template wasn't saved: ${saved.message}`);
       }
-      toast.success(clients.length === 1 ? "Request sent" : `Request sent to ${clients.length} clients`);
+      toast.success(clients.length === 1 ? "Request sent" : `Request sent to ${plural(clients.length, "client")}`);
       onDone();
       router.refresh();
     });
@@ -248,6 +266,17 @@ export function RequestForm({ data, clientId, sessionId, prefill, suggestionKey,
               </>
             )}
           </div>
+          {draft.exerciseId && matchedFrom ? (
+            <p className="text-caption text-muted-foreground">
+              Matched “{matchedFrom}” to <span className="font-medium text-foreground">{exerciseName}</span> in the library. Not right? Choose another above.
+            </p>
+          ) : null}
+          {!draft.exerciseId && typedMatch ? (
+            <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => { set({ exerciseId: typedMatch.id, exerciseLabel: "" }); setMatchedFrom(draft.exerciseLabel); }}>
+              Use {typedMatch.name} from the library
+            </Button>
+          ) : null}
+          {!draft.exerciseId && !typedMatch && draft.exerciseLabel.trim().length >= 3 ? <p className="text-caption text-muted-foreground">Not found in the library, so it stays as your words and the reminder will be &ldquo;During any workout&rdquo;.</p> : null}
           {err("exercise_id") ? <p className="text-caption text-destructive">{err("exercise_id")}</p> : null}
           <ExercisePicker open={picker} onOpenChange={setPicker} exercises={data.exercises} recentIds={data.recentIds} favouriteIds={data.favouriteIds} role="coach" title="Which exercise?" onPick={(e) => set({ exerciseId: e.id, exerciseLabel: "", ...(draft.reminderMode === "any_workout" && spec.defaultReminder === "at_exercise" ? { reminderMode: "at_exercise" as const } : {}) })} />
         </div>
@@ -289,14 +318,13 @@ export function RequestForm({ data, clientId, sessionId, prefill, suggestionKey,
         </label>
         <select id={`${uid}-rem`} className={field} value={draft.reminderMode} onChange={(e) => set({ reminderMode: e.target.value as RequestDraft["reminderMode"] })}>
           {REMINDER_MODES.map((m) => (
-            <option key={m} value={m} disabled={m === "at_exercise" && !draft.exerciseId}>
+            <option key={m} value={m} disabled={m === "at_exercise" && !draft.exerciseId && !typedMatch}>
               {REMINDER_LABELS[m].label}
-              {m === "at_exercise" && !draft.exerciseId ? " (pick an exercise first)" : ""}
+              {m === "at_exercise" && !draft.exerciseId && !typedMatch ? " (pick an exercise first)" : ""}
             </option>
           ))}
         </select>
         <p className="text-caption text-muted-foreground">{REMINDER_LABELS[draft.reminderMode].hint}</p>
-        {err("reminder_mode") ? <p className="text-caption text-destructive">{err("reminder_mode")}</p> : null}
         <label htmlFor={`${uid}-rep`} className="mt-1 flex min-h-11 items-center gap-3 text-body">
           <input id={`${uid}-rep`} type="checkbox" checked={draft.repeatUntilDone} onChange={(e) => set({ repeatUntilDone: e.target.checked })} className="size-5" />
           Keep reminding them until it&apos;s done
@@ -361,7 +389,7 @@ export function RequestForm({ data, clientId, sessionId, prefill, suggestionKey,
         </p>
       ) : null}
       <Button type="submit" className="h-12 text-base" disabled={pending} aria-busy={pending}>
-        {pending ? <Loader2Icon className="animate-spin motion-reduce:animate-none" aria-hidden /> : <SendIcon aria-hidden />} {clients.length > 1 ? `Send to ${clients.length} clients` : "Send request"}
+        {pending ? <Loader2Icon className="animate-spin motion-reduce:animate-none" aria-hidden /> : <SendIcon aria-hidden />} {clients.length > 1 ? `Send to ${plural(clients.length, "client")}` : "Send request"}
       </Button>
     </form>
   );

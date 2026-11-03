@@ -5,6 +5,7 @@ import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import { CloseButton, ReviewForm } from "@/components/coach/requests/review-panel";
 import { StatusBadge } from "@/components/coach/requests/request-rows";
 import { ReviewLine, SubmissionBody } from "@/components/coach/requests/submission-view";
+import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { requireCoach } from "@/lib/auth/session";
 import { getRequestReview } from "@/lib/data/requests";
 import { formatDMY } from "@/lib/format/au";
@@ -27,6 +28,7 @@ export default async function RequestReviewPage({ params }: { params: Promise<{ 
 
   return (
     <div className="grid max-w-3xl gap-6">
+      <AutoRefresh />
       <div>
         <Link href="/coach/requests" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
           <ArrowLeftIcon className="size-4" aria-hidden /> Requests

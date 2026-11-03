@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/format/plural";
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, Loader2Icon, PlusIcon, SaveIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -423,7 +424,7 @@ export function ProgramBuilder({ initial, exercises, context, recentIds = [], fa
                       size="icon-sm"
                       aria-label={`Remove ${day.name}`}
                       onClick={() => {
-                        if (day.exercises.length > 0 && !window.confirm(`Remove ${day.name} and its ${day.exercises.length} exercises?`)) return;
+                        if (day.exercises.length > 0 && !window.confirm(`Remove ${day.name} and its ${plural(day.exercises.length, "exercise")}?`)) return;
                         update((d) => void d.weeks[wi].days.splice(di, 1));
                       }}
                     >

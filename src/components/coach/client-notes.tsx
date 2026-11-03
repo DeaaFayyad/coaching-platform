@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format/plural";
 import { BookOpenTextIcon } from "lucide-react";
 import { Highlighted } from "@/components/shared/highlighted";
 import { Badge } from "@/components/ui/badge";
@@ -63,7 +64,7 @@ export function ClientNotes({ firstName, journal, quickLogs, activity, release, 
           <p className="text-sm text-muted-foreground">Nothing to read yet.</p>
         ) : (
           <>
-            {recent.length === 0 ? <p className="text-sm text-muted-foreground">Nothing shared in the last {RECENT_NOTE_DAYS} days.</p> : <ul className="grid gap-2">{recent.map(row)}</ul>}
+            {recent.length === 0 ? <p className="text-sm text-muted-foreground">Nothing shared in the last {plural(RECENT_NOTE_DAYS, "day")}.</p> : <ul className="grid gap-2">{recent.map(row)}</ul>}
             {earlier.length > 0 ? (
               <details open={openEarlier} className="group grid gap-2">
                 <summary className="w-fit cursor-pointer text-sm font-medium underline-offset-4 hover:underline group-open:mb-2">

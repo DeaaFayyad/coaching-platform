@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/format/plural";
 import { CheckIcon, Loader2Icon, Trash2Icon, UndoIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -34,7 +35,7 @@ const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boo
 export function StatsRow({ stats }: { stats: Partial<DigestStats> }) {
   const items = [
     stats.sessionsCompleted !== undefined ? `${stats.sessionsCompleted}${stats.sessionsPlanned ? ` of ${stats.sessionsPlanned}` : ""} sessions` : null,
-    stats.daysLogged !== undefined ? `${stats.daysLogged} days logged` : null,
+    stats.daysLogged !== undefined ? `${plural(stats.daysLogged, "day")} logged` : null,
     stats.adherencePct != null ? `${stats.adherencePct}% adherence` : null,
     stats.weightChangeKg != null ? `${stats.weightChangeKg > 0 ? "+" : ""}${stats.weightChangeKg} kg` : null,
     stats.checkIn ? (stats.checkIn === "submitted" ? "check-in sent" : stats.checkIn === "missed" ? "check-in missed" : "no check-in") : null,

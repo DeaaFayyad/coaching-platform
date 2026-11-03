@@ -1,5 +1,6 @@
 "use server";
 
+import { plural } from "@/lib/format/plural";
 import { revalidatePath } from "next/cache";
 import { rethrowDb } from "@/lib/actions/db-errors";
 import { jsonAction, UserError } from "@/lib/actions/safe-action";
@@ -25,7 +26,7 @@ export const beginMediaUpload = jsonAction("beginMediaUpload", beginMediaSchema,
   const { data: session } = await supabase.from("workout_sessions").select("id").eq("id", input.session_id).eq("client_id", ctx.client.id).maybeSingle();
   if (!session) throw new UserError("That workout wasn't found.");
   const { count } = await supabase.from("session_media").select("id", { count: "exact", head: true }).eq("session_id", input.session_id);
-  if ((count ?? 0) >= MEDIA_LIMITS.maxPerSession) throw new UserError(`A workout can hold up to ${MEDIA_LIMITS.maxPerSession} photos and videos.`);
+  if ((count ?? 0) >= MEDIA_LIMITS.maxPerSession) throw new UserError(`A workout can hold up to ${plural(MEDIA_LIMITS.maxPerSession, "photo")} and videos.`);
 
   const id = crypto.randomUUID();
   const path = mediaPath(ctx.client.id, input.session_id, id, input.mime_type);
