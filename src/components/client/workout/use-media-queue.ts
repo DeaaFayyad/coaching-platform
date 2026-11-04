@@ -53,6 +53,9 @@ export function useMediaQueue(sessionId: string, onUploaded: () => void) {
       },
     });
     queue.current = q;
+    // A first mount that is thrown away straight after (React runs effects twice in development) must not go on to upload what the
+    // second one will also pick up.
+    let cancelled = false;
     let timer: number | undefined;
     const kick = () => {
       void q.process();
@@ -60,9 +63,12 @@ export function useMediaQueue(sessionId: string, onUploaded: () => void) {
       // Failed items wait out a delay: look again shortly rather than needing a tap.
       timer = window.setTimeout(kick, 15_000);
     };
-    void q.init().then(kick);
+    void q.init().then(() => {
+      if (!cancelled) kick();
+    });
     window.addEventListener("online", kick);
     return () => {
+      cancelled = true;
       window.removeEventListener("online", kick);
       window.clearTimeout(timer);
       queue.current = null;

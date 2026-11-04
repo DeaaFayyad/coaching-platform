@@ -37,7 +37,7 @@ export function ChoiceGroup<T extends string>({
               {selected ? <CheckIcon className="size-4" aria-hidden /> : null}
               {o.label}
             </span>
-            {o.hint ? <span className={cn("text-xs font-normal", selected ? "text-primary-foreground/80" : "text-muted-foreground")}>{o.hint}</span> : null}
+            {o.hint ? <span className={cn("text-xs font-normal", selected ? "text-primary-foreground" : "text-muted-foreground")}>{o.hint}</span> : null}
           </button>
         );
       })}

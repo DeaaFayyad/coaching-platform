@@ -144,7 +144,7 @@ export function Conversation({ side, clientId, otherName, initial, timeZone, foo
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-1 py-3" role="log" aria-label={`Conversation with ${otherName}`} aria-live="polite">
+      <div className="min-h-0 flex-1 overflow-y-auto px-1 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50" tabIndex={0} role="log" aria-label={`Conversation with ${otherName}`} aria-live="polite">
         {messages.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">No messages yet. Say hello to {otherName}.</p> : null}
         <ul className="grid gap-1.5">
           {messages.map((m, i) => {
@@ -162,7 +162,7 @@ export function Conversation({ side, clientId, otherName, initial, timeZone, foo
                       </a>
                     ) : null}
                     {m.body ? <p className="whitespace-pre-wrap break-words">{highlight?.messageId === m.id && highlight.phrase ? <Highlighted text={m.body} phrases={[highlight.phrase]} /> : m.body}</p> : null}
-                    <p className={cn("mt-0.5 text-[11px]", m.fromMe ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                    <p className={cn("mt-0.5 text-[11px]", m.fromMe ? "text-primary-foreground" : "text-muted-foreground")}>
                       {new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(m.createdAt))}
                       {m.fromMe && i === lastMineIndex && m.readAt ? " · Seen" : ""}
                     </p>

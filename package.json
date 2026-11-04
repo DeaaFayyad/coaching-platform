@@ -21,7 +21,9 @@
     "jobs:daily": "npm run job:daily",
     "check:bundle": "tsx scripts/check-bundle-secrets.ts",
     "import:exercises": "tsx --env-file=.env.local scripts/import-exercises.ts",
-    "ui:shots": "tsx --env-file=.env.local scripts/ui-shots.ts"
+    "ui:shots": "tsx --env-file=.env.local scripts/ui-shots.ts",
+    "e2e:cleanup": "tsx --env-file=.env.local scripts/e2e-cleanup.ts",
+    "load:times": "tsx --env-file=.env.local scripts/load-times.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.3.0",

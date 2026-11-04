@@ -123,10 +123,10 @@ function RestTimer({ endsAt, prefs, onAdjust, onStop }: { endsAt: number; prefs:
       <TimerIcon className="size-5 text-primary" aria-hidden />
       <span className={cn("min-w-14 text-xl font-semibold tabular-nums", remaining === 0 && "text-primary")}>{remaining === 0 ? "Go!" : clockText(remaining)}</span>
       <span className="flex-1 text-sm text-muted-foreground">Rest</span>
-      <Button type="button" variant="outline" className="h-11" onClick={() => onAdjust(-15_000)} aria-label="15 seconds less">
+      <Button type="button" variant="outline" className="h-11" onClick={() => onAdjust(-15_000)} aria-label="−15s, 15 seconds less">
         −15s
       </Button>
-      <Button type="button" variant="outline" className="h-11" onClick={() => onAdjust(15_000)} aria-label="15 seconds more">
+      <Button type="button" variant="outline" className="h-11" onClick={() => onAdjust(15_000)} aria-label="+15s, 15 seconds more">
         +15s
       </Button>
       <Button type="button" className="h-11" onClick={onStop}>
@@ -732,7 +732,7 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
           Add photos or videos
         </h2>
         <MediaQueueList queue={mediaQueue} online={online} />
-        <MediaGallery media={media} names={names} role="client" />
+        <MediaGallery key={media.map((m) => m.id).join(",")} media={media} names={names} role="client" />
         <AttachMedia queue={mediaQueue} exerciseId={null} />
       </section>
 
