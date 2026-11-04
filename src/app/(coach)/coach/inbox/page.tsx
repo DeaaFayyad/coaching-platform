@@ -30,14 +30,13 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const fromFlag = !!query.flag && uuidField.safeParse(query.flag).success;
 
   const supabase = await createClient();
-  const [items, counts] = await Promise.all([listInbox(supabase, filter, today, clientId), inboxCounts(supabase, today)]);
-
-  // A link from a notification may point at an item the current filter doesn't show: still open it.
+  // A link from a notification may point at an item the current filter doesn't show: still open it. Every database call is a full
+  // round trip, so an item named in the link is read next to the list; otherwise the first in the list is read once the list is in.
+  const [items, counts, linked] = await Promise.all([listInbox(supabase, filter, today, clientId), inboxCounts(supabase, today), openParam ? getCheckInDetail(supabase, openParam) : null]);
   const selectedId = openParam ?? items[0]?.id;
-  const detail = selectedId ? await getCheckInDetail(supabase, selectedId) : null;
-  const ai = detail ? await loadInboxAi(supabase, ctx.coach.id, detail) : null;
-  // The client's week as this coach can read it. Rules only: no AI is called while the page loads.
-  const weekData = detail && detail.state === "submitted" ? await loadWeek(supabase, detail.clientId, detail.dueOn) : null;
+  const detail = openParam ? linked : selectedId ? await getCheckInDetail(supabase, selectedId) : null;
+  // The AI view and the client's week (as this coach can read it; rules only, no AI is called while the page loads) both follow from the check-in, so they are read together.
+  const [ai, weekData] = detail ? await Promise.all([loadInboxAi(supabase, ctx.coach.id, detail), detail.state === "submitted" ? loadWeek(supabase, detail.clientId, detail.dueOn) : null]) : [null, null];
   const week = weekData && ai ? { patterns: weekData.patterns.map((p) => p.summary), worth: weekData.mismatches.map((m) => m.note), daysLogged: weekData.logs.length, ai: { available: ai.availability.available, message: ai.availability.message } } : null;
 
   const href = (id?: string, f: InboxFilter = filter) => {

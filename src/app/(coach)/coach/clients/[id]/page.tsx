@@ -78,51 +78,44 @@ export default async function ClientDetailPage({ params, searchParams }: { param
   const joined = client.profile_id !== null;
   const today = todayIn(ctx.profile.timezone);
 
-  let invite: ReturnType<typeof inviteState> | null = null;
-  let lastInvite: LastInvite | null = null;
-  if (!joined) {
-    const { data: latest } = await supabase.from("invites").select("accepted_at, revoked_at, expires_at, created_at, delivery, delivery_detail, email").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    invite = latest ? inviteState(latest) : null;
-    if (latest) lastInvite = { createdAt: latest.created_at, delivery: latest.delivery as LastInvite["delivery"], message: deliveryMessage(latest.delivery as LastInvite["delivery"], latest.delivery_detail, latest.email) };
-  }
-  const priv = client.client_private;
-  const overview = tab === "overview" && joined ? await getClientOverview(supabase, id, today, ctx.profile.timezone) : null;
-  const hub =
-    tab === "overview" && joined
-      ? await getHub(supabase, { clientId: id, viewer: "coach", firstName: client.full_name.split(/\s+/)[0], coachName: ctx.coach.business_name || ctx.profile.full_name, startDate: client.start_date, today, range: parseRange(query.range) })
-      : null;
-
-  // What the client has shared and the seal has let through. RLS decides; nothing sealed or private comes back.
-  const notes =
-    tab === "overview" && joined
-      ? await Promise.all([
+  const overviewTab = tab === "overview" && joined;
+  const flagId = tab === "overview" && query.flag && uuidField.safeParse(query.flag).success ? query.flag : null;
+  // Every database call is a full round trip, and none of these needs another's answer, so they all go out together.
+  const [latest, overview, hub, notes, weekStory, flag, railRequests, recapsAndShares] = await Promise.all([
+    joined ? null : supabase.from("invites").select("accepted_at, revoked_at, expires_at, created_at, delivery, delivery_detail, email").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    overviewTab ? getClientOverview(supabase, id, today, ctx.profile.timezone) : null,
+    overviewTab ? getHub(supabase, { clientId: id, viewer: "coach", firstName: client.full_name.split(/\s+/)[0], coachName: ctx.coach.business_name || ctx.profile.full_name, startDate: client.start_date, today, range: parseRange(query.range) }) : null,
+    // What the client has shared and the seal has let through. RLS decides; nothing sealed or private comes back.
+    overviewTab
+      ? Promise.all([
           listSharedNotes(supabase, id, `${addDays(today, -21)}T00:00:00Z`),
           quickLogActivity(supabase, [id], addDays(today, -6)),
           supabase.from("coach_settings").select("journal_release").eq("coach_id", ctx.coach.id).maybeSingle(),
         ])
-      : null;
-
-  // The week as this coach can read it, for the "week" card. Rules only: no AI is called while the page loads. The AI buttons
-  // need a submitted check-in to hang the answer on, so the card appears once there is one.
-  const weekStory =
-    tab === "overview" && joined
-      ? await Promise.all([
+      : null,
+    // The week as this coach can read it, for the "week" card. Rules only: no AI is called while the page loads. The AI buttons
+    // need a submitted check-in to hang the answer on, so the card appears once there is one.
+    overviewTab
+      ? Promise.all([
           loadWeek(supabase, id, today),
           aiAvailability(supabase, ctx.coach.id, id),
           supabase.from("check_ins").select("id").eq("client_id", id).eq("state", "submitted").order("due_on", { ascending: false }).limit(1).maybeSingle(),
         ])
-      : null;
-
-  // Arrived from a flag on the dashboard: which note to mark, and the words that matched.
-  let noteHighlight: { id: string; phrase: string | null } | undefined;
-  if (tab === "overview" && query.flag && uuidField.safeParse(query.flag).success) {
-    const { data: flag } = await supabase.from("attention_flags").select("source_id, matched, via").eq("id", query.flag).eq("client_id", id).maybeSingle();
-    if (flag) noteHighlight = { id: flag.source_id, phrase: flag.via === "text" ? flag.matched : null };
-  }
-
-  const railRequests = joined ? await listCoachRequests(supabase, { clientId: id, limit: 6 }) : [];
-  const recaps = tab === "overview" && joined ? await listRecapsForCoach(supabase, id) : [];
-  const shares = await shareCounts(supabase, recaps.filter((r) => r.status === "released").map((r) => r.id));
+      : null,
+    // Arrived from a flag on the dashboard: which note to mark, and the words that matched.
+    flagId ? supabase.from("attention_flags").select("source_id, matched, via").eq("id", flagId).eq("client_id", id).maybeSingle() : null,
+    joined ? listCoachRequests(supabase, { clientId: id, limit: 6 }) : [],
+    overviewTab
+      ? listRecapsForCoach(supabase, id).then(async (recaps) => ({ recaps, shares: await shareCounts(supabase, recaps.filter((r) => r.status === "released").map((r) => r.id)) }))
+      : { recaps: [], shares: new Map<string, number>() },
+  ]);
+  const invite: ReturnType<typeof inviteState> | null = latest?.data ? inviteState(latest.data) : null;
+  const lastInvite: LastInvite | null = latest?.data
+    ? { createdAt: latest.data.created_at, delivery: latest.data.delivery as LastInvite["delivery"], message: deliveryMessage(latest.data.delivery as LastInvite["delivery"], latest.data.delivery_detail, latest.data.email) }
+    : null;
+  const priv = client.client_private;
+  const noteHighlight: { id: string; phrase: string | null } | undefined = flag?.data ? { id: flag.data.source_id, phrase: flag.data.via === "text" ? flag.data.matched : null } : undefined;
+  const { recaps, shares } = recapsAndShares;
 
   return (
     <div className="grid gap-6">

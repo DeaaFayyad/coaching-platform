@@ -19,9 +19,9 @@ import { createClient } from "@/lib/supabase/server";
  * in both themes (white-label, D-041; lib/brand/roles.ts). The client app starts in the dark theme until they choose.
  */
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await requireClient();
   const supabase = await createClient();
-  const [notifications, chatUnread] = await Promise.all([listNotifications(supabase), unreadMessageCount(supabase, "client")]);
+  // Row-level security scopes both to the signed-in client, so they run alongside the sign-in lookup, not after it.
+  const [ctx, notifications, chatUnread] = await Promise.all([requireClient(), listNotifications(supabase), unreadMessageCount(supabase, "client")]);
   const logoUrl = logoPublicUrl(process.env.NEXT_PUBLIC_SUPABASE_URL, ctx.coach.logo_path);
   // A short name for the narrow header; the full name stays available on hover/long-press and to screen readers.
   const headerName = ctx.coach.short_name || ctx.coachName;

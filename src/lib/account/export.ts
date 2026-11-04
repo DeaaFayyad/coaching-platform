@@ -13,6 +13,8 @@ type Row = Record<string, unknown>;
 
 /** Total size of images included. Beyond it, files are listed but left out (the archive is built in memory). */
 export const MAX_IMAGE_BYTES = 40 * 1024 * 1024;
+/** How many files are read from storage at once. */
+const DOWNLOADS_AT_ONCE = 6;
 const LIMIT = 20000;
 
 /** Tables whose rows carry the client's own `client_id`. Read with the CLIENT'S session, so RLS decides what is theirs. */
@@ -47,41 +49,57 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
   if (profile.error) throw profile.error;
   if (clientRow.error) throw clientRow.error;
 
-  await Promise.all(BY_CLIENT.map((t) => fetchRows(t, () => db.from(t).select("*").eq("client_id", client.id).limit(LIMIT) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>)));
-  // Exercises they starred (kept by profile, not by client).
-  await fetchRows("exercise_favourites", () => db.from("exercise_favourites").select("*").eq("profile_id", profileId).limit(LIMIT));
-  await fetchRows("programs", () => db.from("programs").select("*").eq("client_id", client.id).limit(LIMIT));
-  await fetchRows("meal_plans", () => db.from("meal_plans").select("*").eq("client_id", client.id).limit(LIMIT));
+  // Every database call is a full round trip, so the reads that do not depend on each other go out together.
+  await Promise.all([
+    ...BY_CLIENT.map((t) => fetchRows(t, () => db.from(t).select("*").eq("client_id", client.id).limit(LIMIT) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>)),
+    // Exercises they starred (kept by profile, not by client).
+    fetchRows("exercise_favourites", () => db.from("exercise_favourites").select("*").eq("profile_id", profileId).limit(LIMIT)),
+    fetchRows("programs", () => db.from("programs").select("*").eq("client_id", client.id).limit(LIMIT)),
+    fetchRows("meal_plans", () => db.from("meal_plans").select("*").eq("client_id", client.id).limit(LIMIT)),
+  ]);
   const programIds = tables.programs.map((p) => p.id as string);
   const planIds = tables.meal_plans.map((p) => p.id as string);
+  // Comments on their workout photos and videos (their own and their coach's), by the media they belong to.
+  const mediaIds = (tables.session_media ?? []).map((m) => m.id as string);
   await Promise.all([
     fetchRows("program_weeks", () => (programIds.length ? db.from("program_weeks").select("*").in("program_id", programIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
     fetchRows("program_days", () => (programIds.length ? db.from("program_days").select("*").in("program_id", programIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
     fetchRows("program_exercises", () => (programIds.length ? db.from("program_exercises").select("*").in("program_id", programIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
     fetchRows("meal_plan_days", () => (planIds.length ? db.from("meal_plan_days").select("*").in("plan_id", planIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
+    fetchRows("session_media_comments", () => (mediaIds.length ? db.from("session_media_comments").select("*").in("media_id", mediaIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
   ]);
-
-  // Comments on their workout photos and videos (their own and their coach's), by the media they belong to.
-  const mediaIds = (tables.session_media ?? []).map((m) => m.id as string);
-  await fetchRows("session_media_comments", () => (mediaIds.length ? db.from("session_media_comments").select("*").in("media_id", mediaIds).limit(LIMIT) : Promise.resolve({ data: [], error: null })));
 
   // Photos and chat attachments: private files, read through the client's session under storage row-level security.
   const files: ZipEntry[] = [];
   const skipped: string[] = [];
   let imageBytes = 0;
-  const addImage = async (bucket: string, path: string, name: string) => {
-    if (imageBytes >= MAX_IMAGE_BYTES) return void skipped.push(name);
-    const { data, error } = await db.storage.from(bucket).download(path);
-    if (error || !data) return void skipped.push(name);
-    const bytes = new Uint8Array(await data.arrayBuffer());
-    if (imageBytes + bytes.length > MAX_IMAGE_BYTES) return void skipped.push(name);
-    imageBytes += bytes.length;
-    files.push({ name, data: bytes, modified: now });
-  };
-  for (const p of tables.progress_photos) await addImage(PHOTO_BUCKET, String(p.storage_path), `photos/${p.taken_on}-${p.pose}-${String(p.id).slice(0, 8)}.jpg`);
-  for (const m of tables.session_media) if (m.status === "uploaded") await addImage(SESSION_MEDIA_BUCKET, String(m.storage_path), `workout-media/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.${String(m.storage_path).split(".").pop()}`);
-  for (const m of tables.request_submissions) if (m.status === "uploaded" && m.storage_path) await addImage(REQUEST_MEDIA_BUCKET, String(m.storage_path), `request-media/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.${String(m.storage_path).split(".").pop()}`);
-  for (const m of tables.messages) if (m.attachment_path) await addImage(ATTACHMENT_BUCKET, String(m.attachment_path), `message-photos/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.jpg`);
+  const sources: { bucket: string; path: string; name: string }[] = [
+    ...tables.progress_photos.map((p) => ({ bucket: PHOTO_BUCKET, path: String(p.storage_path), name: `photos/${p.taken_on}-${p.pose}-${String(p.id).slice(0, 8)}.jpg` })),
+    ...tables.session_media.filter((m) => m.status === "uploaded").map((m) => ({ bucket: SESSION_MEDIA_BUCKET, path: String(m.storage_path), name: `workout-media/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.${String(m.storage_path).split(".").pop()}` })),
+    ...tables.request_submissions.filter((m) => m.status === "uploaded" && m.storage_path).map((m) => ({ bucket: REQUEST_MEDIA_BUCKET, path: String(m.storage_path), name: `request-media/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.${String(m.storage_path).split(".").pop()}` })),
+    ...tables.messages.filter((m) => m.attachment_path).map((m) => ({ bucket: ATTACHMENT_BUCKET, path: String(m.attachment_path), name: `message-photos/${String(m.created_at).slice(0, 10)}-${String(m.id).slice(0, 8)}.jpg` })),
+  ];
+  // A few at a time (one round trip each), but kept in order and counted against the size limit in that order, so the file holds
+  // what it always did. At most one batch is read past the limit.
+  for (let i = 0; i < sources.length; i += DOWNLOADS_AT_ONCE) {
+    const batch = sources.slice(i, i + DOWNLOADS_AT_ONCE);
+    if (imageBytes >= MAX_IMAGE_BYTES) {
+      skipped.push(...batch.map((b) => b.name));
+      continue;
+    }
+    const got = await Promise.all(
+      batch.map(async (src) => {
+        const { data, error } = await db.storage.from(src.bucket).download(src.path);
+        return error || !data ? null : new Uint8Array(await data.arrayBuffer());
+      }),
+    );
+    batch.forEach((src, j) => {
+      const bytes = got[j];
+      if (!bytes || imageBytes + bytes.length > MAX_IMAGE_BYTES) return void skipped.push(src.name);
+      imageBytes += bytes.length;
+      files.push({ name: src.name, data: bytes, modified: now });
+    });
+  }
 
   const counts = Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, v.length]));
   const stamp = now.toISOString().slice(0, 10);

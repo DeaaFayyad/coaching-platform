@@ -12,15 +12,23 @@ export interface CurrentUser {
   profile: Tables<"profiles"> | null;
 }
 
-/** The verified signed-in user for this request (deduplicated per request). */
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+/** Who the verified token says is signed in, with no database read (deduplicated per request). */
+const getVerifiedClaims = cache(async (): Promise<{ id: string; email: string | null } | null> => {
   if (!isSupabaseConfigured()) return null;
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) return null;
-  const { data: profile } = await supabase.from("profiles").select("*").eq("id", claims.sub).maybeSingle();
-  return { id: claims.sub, email: (claims.email as string | undefined) ?? null, profile };
+  return { id: claims.sub, email: (claims.email as string | undefined) ?? null };
+});
+
+/** The verified signed-in user for this request (deduplicated per request). */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const claims = await getVerifiedClaims();
+  if (!claims) return null;
+  const supabase = await createClient();
+  const { data: profile } = await supabase.from("profiles").select("*").eq("id", claims.id).maybeSingle();
+  return { id: claims.id, email: claims.email, profile };
 });
 
 /** Where a signed-in user belongs. */
@@ -42,11 +50,14 @@ export interface CoachContext {
 }
 
 export const requireCoach = cache(async (): Promise<CoachContext> => {
-  const user = await requireUser();
+  // The profile and the coach row are both keyed by the signed-in user's id, so they are read together: every database call
+  // costs a full round trip, and this runs before anything else on every coach page.
+  const claims = await getVerifiedClaims();
+  if (!claims) redirect("/login");
+  const supabase = await createClient();
+  const [user, { data: coach }] = await Promise.all([requireUser(), supabase.from("coaches").select("*").eq("id", claims.id).maybeSingle()]);
   if (!user.profile) redirect("/onboarding");
   if (user.profile.role !== "coach") redirect("/client");
-  const supabase = await createClient();
-  const { data: coach } = await supabase.from("coaches").select("*").eq("id", user.id).maybeSingle();
   if (!coach) redirect("/onboarding");
   return { user, profile: user.profile, coach };
 });
@@ -60,18 +71,25 @@ export interface ClientContext {
 }
 
 export const requireClient = cache(async (): Promise<ClientContext> => {
-  const user = await requireUser();
+  // One round trip for all of it (this runs before anything else on every client page): the profile, and the client row with
+  // their coach and the coach's name joined on. Each table is still read under the client's own row-level security.
+  const claims = await getVerifiedClaims();
+  if (!claims) redirect("/login");
+  const supabase = await createClient();
+  const [user, { data: row }] = await Promise.all([
+    requireUser(),
+    supabase
+      .from("clients")
+      .select("*, coach:coaches!clients_coach_id_fkey(id, business_name, short_name, brand_colour, logo_path, profile:profiles!coaches_id_fkey(full_name))")
+      .eq("profile_id", claims.id)
+      .maybeSingle(),
+  ]);
   if (!user.profile) redirect("/onboarding");
   if (user.profile.role !== "client") redirect("/coach");
-  const supabase = await createClient();
-  const { data: client } = await supabase.from("clients").select("*").eq("profile_id", user.id).maybeSingle();
-  if (!client) redirect("/login");
-  // Both only need the client's coach id, so they are fetched together (this runs on every client page).
-  const [{ data: coach }, { data: coachProfile }] = await Promise.all([
-    supabase.from("coaches").select("id, business_name, short_name, brand_colour, logo_path").eq("id", client.coach_id).maybeSingle(),
-    supabase.from("profiles").select("full_name").eq("id", client.coach_id).maybeSingle(),
-  ]);
-  if (!coach) redirect("/login");
+  if (!row) redirect("/login");
+  const { coach: joined, ...client } = row;
+  if (!joined) redirect("/login");
+  const { profile: coachProfile, ...coach } = joined;
   return {
     user,
     profile: user.profile,

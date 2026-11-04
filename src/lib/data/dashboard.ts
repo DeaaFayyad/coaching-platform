@@ -103,69 +103,88 @@ export interface TodayDashboard {
 const QUIET_DAYS = 2;
 
 export async function getTodayDashboard(db: Db, coachId: string, today: YMD, timeZone: string): Promise<TodayDashboard> {
-  const { data: clientRows, error } = await db
-    .from("clients")
-    .select("id, full_name, status, start_date, goal_type, profile_id, client_private(renewal_date)")
-    .neq("status", "archived")
-    .limit(1000);
-  if (error) throw error;
-  const joined = clientRows.filter((c) => c.profile_id !== null && c.status === "active");
-  const nameOf = new Map(clientRows.map((c) => [c.id, c.full_name]));
+  // Every database call is a full round trip, so the calls wait on as little as they can: what does not need the client list starts
+  // at once, next to it, and each step that does need an earlier result starts the moment that result is in. The longest chain is
+  // the client list, then the risk scores, then the AI sentences and recent words for the few clients at the top.
+  const [people, rest] = await Promise.all([
+    (async () => {
+      const { data: clientRows, error } = await db
+        .from("clients")
+        .select("id, full_name, status, start_date, goal_type, profile_id, client_private(renewal_date)")
+        .neq("status", "archived")
+        .limit(1000);
+      if (error) throw error;
+      const joined = clientRows.filter((c) => c.profile_id !== null && c.status === "active");
+      const nameOf = new Map(clientRows.map((c) => [c.id, c.full_name]));
 
-  // "New clients to nudge" is about the first month only: someone on day 60 who hasn't done something is a different question.
-  const firstMonth = joined.filter((c) => daysBetween(c.start_date, today) >= NUDGE_FROM_DAY && daysBetween(c.start_date, today) <= NUDGE_UNTIL_DAY);
-  const firstMonthIds = firstMonth.map((c) => c.id);
-  const [risk, counts, inbox, flags, unreadRows, recentFood, aiState, drafts, mileRows, earlySessions, earlyFood, earlyCheckIns, recapsDue] = await Promise.all([
-    ensureRiskScores(db, coachId, joined, today, timeZone),
-    inboxCounts(db, today),
-    // One read; the "to review" and "missed" lists are filtered from it.
-    listInbox(db, "all", today),
-    db.from("attention_flags").select("id, client_id, category, source_type, source_id, created_at, via, matched, ai_reason, ai_excerpt").eq("status", "open").order("created_at", { ascending: false }).limit(50),
-    db.from("messages").select("client_id").eq("sender_role", "client").is("read_at", null).limit(5000),
-    // One row per client per day, not one per entry: a whole roster's food entries run past the API's 1,000-row limit.
-    joined.length > 0 ? db.rpc("nutrition_day_totals", { p_client_ids: joined.map((c) => c.id), p_from: addDays(today, -14), p_to: today }) : Promise.resolve({ data: [], error: null }),
-    aiAvailability(db, coachId),
-    db.from("weekly_digests").select("id", { count: "exact", head: true }).eq("status", "draft"),
-    db.from("milestones").select("client_id, key, kind, title, detail, achieved_on").is("celebrated_at", null).gte("achieved_on", addDays(today, -7)).order("achieved_on", { ascending: false }).limit(100),
-    // What actually happened, not stored milestone rows: those only exist once something has looked at the client.
-    firstMonthIds.length > 0 ? db.from("workout_sessions").select("client_id").in("client_id", firstMonthIds).not("completed_at", "is", null).limit(2000) : Promise.resolve({ data: [], error: null }),
-    firstMonthIds.length > 0 ? db.rpc("nutrition_day_totals", { p_client_ids: firstMonthIds, p_from: addDays(today, -NUDGE_UNTIL_DAY), p_to: today }) : Promise.resolve({ data: [], error: null }),
-    firstMonthIds.length > 0 ? db.from("check_ins").select("client_id").in("client_id", firstMonthIds).eq("state", "submitted").limit(500) : Promise.resolve({ data: [], error: null }),
-    listDraftRecaps(db, 10),
+      // "New clients to nudge" is about the first month only: someone on day 60 who hasn't done something is a different question.
+      const firstMonth = joined.filter((c) => daysBetween(c.start_date, today) >= NUDGE_FROM_DAY && daysBetween(c.start_date, today) <= NUDGE_UNTIL_DAY);
+      const firstMonthIds = firstMonth.map((c) => c.id);
+      const [risk, recentFood, earlySessions, earlyFood, earlyCheckIns] = await Promise.all([
+        ensureRiskScores(db, coachId, joined, today, timeZone),
+        // One row per client per day, not one per entry: a whole roster's food entries run past the API's 1,000-row limit.
+        joined.length > 0 ? db.rpc("nutrition_day_totals", { p_client_ids: joined.map((c) => c.id), p_from: addDays(today, -14), p_to: today }) : Promise.resolve({ data: [], error: null }),
+        // What actually happened, not stored milestone rows: those only exist once something has looked at the client.
+        firstMonthIds.length > 0 ? db.from("workout_sessions").select("client_id").in("client_id", firstMonthIds).not("completed_at", "is", null).limit(2000) : Promise.resolve({ data: [], error: null }),
+        firstMonthIds.length > 0 ? db.rpc("nutrition_day_totals", { p_client_ids: firstMonthIds, p_from: addDays(today, -NUDGE_UNTIL_DAY), p_to: today }) : Promise.resolve({ data: [], error: null }),
+        firstMonthIds.length > 0 ? db.from("check_ins").select("client_id").in("client_id", firstMonthIds).eq("state", "submitted").limit(500) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (earlySessions.error) throw earlySessions.error;
+      if (earlyFood.error) throw earlyFood.error;
+      if (earlyCheckIns.error) throw earlyCheckIns.error;
+      if (recentFood.error) throw recentFood.error;
+
+      const needingALook = [...risk.values()].filter((r) => r.score >= RISK_CONFIG.levels.medium && nameOf.has(r.clientId)).sort((a, b) => b.score - a.score);
+      const top = needingALook.slice(0, 8);
+      const [insights, said] = await Promise.all([
+        // AI sentences already written for these scores (never generated on page load, so viewing Today costs nothing).
+        top.length > 0 ? db.from("ai_insights").select("subject_key, content").eq("kind", "risk_reason").in("subject_key", top.map((r) => `risk:${r.clientId}:${r.scoredOn}`)).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [], error: null }),
+        // Their own words from the last fortnight, read as the coach, only to label what was mentioned ("Injury or pain", "Sleep").
+        top.length > 0 ? db.from("messages").select("client_id, body").eq("sender_role", "client").in("client_id", top.map((r) => r.clientId)).gte("created_at", new Date(Date.now() - THEME_DAYS * 86_400_000).toISOString()).limit(500) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (insights.error) throw insights.error;
+      if (said.error) throw said.error;
+      return { clientRows, joined, nameOf, firstMonth, risk, recentFood, earlySessions, earlyFood, earlyCheckIns, needingALook, top, insights: insights.data, said: said.data };
+    })(),
+    Promise.all([
+      inboxCounts(db, today),
+      // One read; the "to review" and "missed" lists are filtered from it.
+      listInbox(db, "all", today),
+      (async () => {
+        const flags = await db.from("attention_flags").select("id, client_id, category, source_type, source_id, created_at, via, matched, ai_reason, ai_excerpt").eq("status", "open").order("created_at", { ascending: false }).limit(50);
+        if (flags.error) throw flags.error;
+        // What the coach sees under each flag is read as soon as the flags are in, while the rest of the page is still loading.
+        const context = await loadFlagContext(
+          db,
+          flags.data.map((f) => ({ id: f.id, clientId: f.client_id, sourceType: f.source_type as FlagSource, sourceId: f.source_id, matched: f.matched, via: f.via as FlagVia, aiReason: f.ai_reason, aiExcerpt: f.ai_excerpt })),
+        );
+        return { rows: flags.data, context };
+      })(),
+      db.from("messages").select("client_id").eq("sender_role", "client").is("read_at", null).limit(5000),
+      aiAvailability(db, coachId),
+      db.from("weekly_digests").select("id", { count: "exact", head: true }).eq("status", "draft"),
+      db.from("milestones").select("client_id, key, kind, title, detail, achieved_on").is("celebrated_at", null).gte("achieved_on", addDays(today, -7)).order("achieved_on", { ascending: false }).limit(100),
+      listDraftRecaps(db, 10),
+    ]),
   ]);
+  const { clientRows, joined, nameOf, firstMonth, recentFood, earlySessions, earlyFood, earlyCheckIns, needingALook, top } = people;
+  const [counts, inbox, flags, unreadRows, aiState, drafts, mileRows, recapsDue] = rest;
   if (mileRows.error) throw mileRows.error;
-  if (earlySessions.error) throw earlySessions.error;
-  if (earlyFood.error) throw earlyFood.error;
-  if (earlyCheckIns.error) throw earlyCheckIns.error;
   if (drafts.error) throw drafts.error;
-  if (flags.error) throw flags.error;
   if (unreadRows.error) throw unreadRows.error;
-  if (recentFood.error) throw recentFood.error;
   const toReview = inbox.filter((i) => i.state === "submitted" && i.reviewStatus === "new");
   const missed = inbox.filter((i) => i.state === "missed");
 
   const unreadBy = new Map<string, number>();
   for (const m of unreadRows.data) unreadBy.set(m.client_id, (unreadBy.get(m.client_id) ?? 0) + 1);
 
-  const needingALook = [...risk.values()].filter((r) => r.score >= RISK_CONFIG.levels.medium && nameOf.has(r.clientId)).sort((a, b) => b.score - a.score);
-  const top = needingALook.slice(0, 8);
-  // AI sentences already written for these scores (never generated on page load, so viewing Today costs nothing).
   const aiReasons = new Map<string, string>();
-  if (top.length > 0) {
-    const { data: insights, error: insightError } = await db.from("ai_insights").select("subject_key, content").eq("kind", "risk_reason").in("subject_key", top.map((r) => `risk:${r.clientId}:${r.scoredOn}`)).order("created_at", { ascending: false }).limit(50);
-    if (insightError) throw insightError;
-    for (const row of insights) {
-      const reason = (row.content as { reason?: unknown } | null)?.reason;
-      if (typeof reason === "string" && !aiReasons.has(row.subject_key)) aiReasons.set(row.subject_key, reason);
-    }
+  for (const row of people.insights) {
+    const reason = (row.content as { reason?: unknown } | null)?.reason;
+    if (typeof reason === "string" && !aiReasons.has(row.subject_key)) aiReasons.set(row.subject_key, reason);
   }
-  // Their own words from the last fortnight, read as the coach, only to label what was mentioned ("Injury or pain", "Sleep").
   const themeTexts = new Map<string, string[]>();
-  if (top.length > 0) {
-    const { data: said, error: saidError } = await db.from("messages").select("client_id, body").eq("sender_role", "client").in("client_id", top.map((r) => r.clientId)).gte("created_at", new Date(Date.now() - THEME_DAYS * 86_400_000).toISOString()).limit(500);
-    if (saidError) throw saidError;
-    for (const m of said) if (m.body) themeTexts.set(m.client_id, [...(themeTexts.get(m.client_id) ?? []), m.body]);
-  }
+  for (const m of people.said) if (m.body) themeTexts.set(m.client_id, [...(themeTexts.get(m.client_id) ?? []), m.body]);
   const atRisk: AtRiskClient[] = top.map((r) => ({ ...r, name: nameOf.get(r.clientId) ?? "Client", unreadMessages: unreadBy.get(r.clientId) ?? 0, aiReason: aiState.ok ? (aiReasons.get(`risk:${r.clientId}:${r.scoredOn}`) ?? null) : null, themes: themesAcross(themeTexts.get(r.clientId) ?? []) }));
 
   // Not logging: joined, active, started at least QUIET_DAYS ago, and no entry in the last QUIET_DAYS full days.
@@ -211,14 +230,10 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
     .slice(0, 6);
 
   const rank = (c: string) => SAFETY_CATEGORIES.indexOf(c as SafetyCategory);
-  const flagContext = await loadFlagContext(
-    db,
-    flags.data.map((f) => ({ id: f.id, clientId: f.client_id, sourceType: f.source_type as FlagSource, sourceId: f.source_id, matched: f.matched, via: f.via as FlagVia, aiReason: f.ai_reason, aiExcerpt: f.ai_excerpt })),
-  );
   return {
     counts,
-    attention: flags.data
-      .map((f): FlagRow => ({ id: f.id, clientId: f.client_id, clientName: nameOf.get(f.client_id) ?? "Client", category: f.category as SafetyCategory, sourceType: f.source_type as FlagSource, sourceId: f.source_id, createdAt: f.created_at, via: f.via as FlagVia, matched: f.matched, context: flagContext.get(f.id) as FlagContext }))
+    attention: flags.rows
+      .map((f): FlagRow => ({ id: f.id, clientId: f.client_id, clientName: nameOf.get(f.client_id) ?? "Client", category: f.category as SafetyCategory, sourceType: f.source_type as FlagSource, sourceId: f.source_id, createdAt: f.created_at, via: f.via as FlagVia, matched: f.matched, context: flags.context.get(f.id) as FlagContext }))
       .sort((a, b) => rank(a.category) - rank(b.category)),
     atRisk,
     riskCoverage: {

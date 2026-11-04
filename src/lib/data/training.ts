@@ -320,13 +320,20 @@ export interface LoggerCatalogEntry {
   videoUrl: string | null;
 }
 
-export async function getLoggerData(supabase: Db, sessionId: string, clientId: string, coachName = "your coach"): Promise<LoggerData | null> {
-  const { data: session, error } = await supabase.from("workout_sessions").select("*").eq("id", sessionId).eq("client_id", clientId).maybeSingle();
-  if (error) throw error;
+export async function getLoggerData(supabase: Db, sessionId: string, clientId: string, coachName = "your coach", known?: Tables<"workout_sessions">): Promise<LoggerData | null> {
+  // A caller that has already read this client's session row passes it in, which saves a round trip.
+  let session = known && known.id === sessionId && known.client_id === clientId ? known : null;
+  if (!session) {
+    const { data, error } = await supabase.from("workout_sessions").select("*").eq("id", sessionId).eq("client_id", clientId).maybeSingle();
+    if (error) throw error;
+    session = data;
+  }
   if (!session) return null;
 
-  const [catalog, saved, planned, coachNotes, recentSets, favourites, sessionNotes, repeatSets, repeatSession] = await Promise.all([
-    listExercises(supabase),
+  // The exercise library is the slowest read here and nothing below waits on it until the end, so it runs alongside the rest.
+  const catalogQ = listExercises(supabase);
+  catalogQ.catch(() => {}); // it is awaited further down; this only keeps an early return from leaving its failure unhandled
+  const [saved, planned, coachNotes, recentSets, favourites, sessionNotes, repeatSets, repeatSession] = await Promise.all([
     supabase.from("workout_sets").select("exercise_id, position, set_number, reps, weight_kg, rpe, is_warmup, set_type, duration_seconds, distance_m").eq("session_id", sessionId).order("position").order("set_number"),
     session.program_day_id
       ? supabase
@@ -352,10 +359,7 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
   if (sessionNotes.error) throw sessionNotes.error;
   if (repeatSets.error) throw repeatSets.error;
 
-  const info = new Map(catalog.map((e) => [e.id, e]));
   const noteOf = new Map(coachNotes.data.map((n) => [n.exercise_id, n]));
-  const cuesFor = (id: string) => noteOf.get(id)?.cues || info.get(id)?.instructions || "";
-  const videoFor = (id: string) => noteOf.get(id)?.video_url ?? info.get(id)?.video_url ?? null;
   const savedSets: SavedSet[] = saved.data.map((s) => ({
     exerciseId: s.exercise_id,
     position: s.position,
@@ -387,11 +391,15 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
 
   // Exercise ids to look history up for: planned ones plus anything already logged in this session.
   const ids = [...new Set([...plannedRows.map((p) => p.exercise_id), ...savedSets.map((s) => s.exerciseId)])];
-  const [last, ledger] = await Promise.all([
+  const [catalog, last, ledger] = await Promise.all([
+    catalogQ,
     lastSessionFor(supabase, clientId, ids, sessionId),
     ids.length > 0 ? supabase.from("personal_records").select("exercise_id, type, value").eq("client_id", clientId).in("exercise_id", ids).neq("session_id", sessionId).limit(2000) : Promise.resolve({ data: [], error: null }),
   ]);
   if (ledger.error) throw ledger.error;
+  const info = new Map(catalog.map((e) => [e.id, e]));
+  const cuesFor = (id: string) => noteOf.get(id)?.cues || info.get(id)?.instructions || "";
+  const videoFor = (id: string) => noteOf.get(id)?.video_url ?? info.get(id)?.video_url ?? null;
   const bests = foldBests((ledger.data ?? []).map((r) => ({ exercise_id: r.exercise_id, type: r.type as PrType, value: Number(r.value) })));
 
   const exercises: LoggerExercise[] = plannedRows.map((p) => {
@@ -525,63 +533,60 @@ export interface ClientTraining {
   exerciseInfo: Record<string, { name: string; muscleGroup: string | null }>;
 }
 
-/** Active program + where the client is in it + recent sessions and PRs. Used by both the client's Train tab and the coach's client page. */
+/**
+ * Active program + where the client is in it + recent sessions and PRs. Used by both the client's Train tab and the coach's client
+ * page. Every database call is a full round trip, so this is two waves: the program, the recent sessions and the latest records
+ * start together, then everything that needs the program (its weeks, days and exercises with each exercise's name and muscle
+ * group joined on, and the sessions inside it) is read together.
+ */
 export async function getClientTraining(supabase: Db, clientId: string, today: string): Promise<ClientTraining> {
-  const { data: active, error } = await supabase.from("programs").select("id").eq("client_id", clientId).eq("status", "active").maybeSingle();
-  if (error) throw error;
-
-  const loaded = active ? await getProgram(supabase, active.id) : null;
-  const [recent, prRows] = await Promise.all([
+  const [active, recent, prRows] = await Promise.all([
+    supabase.from("programs").select("*").eq("client_id", clientId).eq("status", "active").maybeSingle(),
     listSessions(supabase, clientId, 10),
     supabase
       .from("personal_records")
-      .select("exercise_id, type, value, achieved_on")
+      .select("exercise_id, type, value, achieved_on, exercise:exercises(name)")
       .eq("client_id", clientId)
       .eq("is_baseline", false)
       .order("achieved_on", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(40),
   ]);
+  if (active.error) throw active.error;
   if (prRows.error) throw prRows.error;
 
+  const names = new Map(prRows.data.map((p) => [p.exercise_id, p.exercise?.name]));
   const grouped = groupRecordsByExercise(prRows.data.map((p) => ({ exerciseId: p.exercise_id, type: p.type, value: Number(p.value), achievedOn: p.achieved_on }))).slice(0, 6);
-  const names = new Map<string, string>();
-  if (grouped.length > 0) {
-    const { data: ex, error: exError } = await supabase.from("exercises").select("id, name").in("id", grouped.map((g) => g.exerciseId));
-    if (exError) throw exError;
-    for (const e of ex) names.set(e.id, e.name);
-  }
   const recentPrs = grouped.map((g) => ({ ...g, exerciseName: names.get(g.exerciseId) ?? "Exercise" }));
 
-  if (!loaded || !loaded.program.start_date) {
+  const program = active.data;
+  if (!program || !program.start_date) {
     return { program: null, tree: null, week: null, recent, recentPrs, exerciseInfo: {} };
   }
 
   // Sessions inside the current program window, to colour in the week.
-  const { data: refs, error: refError } = await supabase
-    .from("workout_sessions")
-    .select("id, program_day_id, performed_on, completed_at")
-    .eq("client_id", clientId)
-    .eq("program_id", loaded.program.id)
-    .gte("performed_on", loaded.program.start_date);
-  if (refError) throw refError;
-  const sessionRefs: SessionRef[] = refs.map((r) => ({ id: r.id, programDayId: r.program_day_id, performedOn: r.performed_on, completed: r.completed_at !== null }));
+  const [weeks, days, exercises, refs] = await Promise.all([
+    supabase.from("program_weeks").select("id, position, name").eq("program_id", program.id),
+    supabase.from("program_days").select("id, week_id, position, name, notes").eq("program_id", program.id),
+    supabase
+      .from("program_exercises")
+      .select("id, day_id, position, exercise_id, sets, reps, target_load_kg, target_rpe, rest_seconds, notes, superset_group, exercise:exercises(name, muscle_group)")
+      .eq("program_id", program.id),
+    supabase.from("workout_sessions").select("id, program_day_id, performed_on, completed_at").eq("client_id", clientId).eq("program_id", program.id).gte("performed_on", program.start_date),
+  ]);
+  if (weeks.error) throw weeks.error;
+  if (days.error) throw days.error;
+  if (exercises.error) throw exercises.error;
+  if (refs.error) throw refs.error;
+  const tree = assembleTree(program, weeks.data, days.data, exercises.data);
+  const sessionRefs: SessionRef[] = refs.data.map((r) => ({ id: r.id, programDayId: r.program_day_id, performedOn: r.performed_on, completed: r.completed_at !== null }));
 
-  const week = weekStatus(
-    { startDate: loaded.program.start_date, weekdays: loaded.program.schedule_weekdays, weeks: planWeeks(loaded.tree) },
-    sessionRefs,
-    today,
-  );
-  const inProgram = [...new Set(loaded.tree.weeks.flatMap((w) => w.days.flatMap((d) => d.exercises.map((e) => e.exercise_id))))];
+  const week = weekStatus({ startDate: program.start_date, weekdays: program.schedule_weekdays, weeks: planWeeks(tree) }, sessionRefs, today);
   const exerciseInfo: ClientTraining["exerciseInfo"] = {};
-  if (inProgram.length > 0) {
-    const { data: rows, error: infoError } = await supabase.from("exercises").select("id, name, muscle_group").in("id", inProgram);
-    if (infoError) throw infoError;
-    for (const r of rows) exerciseInfo[r.id] = { name: r.name, muscleGroup: r.muscle_group };
-  }
+  for (const e of exercises.data) if (e.exercise) exerciseInfo[e.exercise_id] = { name: e.exercise.name, muscleGroup: e.exercise.muscle_group };
   return {
-    program: { id: loaded.program.id, name: loaded.program.name, startDate: loaded.program.start_date, weekdays: loaded.program.schedule_weekdays },
-    tree: loaded.tree,
+    program: { id: program.id, name: program.name, startDate: program.start_date, weekdays: program.schedule_weekdays },
+    tree,
     week,
     recent,
     recentPrs,

@@ -1,5 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { CLIENT_EMAIL, NEEDS_SEED, PASSWORD, expectNoAxeViolations, logIn } from "./helpers";
+
+/**
+ * Picks a "Who can read this?" option the way a person does: by tapping its card. The card's label stretches over the radio, so a
+ * click aimed at the radio itself lands on the label (or, at the edge of the screen, on the sticky header or the tab bar). The card
+ * is brought to the middle of the screen first.
+ */
+async function choose(page: Page, name: string) {
+  const radio = page.getByLabel(name);
+  await radio.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.locator(`label[for="${await radio.getAttribute("id")}"]`).click();
+  await expect(radio).toBeChecked();
+}
 
 test.skip(!PASSWORD, NEEDS_SEED);
 
@@ -25,7 +37,7 @@ test("a client logs an off day in ten seconds, and nothing on Today penalises it
   await page.getByRole("radiogroup", { name: "How training went" }).getByRole("radio", { name: "Off day" }).click();
   await page.getByRole("radiogroup", { name: "How eating went" }).getByRole("radio", { name: "Mostly on plan" }).click();
   await page.getByRole("button", { name: "Stress" }).click();
-  await page.getByLabel("Just for me").check();
+  await choose(page, "Just for me");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Logged. Thanks for being straight about it.")).toBeVisible();
 
@@ -42,7 +54,7 @@ test("a note can be shared with the coach (sealed) or kept just for me, and can 
 
   const text = `Smoke test note ${Date.now()}`;
   await page.getByLabel("What's on your mind?").fill(text);
-  await page.getByLabel("Just for me").check();
+  await choose(page, "Just for me");
   await page.getByRole("button", { name: "Save note" }).click();
   const entry = page.getByRole("listitem").filter({ hasText: text });
   await expect(entry).toBeVisible();

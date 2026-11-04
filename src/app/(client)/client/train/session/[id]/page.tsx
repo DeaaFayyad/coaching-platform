@@ -29,20 +29,23 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
   if (!uuidField.safeParse(id).success) notFound();
 
   const supabase = await createClient();
-  const detail = await getSessionDetail(supabase, id);
-  if (!detail || detail.session.client_id !== ctx.client.id) notFound();
+  // Every database call is a full round trip. One small read says whether this workout is the client's and whether it is finished;
+  // everything the screen then shows is read together.
+  const { data: session, error: sessionError } = await supabase.from("workout_sessions").select("*").eq("id", id).maybeSingle();
+  if (sessionError) throw sessionError;
+  if (!session || session.client_id !== ctx.client.id) notFound();
 
   const back = (
     <Link href="/client/train" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
       <ArrowLeftIcon className="size-4" aria-hidden /> Train
     </Link>
   );
-  const media = await listSessionMedia(supabase, id, ctx.profile.id);
 
   // A finished workout can be opened again to fix a weight or add a note (`?edit=1`); saving it re-checks the records.
-  if (detail.session.completed_at && edit !== "1") {
+  if (session.completed_at && edit !== "1") {
+    const [detail, media, feedback] = await Promise.all([getSessionDetail(supabase, id), listSessionMedia(supabase, id, ctx.profile.id), getSessionFeedback(supabase, id, ctx.profile.id)]);
+    if (!detail) notFound();
     const names = Object.fromEntries(detail.exercises.map((e) => [e.exerciseId, e.name]));
-    const feedback = await getSessionFeedback(supabase, id, ctx.profile.id);
     return (
       <>
         {back}
@@ -69,10 +72,15 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
     );
   }
 
-  const data = await getLoggerData(supabase, id, ctx.client.id, ctx.coachName);
-  if (!data) notFound();
   // What the coach has asked for and how often each has already come up in this workout (so a refresh cannot reset the cap).
-  const [allRequests, shownCounts, readiness] = await Promise.all([listClientRequests(supabase, ctx.client.id), shownInSession(supabase, id), getReadiness(supabase, ctx.client.id, todayIn(ctx.profile.timezone))]);
+  const [data, media, allRequests, shownCounts, readiness] = await Promise.all([
+    getLoggerData(supabase, id, ctx.client.id, ctx.coachName, session),
+    listSessionMedia(supabase, id, ctx.profile.id),
+    listClientRequests(supabase, ctx.client.id),
+    shownInSession(supabase, id),
+    getReadiness(supabase, ctx.client.id, todayIn(ctx.profile.timezone)),
+  ]);
+  if (!data) notFound();
   return (
     <>
       {back}

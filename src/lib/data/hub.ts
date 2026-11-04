@@ -50,11 +50,23 @@ export async function getHub(
   const { clientId, today } = p;
   const weeksBack = addDays(weekStart(today), -7 * 11);
 
-  const [prefs, program, training, records, progress, checkIns, firstMeal, totals, targetRows, habits, existing, note, recaps] = await Promise.all([
+  const trainingQ = db.rpc("hub_training", { p_client_id: clientId, p_since: p.startDate });
+  const recordsQ = db.from("personal_records").select("exercise_id, type, value, achieved_on, is_baseline").eq("client_id", clientId).order("achieved_on", { ascending: false }).limit(1000);
+  // Every database call is a full round trip. The exercise names follow from those two reads, so they are fetched the moment those
+  // are in, while the rest (the photos have to be signed after they are listed) is still loading.
+  const namesQ = Promise.all([trainingQ, recordsQ]).then(async ([t, r]) => {
+    const lifts = (must(t) ?? { sessions: [], lifts: [] }) as HubRaw["training"];
+    const ids = [...new Set([...lifts.lifts.map((l) => l.exercise_id), ...(must(r) ?? []).map((x) => x.exercise_id)])];
+    const found = new Map<string, string>();
+    if (ids.length > 0) for (const e of must(await db.from("exercises").select("id, name").in("id", ids).limit(500)) ?? []) found.set(e.id, e.name);
+    return found;
+  });
+
+  const [prefs, program, training, records, progress, checkIns, firstMeal, totals, targetRows, habits, existing, note, recaps, names] = await Promise.all([
     db.from("hub_preferences").select("main_goal, headline_metrics, chosen_by").eq("client_id", clientId).maybeSingle(),
     db.from("programs").select("schedule_weekdays, start_date").eq("client_id", clientId).eq("status", "active").maybeSingle(),
-    db.rpc("hub_training", { p_client_id: clientId, p_since: p.startDate }),
-    db.from("personal_records").select("exercise_id, type, value, achieved_on, is_baseline").eq("client_id", clientId).order("achieved_on", { ascending: false }).limit(1000),
+    trainingQ,
+    recordsQ,
     getProgress(db, clientId),
     db.from("check_ins").select("submitted_at").eq("client_id", clientId).eq("state", "submitted").not("submitted_at", "is", null).limit(500),
     db.from("food_log_entries").select("log_date").eq("client_id", clientId).order("log_date").limit(1).maybeSingle(),
@@ -64,16 +76,11 @@ export async function getHub(
     db.from("milestones").select("id, key, title, detail, achieved_on, seen_at").eq("client_id", clientId).limit(1000),
     db.from("hub_notes").select("body, created_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     db.from("recaps").select("id, day_number").eq("client_id", clientId).eq("status", "released").order("day_number").limit(60),
+    namesQ,
   ]);
 
   const trainingData = (must(training) ?? { sessions: [], lifts: [] }) as HubRaw["training"];
   const recordRows = must(records) ?? [];
-  const exerciseIds = [...new Set([...trainingData.lifts.map((l) => l.exercise_id), ...recordRows.map((r) => r.exercise_id)])];
-  const names = new Map<string, string>();
-  if (exerciseIds.length > 0) {
-    const ex = must(await db.from("exercises").select("id, name").in("id", exerciseIds).limit(500)) ?? [];
-    for (const e of ex) names.set(e.id, e.name);
-  }
 
   const prefRow = must(prefs);
   const headline = ((prefRow?.headline_metrics ?? DEFAULT_HEADLINE) as string[]).filter((m): m is HeadlineMetric => (KNOWN as string[]).includes(m)).slice(0, 3);
