@@ -40,7 +40,7 @@ npm install
 
 ### 2. Create a Supabase project
 
-1. Go to <https://supabase.com>, create a free project, and choose the **Sydney (ap-southeast-2)** region so client data stays in Australia.
+1. Go to <https://supabase.com>, create a free project, and choose the **Sydney (ap-southeast-2)** region so client data stays in Australia. (Already made one somewhere else? A project cannot change region; see [docs/move-to-sydney.md](docs/move-to-sydney.md).)
 2. In **Project Settings → API**, copy the Project URL, the `anon` key and the `service_role` key.
 3. In **Project Settings → Database → Connection string**, copy the URI (use the *Session pooler* or *Direct* string) and put your database password in it.
 4. In **Authentication → URL Configuration**, add `http://localhost:3000/auth/callback` to *Redirect URLs* (and your production URL's `/auth/callback` later).
