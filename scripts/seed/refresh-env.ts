@@ -7,8 +7,8 @@ import { refreshDemoDates, type RefreshResult } from "./refresh";
 export function describeRefresh(r: RefreshResult): string {
   if (r.status === "no_demo") return "Refresh: no demo data here yet, so there is nothing to move.";
   if (r.status === "current") return `Refresh: the demo is already current (it ends ${formatDMY(r.anchor)}).`;
-  const dropped = r.droppedSessions > 0 ? ` ${r.droppedSessions} workout(s) that would now be today or later were removed.` : "";
-  return `Refresh: moved ${r.clients} demo clients' history forward ${r.days} day(s) (training by ${r.trainingDays}, to stay on its weekdays), from ${formatDMY(r.anchor)}.${dropped}`;
+  const added = r.addedSessions > 0 ? ` ${r.addedSessions} workout(s) were repeated from the week before to cover the days since.` : "";
+  return `Refresh: moved ${r.clients} demo clients' history forward ${r.days} day(s) (training by ${r.trainingDays}, to stay on its weekdays), from ${formatDMY(r.anchor)}.${added}`;
 }
 
 export async function refreshFromEnv(today: YMD, options: { dryRun?: boolean } = {}): Promise<string | null> {

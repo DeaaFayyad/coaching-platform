@@ -14,7 +14,7 @@ import { COACH_ID, clientId, insertRows, loadIdentity, profileId } from "./helpe
 const SEEDED = "2026-11-04";
 const TODAY = "2026-11-28";
 const DAYS = 24;
-const TRAINING = 28;
+const TRAINING = 21;
 
 const REAL_USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const REAL_CLIENT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -183,19 +183,26 @@ describe("npm run seed:refresh", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("keeps training on its weekdays, with nothing from today onwards", async () => {
+  it("keeps training on its weekdays, removes none of it, and fills the days since from the week before", async () => {
     const after = await snapshot();
     const was = new Map(before.sessions.map((r) => [r.id, r.d]));
-    const seeded = after.sessions.filter((r) => r.id !== OWN_SESSION);
-    expect(seeded.length).toBeGreaterThan(50);
-    for (const r of seeded) {
+    const moved = after.sessions.filter((r) => was.has(r.id) && r.id !== OWN_SESSION);
+    expect(moved.length).toBe(before.sessions.length - 1); // all but the one done by hand
+    expect(moved.length).toBeGreaterThan(50);
+    for (const r of moved) {
       expect(r.d).toBe(addDays(was.get(r.id) as string, TRAINING));
       expect(weekdayMon0(r.d)).toBe(weekdayMon0(was.get(r.id) as string));
-      expect(r.d < TODAY).toBe(true);
     }
-    expect(newestOf(seeded) >= addDays(TODAY, -4)).toBe(true);
-    // Sets and records went with their sessions.
-    expect(await q(`select 1 from public.workout_sets s join public.workout_sessions w on w.id = s.session_id where w.client_id in (${demo}) and w.performed_on >= '${TODAY}'`)).toEqual([]);
+    const added = after.sessions.filter((r) => !was.has(r.id));
+    expect(added.length).toBeGreaterThan(0);
+    for (const r of added) expect(r.d >= addDays(SEEDED, TRAINING) && r.d < TODAY).toBe(true);
+    for (const r of after.sessions.filter((x) => x.id !== OWN_SESSION)) expect(r.d < TODAY).toBe(true);
+    expect(newestOf(moved.concat(added)) >= addDays(TODAY, -4)).toBe(true);
+    // Each repeat has its sets, sits on a program day of its own week, and is as long as a seeded workout.
+    expect(await q(`select 1 from public.workout_sessions s where s.client_id in (${demo}) and s.id <> '${OWN_SESSION}' and not exists (select 1 from public.workout_sets t where t.session_id = s.id)`)).toEqual([]);
+    expect(await q(`select 1 from public.workout_sessions s join public.programs p on p.id = s.program_id join public.program_days d on d.id = s.program_day_id join public.program_weeks w on w.id = d.week_id
+      where s.client_id in (${demo}) and w.position <> least((s.performed_on - p.start_date) / 7, (select max(position) from public.program_weeks x where x.program_id = p.id))`)).toEqual([]);
+    expect(await q(`select 1 from public.workout_sessions where client_id in (${demo}) and id <> '${OWN_SESSION}' and completed_at - started_at <> interval '55 minutes'`)).toEqual([]);
     expect(await q(`select 1 from public.personal_records p join public.workout_sessions w on w.id = p.session_id where w.client_id in (${demo}) and p.achieved_on <> w.performed_on`)).toEqual([]);
     // Programs move with their sessions, so they still start on a Monday and "week 3" is still week 3.
     const starts = await q<{ id: string; d: string }>(`select id::text, start_date::text as d from public.programs where client_id in (${demo}) order by id`);
@@ -229,6 +236,22 @@ describe("npm run seed:refresh", () => {
     expect(await refreshDemoDates(db, TODAY)).toEqual({ status: "current", anchor: TODAY });
     expect(await snapshot()).toEqual(first);
   });
+
+  it("run day after day for three weeks, it never loses a workout and stays current", async () => {
+    let count = (await snapshot()).sessions.length;
+    for (let day = 1; day <= 21; day++) {
+      const on = addDays(TODAY, day);
+      expect(await refreshDemoDates(db, on)).toMatchObject({ status: "moved", days: 1, trainingDays: 0 });
+      const now = (await snapshot()).sessions.filter((r) => r.id !== OWN_SESSION);
+      expect(now.length + 1).toBeGreaterThanOrEqual(count);
+      count = now.length + 1;
+      expect(newestOf(now) < on).toBe(true);
+      expect(newestOf(now) >= addDays(on, -4)).toBe(true);
+    }
+    // No day gets the same program twice (a workout done by hand may of course share a day with a seeded one).
+    const doubled = await q(`select client_id from public.workout_sessions where client_id in (${demo}) and id <> '${OWN_SESSION}' group by client_id, performed_on having count(*) > 1`);
+    expect(doubled).toEqual([]);
+  }, 120_000);
 
   it("puts every table's own rules back afterwards", async () => {
     await expect(db.query(`update public.daily_logs set log_date = log_date + 1 where client_id = '${mine()}' and water_ml = 1234`)).rejects.toThrow();

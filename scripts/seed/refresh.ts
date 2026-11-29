@@ -6,13 +6,14 @@
  *
  *  - Most things (food, weigh-ins, habits, check-ins, quick logs, notes, messages, requests, recaps) move by exactly that many
  *    days, and each check-in weekday turns with them.
- *  - Training moves by whole weeks, so a Monday session stays on a Monday and on its program day; what that would put today or
- *    later is dropped, because it has not happened yet. Weekly summaries move by whole weeks too: they start on Mondays.
+ *  - Training moves by whole weeks (rounded down), so a Monday session stays on a Monday and on its program day and nothing is
+ *    ever pushed into the future or removed. The days left over (up to six) are filled by repeating the same weekday's workout
+ *    from the week before, on the next week of the program. Weekly summaries move by whole weeks too: they start on Mondays.
  *  - Risk scores are removed; they are worked out again the next time they are looked at.
  *
  * It all happens in one transaction, with the tables' own triggers (some forbid changing a date) paused inside it.
  */
-import { daysBetween, isYmd, type YMD } from "../../src/lib/format/au";
+import { addDays, daysBetween, isYmd, type YMD } from "../../src/lib/format/au";
 
 /** What both `pg` and the in-process test database offer. */
 export interface Queryable {
@@ -28,7 +29,7 @@ const FAR = 14_000;
 export type RefreshResult =
   | { status: "no_demo" }
   | { status: "current"; anchor: YMD }
-  | { status: "moved"; anchor: YMD; days: number; trainingDays: number; clients: number; droppedSessions: number };
+  | { status: "moved"; anchor: YMD; days: number; trainingDays: number; clients: number; addedSessions: number };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** An id list read from this database, written back into a statement. Anything that is not a uuid is refused. */
@@ -102,8 +103,9 @@ export async function refreshDemoDates(db: Queryable, today: YMD, options: { dry
   if (!anchor) return { status: "no_demo" };
   const days = daysBetween(anchor, today);
   if (days <= 0) return { status: "current", anchor };
-  const weeksUp = Math.ceil(days / 7) * 7;
-  const weeksDown = Math.floor(days / 7) * 7;
+  const weeks = Math.floor(days / 7) * 7;
+  /** Where the training the seed wrote ends once moved; from here to yesterday is filled from the week before. */
+  const gapStart = addDays(anchor, weeks);
 
   const coach = ids([coachId]);
   const mine = `client_id = any(${clients})`;
@@ -183,10 +185,6 @@ export async function refreshDemoDates(db: Queryable, today: YMD, options: { dry
     await run("set local time zone 'Australia/Sydney'");
     for (const t of touched) await run(`alter table public.${t} disable trigger user`);
 
-    // Remember which training rows are the seed's, to drop those the move would put today or later.
-    await run(`create temporary table moved_sessions on commit drop as select id from public.workout_sessions where ${mine} and ${until("performed_on")}`);
-    await run(`create temporary table moved_records on commit drop as select id from public.personal_records where ${mine} and ${until("achieved_on")}`);
-
     // Dates written inside a recap's stored numbers.
     await run(`update public.recaps set stats = stats
         || jsonb_build_object('periodStart', ((stats ->> 'periodStart')::date + ${days})::text, 'periodEnd', ((stats ->> 'periodEnd')::date + ${days})::text)
@@ -194,27 +192,47 @@ export async function refreshDemoDates(db: Queryable, today: YMD, options: { dry
       where ${mine} and ${madeBy()} and stats ? 'periodStart'`);
 
     for (const m of exact) await move(m, days);
-    for (const m of training) await move(m, weeksUp);
-    for (const m of weekly) await move(m, weeksDown);
+    for (const m of training) await move(m, weeks);
+    for (const m of weekly) await move(m, weeks);
 
     // The last message of each thread is whatever is newest now.
     await run(`update public.threads t set last_message_at = (select max(created_at) from public.messages m where m.thread_id = t.id) where t.${mine} and exists (select 1 from public.messages m where m.thread_id = t.id)`);
     await run(`update public.check_in_schedules set weekday = (weekday + ${days}) % 7 where ${mine}`);
 
-    // Training that would now be today or later has not happened.
-    const droppedSessions = await count(`delete from public.workout_sessions where id in (select id from moved_sessions) and performed_on >= date '${today}' returning id`);
-    await run(`delete from public.personal_records where id in (select id from moved_records) and achieved_on >= date '${today}'`);
+    // The days since the moved history ends: each repeats the finished workout of a week before, where there was one and nothing
+    // is there already, on the next week of the same program day. No records are made: the numbers are last week's again.
+    await run(`create temporary table repeats on commit drop as
+      select s.id as source, gen_random_uuid() as id, coalesce(next_day.id, s.program_day_id) as day_id
+        from public.workout_sessions s
+        left join public.program_days d on d.id = s.program_day_id
+        left join public.program_weeks w on w.id = d.week_id
+        left join public.program_weeks next_week on next_week.program_id = w.program_id and next_week.position = w.position + 1
+        left join public.program_days next_day on next_day.week_id = next_week.id and next_day.position = d.position
+       where s.${mine} and s.completed_at is not null
+         and s.performed_on between date '${gapStart}' - 7 and date '${today}' - 8
+         and s.performed_on + 7 >= date '${gapStart}'
+         and not exists (select 1 from public.workout_sessions o where o.client_id = s.client_id and o.performed_on = s.performed_on + 7)`);
+    const addedSessions = await count(`insert into public.workout_sessions (id, client_id, program_id, program_day_id, title, performed_on, started_at, completed_at, notes, description, created_at, updated_at)
+      select r.id, s.client_id, s.program_id, r.day_id, s.title, s.performed_on + 7, s.started_at + interval '7 days', s.completed_at + interval '7 days', s.notes, s.description, s.created_at + interval '7 days', s.updated_at + interval '7 days'
+        from repeats r join public.workout_sessions s on s.id = r.source
+      returning id`);
+    await run(`insert into public.workout_sets (session_id, client_id, exercise_id, program_exercise_id, position, set_number, reps, weight_kg, rpe, is_warmup, set_type, duration_seconds, distance_m, note, created_at)
+      select r.id, t.client_id, t.exercise_id, coalesce(next_exercise.id, t.program_exercise_id), t.position, t.set_number, t.reps, t.weight_kg, t.rpe, t.is_warmup, t.set_type, t.duration_seconds, t.distance_m, t.note, t.created_at + interval '7 days'
+        from repeats r
+        join public.workout_sets t on t.session_id = r.source
+        left join public.program_exercises planned on planned.id = t.program_exercise_id
+        left join public.program_exercises next_exercise on next_exercise.day_id = r.day_id and next_exercise.position = planned.position`);
 
     // Milestones: a PR or comeback key ends in its date, so the key moves with it; otherwise the same record would be found
     // again under the new date and celebrated twice. Training milestones move with training, the rest with everything else.
     const trained = "kind in ('pr', 'sessions', 'kg', 'streak', 'comeback')";
-    const offset = `(case when ${trained} then ${weeksUp} else ${days} end)`;
+    const offset = `(case when ${trained} then ${weeks} else ${days} end)`;
     const dated = "'[0-9]{4}-[0-9]{2}-[0-9]{2}~$'";
     const newKey = (column: string, by: string) => `regexp_replace(${column}, ${dated}, (substring(${column} from '([0-9]{4}-[0-9]{2}-[0-9]{2})~$')::date + ${by})::text)`;
     await run(`create temporary table moved_milestones on commit drop as select id from public.milestones where ${mine} and ${until("achieved_on")}`);
     await run("update public.milestones set key = key || '~' where id in (select id from moved_milestones)");
     await run(`delete from public.milestones t where t.id in (select id from moved_milestones) and exists (
-        select 1 from public.milestones o where o.client_id = t.client_id and o.key = case when t.key ~ ${dated} then ${newKey("t.key", `(case when t.${trained} then ${weeksUp} else ${days} end)`)} else rtrim(t.key, '~') end)`);
+        select 1 from public.milestones o where o.client_id = t.client_id and o.key = case when t.key ~ ${dated} then ${newKey("t.key", `(case when t.${trained} then ${weeks} else ${days} end)`)} else rtrim(t.key, '~') end)`);
     await run(`update public.milestones set
         key = case when key ~ ${dated} then ${newKey("key", offset)} else rtrim(key, '~') end,
         achieved_on = achieved_on + ${offset},
@@ -222,9 +240,8 @@ export async function refreshDemoDates(db: Queryable, today: YMD, options: { dry
         celebrated_at = celebrated_at + make_interval(days => ${offset}),
         created_at = created_at + make_interval(days => ${offset})
       where id in (select id from moved_milestones)`);
-    await run(`delete from public.milestones where id in (select id from moved_milestones) and ${trained} and achieved_on >= date '${today}'`);
     // A pinned note points at a milestone by its key.
-    await run(`update public.hub_notes set milestone_key = regexp_replace(milestone_key, '[0-9]{4}-[0-9]{2}-[0-9]{2}$', (substring(milestone_key from '[0-9]{4}-[0-9]{2}-[0-9]{2}$')::date + ${weeksUp})::text)
+    await run(`update public.hub_notes set milestone_key = regexp_replace(milestone_key, '[0-9]{4}-[0-9]{2}-[0-9]{2}$', (substring(milestone_key from '[0-9]{4}-[0-9]{2}-[0-9]{2}$')::date + ${weeks})::text)
       where ${mine} and ${madeBy()} and milestone_key ~ '^(pr|comeback):.*[0-9]{4}-[0-9]{2}-[0-9]{2}$'`);
     await move({ table: "hub_notes", scope: mine, when: madeBy(), times: ["created_at"] }, days);
 
@@ -233,7 +250,7 @@ export async function refreshDemoDates(db: Queryable, today: YMD, options: { dry
     for (const t of touched) await run(`alter table public.${t} enable trigger user`);
     await markCurrent(db, coachId, today);
     await run(options.dryRun ? "rollback" : "commit");
-    return { status: "moved", anchor, days, trainingDays: weeksUp, clients: demo.length, droppedSessions };
+    return { status: "moved", anchor, days, trainingDays: weeks, clients: demo.length, addedSessions };
   } catch (e) {
     await run("rollback");
     throw e;
