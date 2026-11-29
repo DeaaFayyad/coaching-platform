@@ -5,11 +5,15 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { markMilestonesSeen, trackEvent } from "@/lib/actions/hub";
+import { countedTitle } from "@/lib/stats/merge-prs";
 
 interface Item {
   key: string;
   title: string;
   detail: string;
+  /** Every milestone this entry stands for, and how many that is. */
+  keys: string[];
+  count: number;
 }
 
 /** A warm, dismissible card for milestones the client hasn't seen. Dismissing it marks them seen. Never a prompt to do more. */
@@ -24,7 +28,7 @@ export function MilestoneCelebration({ items, clientId }: { items: Item[]; clien
         <div className="grid min-w-0 flex-1 gap-1">
           {shown.map((m) => (
             <p key={m.key}>
-              <span className="font-semibold">{m.title}</span> <span className="text-sm text-muted-foreground">{m.detail}</span>
+              <span className="font-semibold">{countedTitle(m.title, m.count)}</span> <span className="text-sm text-muted-foreground">{m.detail}</span>
             </p>
           ))}
           {items.length > shown.length ? <p className="text-sm text-muted-foreground">and {items.length - shown.length} more.</p> : null}
@@ -36,7 +40,7 @@ export function MilestoneCelebration({ items, clientId }: { items: Item[]; clien
           aria-label="Dismiss"
           onClick={() => {
             setOpen(false);
-            void markMilestonesSeen({ keys: items.map((m) => m.key).slice(0, 20) });
+            void markMilestonesSeen({ keys: items.flatMap((m) => m.keys).slice(0, 100) });
             void trackEvent({ name: "milestone_seen", client_id: clientId, props: { count: items.length } });
           }}
         >

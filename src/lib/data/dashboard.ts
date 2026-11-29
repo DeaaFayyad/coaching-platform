@@ -8,6 +8,7 @@ import { RISK_CONFIG } from "@/lib/risk/config";
 import { earlyGaps, NUDGE_FROM_DAY, NUDGE_UNTIL_DAY } from "@/lib/stats/early-journey";
 import { SAFETY_CATEGORIES, type SafetyCategory } from "@/lib/safety/screen";
 import type { MilestoneKind } from "@/lib/stats/milestones";
+import { mergePrMilestones } from "@/lib/stats/merge-prs";
 import type { RecapView } from "@/lib/recaps/view";
 import { groupMissed, type MissedGroup } from "@/lib/checkins/missed";
 import { groupToReview, type ReviewGroup } from "@/lib/checkins/review-groups";
@@ -63,6 +64,9 @@ export interface CelebrateItem {
   title: string;
   detail: string;
   achievedOn: YMD;
+  /** Every milestone this row stands for (several records on one lift are one row), and how many. */
+  keys: string[];
+  count: number;
 }
 
 export interface EarlyJourneyItem {
@@ -211,9 +215,12 @@ export async function getTodayDashboard(db: Db, coachId: string, today: YMD, tim
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const KIND_ORDER: MilestoneKind[] = ["pr", "comeback", "streak", "checkpoint", "sessions", "kg", "checkins", "early"];
-  const celebrate: CelebrateItem[] = (mileRows.data ?? [])
-    .filter((m) => nameOf.has(m.client_id))
-    .map((m) => ({ clientId: m.client_id, name: nameOf.get(m.client_id) ?? "Client", key: m.key, kind: m.kind as MilestoneKind, title: m.title, detail: m.detail, achievedOn: m.achieved_on }))
+  const celebrate: CelebrateItem[] = mergePrMilestones(
+    (mileRows.data ?? [])
+      .filter((m) => nameOf.has(m.client_id))
+      .map((m) => ({ clientId: m.client_id, name: nameOf.get(m.client_id) ?? "Client", key: m.key, kind: m.kind as MilestoneKind, title: m.title, detail: m.detail, achievedOn: m.achieved_on })),
+    (m) => m.clientId,
+  )
     .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || (a.achievedOn < b.achievedOn ? 1 : -1))
     .slice(0, 8);
 

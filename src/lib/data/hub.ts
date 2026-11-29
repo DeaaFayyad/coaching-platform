@@ -6,6 +6,7 @@ import { log } from "@/lib/logger";
 import { awardMilestones } from "@/lib/milestones/award";
 import { assembleHub, type HeadlineMetric, type HubComputed, type HubRaw } from "@/lib/stats/assemble";
 import { foodWeeksFrom, type DayTotalsRow } from "@/lib/stats/food-weeks";
+import { mergePrMilestones, type Merged } from "@/lib/stats/merge-prs";
 import type { RangeKey } from "@/lib/stats/snapshot";
 import type { PrType } from "@/lib/training/pr";
 import { getHabits } from "./habits";
@@ -31,8 +32,8 @@ export interface HubData extends HubComputed {
   photoPair: { pose: string; then: { takenOn: YMD; url: string | null }; now: { takenOn: YMD; url: string | null } } | null;
   progress: ProgressData;
   note: { body: string; createdAt: string } | null;
-  /** Milestones the client hasn't seen, from the last two weeks. */
-  unseen: { id: string | null; key: string; title: string; detail: string; achievedOn: YMD }[];
+  /** Milestones the client hasn't seen, from the last two weeks; several records on one lift are one entry with all their keys. */
+  unseen: Merged<{ id: string | null; key: string; title: string; detail: string; achievedOn: YMD }>[];
   habits: Awaited<ReturnType<typeof getHabits>>;
   /** Released recaps by the day they cover, so the journey can link to them. */
   recaps: { id: string; dayNumber: number }[];
@@ -129,10 +130,10 @@ export async function getHub(
   }
 
   const cutoff = addDays(today, -14);
-  const unseen = [
+  const unseen = mergePrMilestones([
     ...existingRows.filter((m) => m.seen_at === null && m.achieved_on >= cutoff).map((m) => ({ id: m.id as string | null, key: m.key, title: m.title, detail: m.detail, achievedOn: m.achieved_on })),
     ...computed.fresh.filter((m) => m.achievedOn >= cutoff).map((m) => ({ id: null, key: m.key, title: m.title, detail: m.detail, achievedOn: m.achievedOn })),
-  ].sort((a, b) => (a.achievedOn < b.achievedOn ? 1 : -1));
+  ].sort((a, b) => (a.achievedOn < b.achievedOn ? 1 : -1)));
 
   const urlOf = (id: string) => progress.photos.find((ph) => ph.id === id)?.url ?? null;
   const pair = computed.thenNow.photos;

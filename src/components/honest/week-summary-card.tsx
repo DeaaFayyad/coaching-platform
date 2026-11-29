@@ -15,8 +15,8 @@ export function WeekSummaryCard({ lines, coachName }: { lines: string[]; coachNa
       </CardHeader>
       <CardContent>
         <ul className="grid gap-1.5 text-sm">
-          {lines.map((l) => (
-            <li key={l}>{l}</li>
+          {lines.map((l, i) => (
+            <li key={`${i}-${l}`}>{l}</li>
           ))}
         </ul>
       </CardContent>

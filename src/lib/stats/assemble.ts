@@ -103,7 +103,8 @@ export function assembleHub(raw: HubRaw): HubComputed {
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
     .slice(0, 3)
     .map(([exerciseId, points]) => ({ exerciseId, name: raw.exerciseNames.get(exerciseId) ?? "Exercise", points, change: liftChange(points) }));
-  const prs = prTimeline(raw.records, raw.exerciseNames, today).slice(0, 10);
+  const allPrs = prTimeline(raw.records, raw.exerciseNames, today);
+  const prs = allPrs.slice(0, 10);
 
   // Milestones: PR milestones are one per exercise per day, whichever kinds of record that day set.
   const realPrs = raw.records.filter((r) => !r.isBaseline && r.type !== "best_set_volume");
@@ -126,8 +127,8 @@ export function assembleHub(raw: HubRaw): HubComputed {
   for (const s of raw.training.sessions) weeklyKg.set(weekStart(s.date), (weeklyKg.get(weekStart(s.date)) ?? 0) + s.kg);
   const comebackThisWeek = comebacks(sessionDates).some((c) => daysBetween(c.on, today) <= 7);
   const wins = pickWins({
-    newPrs: prs.filter((p) => p.achievedOn >= weekAgo).map((p) => ({ exerciseName: p.exerciseName, summary: p.summary })),
-    newMilestones: detected.filter((m) => m.achievedOn >= weekAgo && m.kind !== "pr" && m.kind !== "comeback").map((m) => ({ title: m.title, detail: m.detail })),
+    newPrs: allPrs.filter((p) => p.achievedOn >= weekAgo).map((p) => ({ exerciseId: p.exerciseId, exerciseName: p.exerciseName, summary: p.summary })),
+    newMilestones: detected.filter((m) => m.achievedOn >= weekAgo && m.kind !== "pr" && m.kind !== "comeback").map((m) => ({ key: m.key, title: m.title, detail: m.detail })),
     week: current,
     streakWeeks: streak.weeks,
     volume: volumeUp(weeklyKg, weekStart(today)),

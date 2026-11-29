@@ -63,7 +63,7 @@ function DigestPreview({ headline, wins, focus, stats }: { headline: string; win
       ) : (
         <>
           {headline.trim() ? <p className="font-medium">{headline}</p> : null}
-          {wins.length > 0 ? <ul className="list-disc pl-5">{wins.map((w) => <li key={w}>{w}</li>)}</ul> : null}
+          {wins.length > 0 ? <ul className="list-disc pl-5">{wins.map((w, i) => <li key={`${i}-${w}`}>{w}</li>)}</ul> : null}
           {focus.length > 0 ? <p className="text-muted-foreground">Focus: {focus.join(" · ")}</p> : null}
         </>
       )}
@@ -154,7 +154,7 @@ export function DigestCard({ d }: { d: DigestView }) {
         ) : (
           <div className="grid gap-2 text-sm">
             <p className="font-medium">{d.headline}</p>
-            {d.wins.length > 0 ? <ul className="list-disc pl-5">{d.wins.map((w) => <li key={w}>{w}</li>)}</ul> : null}
+            {d.wins.length > 0 ? <ul className="list-disc pl-5">{d.wins.map((w, i) => <li key={`${i}-${w}`}>{w}</li>)}</ul> : null}
             {d.focus.length > 0 ? <p className="text-muted-foreground">Focus: {d.focus.join(" · ")}</p> : null}
             {d.status === "approved" ? (
               <div>

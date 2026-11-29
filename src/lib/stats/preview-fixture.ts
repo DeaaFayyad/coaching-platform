@@ -2,6 +2,7 @@ import type { HubData } from "@/lib/data/hub";
 import { addDays } from "@/lib/format/au";
 import { movingAverage, weightTrend } from "@/lib/progress/moving-average";
 import { assembleHub, type HubRaw } from "./assemble";
+import { mergePrMilestones } from "./merge-prs";
 
 /**
  * Made-up clients for looking at the hub without a database (the /dev/hub page, which is off unless ENABLE_DEV_PREVIEWS=1,
@@ -56,7 +57,7 @@ export function previewHub(story: Story, viewer: "client" | "coach"): HubData {
     photoPair: null,
     progress: { rows: [], series, trend: weightTrend(weights), summaries: [], photos: [] },
     note: story === "new" ? null : { body: "That squat last week was the best I've seen from you. Keep going.", createdAt: "2026-11-01T02:00:00Z" },
-    unseen: c.fresh.filter((m) => m.achievedOn >= addDays(TODAY, -14)).slice(0, 2).map((m) => ({ id: null, key: m.key, title: m.title, detail: m.detail, achievedOn: m.achievedOn })),
+    unseen: mergePrMilestones(c.fresh.filter((m) => m.achievedOn >= addDays(TODAY, -14)).slice(0, 2).map((m) => ({ id: null, key: m.key, title: m.title, detail: m.detail, achievedOn: m.achievedOn }))),
     habits: [],
     recaps: story === "steady" ? [{ id: "00000000-0000-4000-8000-0000000000aa", dayNumber: 30 }, { id: "00000000-0000-4000-8000-0000000000ab", dayNumber: 60 }] : [],
   };

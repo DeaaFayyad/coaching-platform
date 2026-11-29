@@ -51,7 +51,7 @@ export function WinsCard({ d }: { d: HubData }) {
       <CardContent>
         <ul className="grid gap-3">
           {d.wins.map((w) => (
-            <li key={w.title} className="grid gap-0.5">
+            <li key={w.id} className="grid gap-0.5">
               <span className="font-medium">{w.title}</span>
               <span className="text-sm text-muted-foreground">{w.detail}</span>
             </li>

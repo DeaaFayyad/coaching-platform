@@ -106,15 +106,15 @@ export function AiBriefPanel({ checkInId, ai, flagged = [] }: { checkInId: strin
             ) : null}
             {view.brief.wins.length > 0 || view.brief.struggles.length > 0 ? (
               <ul className="grid gap-1">
-                {view.brief.wins.map((w) => (
-                  <li key={w} className="flex gap-2">
+                {view.brief.wins.map((w, i) => (
+                  <li key={`${i}-${w}`} className="flex gap-2">
                     <span aria-hidden className="text-primary">+</span>
                     <span className="sr-only">Went well: </span>
                     {w}
                   </li>
                 ))}
-                {view.brief.struggles.map((w) => (
-                  <li key={w} className="flex gap-2">
+                {view.brief.struggles.map((w, i) => (
+                  <li key={`${i}-${w}`} className="flex gap-2">
                     <span aria-hidden className="text-muted-foreground">–</span>
                     <span className="sr-only">Was hard: </span>
                     {w}

@@ -16,6 +16,7 @@ import { congratsDraftAction } from "@/lib/actions/ai";
 import { celebrateMilestone } from "@/lib/actions/hub";
 import { sendMessage } from "@/lib/actions/messages";
 import type { CelebrateItem } from "@/lib/data/dashboard";
+import { countedTitle } from "@/lib/stats/merge-prs";
 import { draftSource } from "@/lib/ai/provenance";
 import { formatDMY } from "@/lib/format/au";
 import { congratsDraft } from "@/lib/stats/congrats";
@@ -47,7 +48,7 @@ export function CelebrateCard({ items, aiAvailable = false }: { items: Celebrate
         const res = await callAction(sendMessage({ client_id: m.clientId, body: text, draft_source: draftSource(aiDraft, text) ?? undefined }));
         if (!res) return;
       }
-      await callAction(celebrateMilestone({ client_id: m.clientId, key: m.key, sent }));
+      await callAction(celebrateMilestone({ client_id: m.clientId, key: m.key, also: m.keys.filter((k) => k !== m.key), sent }));
       toast.success(sent ? "Message sent" : "Cleared");
       setActive(null);
       router.refresh();
@@ -79,7 +80,7 @@ export function CelebrateCard({ items, aiAvailable = false }: { items: Celebrate
             {items.map((m) => (
               <li key={`${m.clientId}-${m.key}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span className="min-w-0">
-                  <span className="font-medium">{m.name}</span> <span className="text-muted-foreground">· {m.title} · {formatDMY(m.achievedOn)}</span>
+                  <span className="font-medium">{m.name}</span> <span className="text-muted-foreground">· {countedTitle(m.title, m.count)} · {formatDMY(m.achievedOn)}</span>
                 </span>
                 <span className="flex gap-2">
                   <Button type="button" size="sm" onClick={() => open(m)}>

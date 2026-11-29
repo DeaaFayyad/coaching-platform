@@ -580,3 +580,7 @@ A real phone camera (the file input is given a file instead; `capture` itself wa
 ### Not verified in this environment (speed round)
 Timings from the user's own region to a Sydney project (nothing here was measured against one). The pages were checked for the same content through the browser specs (smoke, honest check-ins, calendar, workout, uploads, light and dark themes), not compared screenshot to screenshot. Reads that now run together (the coach client page, the workout screen) each use the same row-level security as before, but only the specs above exercise them against the real project.
 
+## Fixes round 2
+
+**D-210 — Several records on one lift are one entry everywhere.** A PR milestone is stored per lift per day, so two good days on the bench showed as two identical "New PR: Barbell Bench Press" rows and React complained about two children with the same key. Wins now have their own ids (`pr:<exercise>`, `milestone:<key>`, ...) and one lift is one win, giving the latest and how many. The same merge (`lib/stats/merge-prs.ts`) is used on the client's Today card, the celebration card, the coach's "Milestones to celebrate" (marking one marks every record it stands for) and recap lines, where it reads "(2 times)". Rows in the database are unchanged. Lists of free text that can repeat (digest wins, AI brief points, the week summary) are keyed by position as well as text.
+

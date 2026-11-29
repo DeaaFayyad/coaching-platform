@@ -55,10 +55,10 @@ export const pinNote = jsonAction("pinNote", pinNoteSchema, async ({ client_id, 
 });
 
 /** Records that the coach congratulated the client on a milestone, so it leaves the coach's "to celebrate" list. */
-export const celebrateMilestone = jsonAction("celebrateMilestone", celebrateSchema, async ({ client_id, key, sent }) => {
+export const celebrateMilestone = jsonAction("celebrateMilestone", celebrateSchema, async ({ client_id, key, also, sent }) => {
   await requireCoach();
   const supabase = await supabaseServer();
-  const { error } = await supabase.from("milestones").update({ celebrated_at: new Date().toISOString() }).eq("client_id", client_id).eq("key", key);
+  const { error } = await supabase.from("milestones").update({ celebrated_at: new Date().toISOString() }).eq("client_id", client_id).in("key", [key, ...also]);
   if (error) rethrowDb(error);
   if (sent) await recordEvent("coach_congrats_sent", client_id);
   revalidatePath("/coach");

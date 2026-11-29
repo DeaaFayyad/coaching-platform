@@ -22,6 +22,7 @@ import { getClientTraining } from "@/lib/data/training";
 import type { DigestStats } from "@/lib/digests/types";
 import { addDays, formatDMY, todayIn } from "@/lib/format/au";
 import type { LogState } from "@/lib/honest/constants";
+import { countedTitle, mergePrMilestones } from "@/lib/stats/merge-prs";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +43,7 @@ export default async function ClientTodayPage() {
     // RLS only ever lets a client read a digest their coach has approved.
     supabase.from("weekly_digests").select("week_start, headline, wins, focus, stats, ai_assisted").eq("client_id", ctx.client.id).eq("status", "approved").gte("week_start", addDays(today, -20)).order("week_start", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("quick_logs").select("training, nutrition").eq("client_id", ctx.client.id).eq("log_date", today).maybeSingle(),
-    supabase.from("milestones").select("title").eq("client_id", ctx.client.id).is("seen_at", null).order("achieved_on", { ascending: false }).limit(3),
+    supabase.from("milestones").select("key, title, achieved_on").eq("client_id", ctx.client.id).is("seen_at", null).order("achieved_on", { ascending: false }).limit(50),
     listClientRequests(supabase, ctx.client.id),
   ]);
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -97,7 +98,7 @@ export default async function ClientTodayPage() {
 
       <RequestsCard requests={todayList(requests)} today={today} coachName={ctx.coachName} />
 
-      <NewMilestoneCard titles={(newMilestones.data ?? []).map((m) => m.title)} />
+      <NewMilestoneCard titles={mergePrMilestones((newMilestones.data ?? []).map((m) => ({ key: m.key, title: m.title, achievedOn: m.achieved_on }))).map((m) => countedTitle(m.title, m.count))} />
 
       {digest.data ? (
         <Card>
@@ -110,8 +111,8 @@ export default async function ClientTodayPage() {
             <StatsRow stats={digest.data.stats as Partial<DigestStats>} />
             {strings(digest.data.wins).length > 0 ? (
               <ul className="list-disc space-y-1 pl-5">
-                {strings(digest.data.wins).map((w) => (
-                  <li key={w}>{w}</li>
+                {strings(digest.data.wins).map((w, i) => (
+                  <li key={`${i}-${w}`}>{w}</li>
                 ))}
               </ul>
             ) : null}

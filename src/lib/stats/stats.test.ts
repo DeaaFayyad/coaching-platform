@@ -103,7 +103,7 @@ describe("wins this week", () => {
 
   it("ranks a new PR above a milestone above a good week above more volume above a habit, and shows three at most", () => {
     const week = evaluateWeeks([{ weekStart: "2026-11-02", planned: 4, done: 3 }], TODAY)[0];
-    const wins = pickWins({ ...quiet, newPrs: [{ exerciseName: "Squat", summary: "Heaviest 60 kg" }], newMilestones: [{ title: "Your 25th workout", detail: "" }], week, volume: { up: true, pct: 12 }, bestHabit: { name: "Steps", daysMet: 6 }, sessionsThisWeek: 3 });
+    const wins = pickWins({ ...quiet, newPrs: [{ exerciseId: "sq", exerciseName: "Squat", summary: "Heaviest 60 kg" }], newMilestones: [{ key: "sessions:25", title: "Your 25th workout", detail: "" }], week, volume: { up: true, pct: 12 }, bestHabit: { name: "Steps", daysMet: 6 }, sessionsThisWeek: 3 });
     expect(wins).toHaveLength(3);
     expect(wins.map((w) => w.kind)).toEqual(["pr", "milestone", "week_hit"]);
   });
