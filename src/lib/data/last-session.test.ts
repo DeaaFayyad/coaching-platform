@@ -31,6 +31,26 @@ describe("what you did last time", () => {
     expect(last[BENCH].sets.map((s) => [s.setNumber, s.weightKg, s.reps])).toEqual([[1, 37.5, 8], [2, 37.5, 7], [3, 37.5, 8], [4, 37.5, 7]]);
   });
 
+  it("passes over a newer session with fewer sets than are planned now, and says so", async () => {
+    const short = [...sets, set("planned-old", 2, 35, 8, "2026-10-20T09:01:00Z"), set("planned-old", 3, 35, 7, "2026-10-20T09:02:00Z"), set("planned-old", 4, 35, 6, "2026-10-20T09:03:00Z"), set("planned-old", 5, 35, 6, "2026-10-20T09:04:00Z")];
+    const { db } = fakeDb({ workout_sets: short, workout_sessions: sessions });
+    const five = await lastSessionFor(db, CLIENT, [BENCH], "current", { [BENCH]: 5 });
+    expect(five[BENCH]).toMatchObject({ performedOn: "2026-10-20", passedOver: true });
+    expect(five[BENCH].sets).toHaveLength(5);
+    // Four are enough for the newer one.
+    const four = await lastSessionFor(db, CLIENT, [BENCH], "current", { [BENCH]: 4 });
+    expect(four[BENCH].performedOn).toBe("2026-11-02");
+    expect(four[BENCH].passedOver).toBeUndefined();
+  });
+
+  it("takes the most recent session when none ever did that many sets, and warm-ups do not count", async () => {
+    const withWarmup = [...sets, set("adhoc-new", 5, 20, 10, "2026-11-02T08:59:00Z", BENCH, true)];
+    const { db } = fakeDb({ workout_sets: withWarmup, workout_sessions: sessions });
+    const last = await lastSessionFor(db, CLIENT, [BENCH], "current", { [BENCH]: 5 });
+    expect(last[BENCH].performedOn).toBe("2026-11-02");
+    expect(last[BENCH].passedOver).toBeUndefined();
+  });
+
   it("skips the session being logged and any session that was never finished", async () => {
     const { db } = fakeDb({ workout_sets: sets, workout_sessions: sessions });
     const last = await lastSessionFor(db, CLIENT, [BENCH], "adhoc-new");

@@ -190,4 +190,9 @@ export type FinishWorkoutInput = z.infer<typeof finishWorkoutSchema>;
 
 export const progressionDecisionSchema = z.object({ client_id: uuidField, key: z.string().trim().min(1).max(120), decision: z.enum(["approved", "dismissed"]) });
 
-export const exerciseHistorySchema = z.object({ session_id: uuidField, exercise_id: uuidField });
+export const exerciseHistorySchema = z.object({
+  session_id: uuidField,
+  exercise_id: uuidField,
+  /** Working set rows on screen, so "last time" is a session that did at least that many when there is one. */
+  sets: z.number().int().min(0).max(50).default(3),
+});

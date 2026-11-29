@@ -22,8 +22,9 @@ import type { ClientRequest } from "@/lib/requests/rules";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
 import type { LoggerData } from "@/lib/data/training";
 import type { SessionMediaView } from "@/lib/data/session-media";
-import { blankSet, draftExerciseNotes, draftStats, draftToSaveSets, describePrevious, effectiveRest, firstInt, initialDraft, mergeDraft, parseNumber, previousToDraft, type Draft, type ExerciseDraft, type SetDraft } from "@/lib/training/draft";
-import { TYPE_SPECS, formatDuration, parseDuration } from "@/lib/training/exercise-types";
+import { blankSet, draftExerciseNotes, draftStats, draftToSaveSets, describePrevious, effectiveRest, firstInt, initialDraft, mergeDraft, parseNumber, previousToDraft, rowSuggestion, type Draft, type ExerciseDraft, type SetDraft } from "@/lib/training/draft";
+import { formatDMY } from "@/lib/format/au";
+import { TYPE_SPECS, parseDuration } from "@/lib/training/exercise-types";
 import { summariseLast } from "@/lib/training/last-session";
 import { describePr } from "@/lib/training/pr";
 import { livePrCheck, livePrMessage, type LivePr } from "@/lib/training/pr-live";
@@ -234,9 +235,9 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
   // A lift added on the fly (or swapped in) has no history from the page, so look it up: last time per set, and the records to beat.
   const [lookingUp, setLookingUp] = useState<string[]>(() => draft.exercises.filter((ex) => ex.programExerciseId === null && ex.last === null && Object.keys(ex.priorBests).length === 0).map((ex) => ex.key));
   const fetchHistory = useCallback(
-    async (key: string, exerciseId: string) => {
+    async (key: string, exerciseId: string, sets: number) => {
       try {
-        const res = await getExerciseHistory({ session_id: data.sessionId, exercise_id: exerciseId });
+        const res = await getExerciseHistory({ session_id: data.sessionId, exercise_id: exerciseId, sets });
         if (!res.ok) return;
         update((d) => {
           const ex = d.exercises.find((x) => x.key === key);
@@ -252,13 +253,13 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data.sessionId],
   );
-  const loadHistory = (key: string, exerciseId: string) => {
+  const loadHistory = (key: string, exerciseId: string, sets: number) => {
     setLookingUp((k) => [...k, key]);
-    void fetchHistory(key, exerciseId);
+    void fetchHistory(key, exerciseId, sets);
   };
   // Drafts saved before this existed can hold on-the-fly lifts with no history: fill them in once.
   useEffect(() => {
-    for (const ex of draft.exercises) if (ex.programExerciseId === null && ex.last === null && Object.keys(ex.priorBests).length === 0) void fetchHistory(ex.key, ex.exerciseId);
+    for (const ex of draft.exercises) if (ex.programExerciseId === null && ex.last === null && Object.keys(ex.priorBests).length === 0) void fetchHistory(ex.key, ex.exerciseId, ex.sets.length);
     // once, when the screen opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -380,18 +381,19 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
       });
     });
     openExercise(key, e.id);
-    loadHistory(key, e.id);
+    loadHistory(key, e.id, 3);
   }
 
   function replaceExercise(key: string, e: PickerExercise) {
     const info = data.catalog.find((c) => c.id === e.id);
+    const rows = draft.exercises.find((x) => x.key === key)?.sets.length ?? 3;
     update((d) => {
       const ex = d.exercises.find((x) => x.key === key);
       if (!ex) return;
       Object.assign(ex, { exerciseId: e.id, name: e.name, equipment: e.equipment, exerciseType: e.exercise_type, muscleGroup: e.muscle_group, programExerciseId: null, priorBests: {}, last: null, cues: info?.cues ?? "", videoUrl: info?.videoUrl ?? null, sets: ex.sets.map(() => blankSet()) });
     });
     toast.success(`Swapped for ${e.name}`);
-    loadHistory(key, e.id);
+    loadHistory(key, e.id, rows);
   }
 
   const move = (ei: number, delta: number) =>
@@ -536,6 +538,7 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
           const spec = TYPE_SPECS[ex.exerciseType];
           const lastSummary = ex.last ? summariseLast(ex.last, ex.exerciseType) : "";
           const lastWorking = ex.last ? ex.last.sets.filter((s) => !s.isWarmup) : [];
+          const suggestions = ex.sets.map((_, si) => rowSuggestion(ex, lastWorking[si]));
           const rest = effectiveRest(ex);
           return (
             <li key={ex.key} className={cn("rounded-2xl border bg-card", ex.skipped && "opacity-70")}>
@@ -593,19 +596,25 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
                     </Button>
                   ) : (
                     <>
-                      <p className="text-sm text-muted-foreground">{lastSummary ? <><span className="font-medium text-foreground">Last time:</span> {lastSummary}</> : lookingUp.includes(ex.key) ? "Looking up last time…" : "First time logging this one."}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {lastSummary ? (
+                          <>
+                            {/* When a newer session did fewer sets, say which one these numbers are from. */}
+                            <span className="font-medium text-foreground">{ex.last?.passedOver ? `Last time with ${plural(lastWorking.length, "set")} (${formatDMY(ex.last.performedOn)}):` : "Last time:"}</span> {lastSummary}
+                          </>
+                        ) : lookingUp.includes(ex.key) ? (
+                          "Looking up last time…"
+                        ) : (
+                          "First time logging this one."
+                        )}
+                      </p>
 
                       <div className="grid gap-2">
                         <SetTableHeader type={ex.exerciseType} trackRpe={draft.trackRpe} />
                         <ul className="grid gap-2" aria-label={`${ex.name} sets`}>
                           {ex.sets.map((s, si) => {
-                            const last = lastWorking[si] ?? lastWorking[lastWorking.length - 1];
                             const previousSet = lastWorking[si];
-                            const placeholderWeight = last?.weightKg ? String(last.weightKg) : ex.targetLoadKg ? String(ex.targetLoadKg) : "";
-                            const placeholderReps = last?.reps != null ? String(last.reps) : ex.targetReps;
-                            // For a timed exercise the plan's "reps" box holds the time ("45", "1:00"); the last session's own values win.
-                            const placeholderDuration = last?.durationSeconds ? formatDuration(last.durationSeconds) : parseDuration(ex.targetReps) !== null && spec.fields.includes("duration") ? ex.targetReps : "";
-                            const placeholderDistance = last?.distanceM ? String(last.distanceM / 1000) : "";
+                            const hint = suggestions[si];
                             return (
                               <SetRow
                                 key={s.id}
@@ -616,16 +625,17 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
                                 onUsePrevious={previousSet ? () => update((d) => void Object.assign(d.exercises[ei].sets[si], previousToDraft(ex.exerciseType, previousSet))) : undefined}
                                 trackRpe={draft.trackRpe}
                                 exerciseName={ex.name}
-                                placeholderWeight={placeholderWeight}
-                                placeholderReps={placeholderReps}
-                                placeholderDuration={placeholderDuration}
-                                placeholderDistance={placeholderDistance}
+                                placeholderWeight={hint.weight}
+                                placeholderReps={hint.reps}
+                                placeholderDuration={hint.duration}
+                                placeholderDistance={hint.distance}
                                 onChange={(patch) => update((d) => void Object.assign(d.exercises[ei].sets[si], patch))}
-                                onToggleDone={() => tickSet(ei, si, { weight: placeholderWeight, reps: placeholderReps, duration: placeholderDuration, distance: placeholderDistance })}
+                                onToggleDone={() => tickSet(ei, si, hint)}
                               />
                             );
                           })}
                         </ul>
+                        {suggestions.some((h, si) => !ex.sets[si].done && (h.weight || h.reps || h.duration || h.distance)) ? <p className="text-xs text-muted-foreground">Grey numbers are suggestions. Ticking a set uses them.</p> : null}
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

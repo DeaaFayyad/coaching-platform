@@ -146,8 +146,8 @@ export const discardSession = formAction("discardSession", discardSessionSchema,
 });
 
 /** Last time and personal bests for one exercise, for a lift added to the workout on the fly or swapped in (planned ones come with the page). */
-export const getExerciseHistory = jsonAction("getExerciseHistory", exerciseHistorySchema, async ({ session_id, exercise_id }) => {
+export const getExerciseHistory = jsonAction("getExerciseHistory", exerciseHistorySchema, async ({ session_id, exercise_id, sets }) => {
   const ctx = await requireClient();
   const supabase = await supabaseServer();
-  return exerciseHistoryFor(supabase, ctx.client.id, exercise_id, session_id);
+  return exerciseHistoryFor(supabase, ctx.client.id, exercise_id, session_id, sets);
 });

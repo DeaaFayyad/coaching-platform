@@ -1,5 +1,6 @@
 /**
- * "What did I do last time?" for each exercise: the most recent completed session that included it.
+ * "What did I do last time?" for each exercise: the most recent completed session that did at least as many working sets as are
+ * planned now, so every row has its own previous value; if none ever did that many, simply the most recent one.
  * Pure so the picking rule is unit tested separately from the queries.
  */
 import { formatDistance, formatDuration, type ExerciseType } from "./exercise-types";
@@ -23,28 +24,32 @@ export interface PastSession {
 
 export interface LastSessionSets {
   performedOn: string;
+  /** True when a more recent session was passed over because it had fewer sets than are planned now. */
+  passedOver?: boolean;
   sets: { setNumber: number; reps: number | null; weightKg: number | null; isWarmup: boolean; durationSeconds?: number | null; distanceM?: number | null }[];
 }
 
-export function pickLastSessions(sets: PastSet[], sessions: PastSession[]): Record<string, LastSessionSets> {
-  const sessionById = new Map(sessions.filter((s) => s.completed_at !== null).map((s) => [s.id, s]));
-  const latest = new Map<string, PastSession>();
+const newerFirst = (a: PastSession, b: PastSession) => b.performed_on.localeCompare(a.performed_on) || (b.completed_at ?? "").localeCompare(a.completed_at ?? "");
 
+/** `wanted` is how many working sets are planned now, per exercise. An exercise left out takes the most recent session. */
+export function pickLastSessions(sets: PastSet[], sessions: PastSession[], wanted: Record<string, number> = {}): Record<string, LastSessionSets> {
+  const sessionById = new Map(sessions.filter((s) => s.completed_at !== null).map((s) => [s.id, s]));
+  /** Per exercise: the finished sessions that included it, with how many working sets each did. */
+  const done = new Map<string, Map<string, number>>();
   for (const set of sets) {
-    const session = sessionById.get(set.session_id);
-    if (!session) continue;
-    const current = latest.get(set.exercise_id);
-    const newer =
-      !current ||
-      session.performed_on > current.performed_on ||
-      (session.performed_on === current.performed_on && (session.completed_at ?? "") > (current.completed_at ?? ""));
-    if (newer) latest.set(set.exercise_id, session);
+    if (!sessionById.has(set.session_id)) continue;
+    const mine = done.get(set.exercise_id) ?? new Map<string, number>();
+    mine.set(set.session_id, (mine.get(set.session_id) ?? 0) + (set.is_warmup ? 0 : 1));
+    done.set(set.exercise_id, mine);
   }
 
   const out: Record<string, LastSessionSets> = {};
-  for (const [exerciseId, session] of latest) {
+  for (const [exerciseId, mine] of done) {
+    const ordered = [...mine.keys()].map((id) => sessionById.get(id) as PastSession).sort(newerFirst);
+    const session = ordered.find((s) => (mine.get(s.id) ?? 0) >= (wanted[exerciseId] ?? 0)) ?? ordered[0];
     out[exerciseId] = {
       performedOn: session.performed_on,
+      ...(session.id === ordered[0].id ? {} : { passedOver: true }),
       sets: sets
         .filter((s) => s.exercise_id === exerciseId && s.session_id === session.id)
         .sort((a, b) => a.set_number - b.set_number)

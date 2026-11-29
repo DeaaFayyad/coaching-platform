@@ -167,6 +167,24 @@ export function describePrevious(type: ExerciseType, s: { weightKg: number | nul
   return parts.length ? parts.join(compact ? "" : " ") : "–";
 }
 
+/**
+ * The grey suggestion in one set row: that same set last time, otherwise the coach's target. Never another set's numbers, so a
+ * row with nothing under "Previous" borrows none.
+ */
+export function rowSuggestion(
+  plan: { exerciseType: ExerciseType; targetLoadKg: number | null; targetReps: string },
+  previous?: { weightKg: number | null; reps: number | null; durationSeconds?: number | null; distanceM?: number | null },
+): { weight: string; reps: string; duration: string; distance: string } {
+  // For a timed exercise the plan's "reps" box holds the time ("45", "1:00").
+  const plannedTime = parseDuration(plan.targetReps) !== null && TYPE_SPECS[plan.exerciseType].fields.includes("duration") ? plan.targetReps : "";
+  return {
+    weight: previous?.weightKg ? String(previous.weightKg) : plan.targetLoadKg ? String(plan.targetLoadKg) : "",
+    reps: previous?.reps != null ? String(previous.reps) : plan.targetReps,
+    duration: previous?.durationSeconds ? formatDuration(previous.durationSeconds) : plannedTime,
+    distance: previous?.distanceM ? String(previous.distanceM / 1000) : "",
+  };
+}
+
 /** The values a tap on the PREVIOUS cell copies into the boxes (as typed text). */
 export function previousToDraft(type: ExerciseType, s: { weightKg: number | null; reps: number | null; durationSeconds?: number | null; distanceM?: number | null }): Partial<SetDraft> {
   const fields = TYPE_SPECS[type].fields;

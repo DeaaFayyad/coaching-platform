@@ -393,7 +393,8 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
   const ids = [...new Set([...plannedRows.map((p) => p.exercise_id), ...savedSets.map((s) => s.exerciseId)])];
   const [catalog, last, ledger] = await Promise.all([
     catalogQ,
-    lastSessionFor(supabase, clientId, ids, sessionId),
+    // Rows on screen per exercise: the plan's count, or the three an added lift starts with.
+    lastSessionFor(supabase, clientId, ids, sessionId, Object.fromEntries(ids.map((id) => [id, plannedRows.find((p) => p.exercise_id === id)?.sets ?? 3]))),
     ids.length > 0 ? supabase.from("personal_records").select("exercise_id, type, value").eq("client_id", clientId).in("exercise_id", ids).neq("session_id", sessionId).limit(2000) : Promise.resolve({ data: [], error: null }),
   ]);
   if (ledger.error) throw ledger.error;
@@ -479,7 +480,7 @@ export async function getLoggerData(supabase: Db, sessionId: string, clientId: s
  * a plan or an empty one they started themselves, excluding the one being logged. Each exercise is looked up on its own, so one
  * lift with a long history can never crowd another out of a shared row limit.
  */
-export async function lastSessionFor(supabase: Db, clientId: string, exerciseIds: string[], excludeSessionId: string): Promise<Record<string, LastSessionSets>> {
+export async function lastSessionFor(supabase: Db, clientId: string, exerciseIds: string[], excludeSessionId: string, wanted: Record<string, number> = {}): Promise<Record<string, LastSessionSets>> {
   const ids = [...new Set(exerciseIds)].slice(0, 40);
   if (ids.length === 0) return {};
   const results = await Promise.all(
@@ -502,7 +503,7 @@ export async function lastSessionFor(supabase: Db, clientId: string, exerciseIds
   if (sessionIds.length === 0) return {};
   const { data: sessions, error: sessionError } = await supabase.from("workout_sessions").select("id, performed_on, completed_at").in("id", sessionIds);
   if (sessionError) throw sessionError;
-  return pickLastSessions(sets, sessions);
+  return pickLastSessions(sets, sessions, wanted);
 }
 
 export interface ExerciseHistory {
@@ -511,9 +512,9 @@ export interface ExerciseHistory {
 }
 
 /** Last time and best-so-far for one exercise, for a lift added to a workout on the fly (so it has the same history a planned one does). */
-export async function exerciseHistoryFor(supabase: Db, clientId: string, exerciseId: string, excludeSessionId: string): Promise<ExerciseHistory> {
+export async function exerciseHistoryFor(supabase: Db, clientId: string, exerciseId: string, excludeSessionId: string, sets = 0): Promise<ExerciseHistory> {
   const [last, ledger] = await Promise.all([
-    lastSessionFor(supabase, clientId, [exerciseId], excludeSessionId),
+    lastSessionFor(supabase, clientId, [exerciseId], excludeSessionId, { [exerciseId]: sets }),
     supabase.from("personal_records").select("exercise_id, type, value").eq("client_id", clientId).eq("exercise_id", exerciseId).neq("session_id", excludeSessionId).limit(500),
   ]);
   if (ledger.error) throw ledger.error;

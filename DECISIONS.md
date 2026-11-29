@@ -590,3 +590,5 @@ Timings from the user's own region to a Sydney project (nothing here was measure
 
 **D-213 — Muscle names are never cut short.** The heat map forced up to twelve tiles in a row and trimmed the names ("Shou…", "Ham…"). It now fits as many tiles across as have room for the longest name and wraps the rest; each tile's tooltip gives the name and sets, and the day card's muscle line wraps to two lines instead of trimming. Checked at 390, 768, 1280 and 1440 px in 1, 2 and 4 week views.
 
+**D-214 — A set row never borrows another set's numbers.** A row past last time's set count showed "–" under Previous but took the last set's values as its grey suggestion, and ticking it logged them. Now "last time" is the most recent finished session with at least as many working sets as there are rows (when a newer, shorter one is passed over the line says "Last time with 3 sets (28/10/2026):"); if none ever did that many, the most recent. A row's grey numbers are that same set last time, otherwise the coach's target, otherwise nothing, and a line under the table says grey numbers are suggestions that a tick uses.
+

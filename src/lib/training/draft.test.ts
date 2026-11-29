@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LoggerData, LoggerExercise } from "@/lib/data/training";
-import { describePrevious, draftExerciseNotes, draftStats, draftToSaveSets, effectiveRest, initialDraft, mergeDraft, normaliseSet, previousToDraft, type Draft, type ExerciseDraft } from "./draft";
+import { describePrevious, draftExerciseNotes, draftStats, draftToSaveSets, effectiveRest, initialDraft, mergeDraft, normaliseSet, previousToDraft, rowSuggestion, type Draft, type ExerciseDraft } from "./draft";
 
 const ex = (key: string, patch: Partial<LoggerExercise> = {}): LoggerExercise => ({
   key, exerciseId: `id-${key}`, name: key, equipment: "barbell", exerciseType: "weight_reps", muscleGroup: "quads", programExerciseId: `pe-${key}`, targetSets: 2, targetReps: "8", targetLoadKg: null, targetRpe: null, restSeconds: 120, notes: "", supersetGroup: null, priorBests: {}, sessionNote: "", skipped: false, cues: "", videoUrl: null, last: null, ...patch,
@@ -113,3 +113,21 @@ describe("the PREVIOUS column", () => {
     expect(previousToDraft("distance_duration", { weightKg: null, reps: null, durationSeconds: 1800, distanceM: 5200 })).toEqual({ duration: "30:00", distance: "5.2" });
   });
 });
+
+describe("the grey suggestion in a set row", () => {
+  const bench = { exerciseType: "weight_reps" as const, targetLoadKg: 60, targetReps: "6-8" };
+
+  it("is that same set last time", () => {
+    expect(rowSuggestion(bench, { weightKg: 57.5, reps: 7 })).toMatchObject({ weight: "57.5", reps: "7" });
+  });
+
+  it("with nothing under Previous it borrows no other set: only the coach's target, or nothing", () => {
+    expect(rowSuggestion(bench, undefined)).toMatchObject({ weight: "60", reps: "6-8" });
+    expect(rowSuggestion({ ...bench, targetLoadKg: null, targetReps: "" }, undefined)).toEqual({ weight: "", reps: "", duration: "", distance: "" });
+  });
+
+  it("reads a timed plan's reps box as the time", () => {
+    expect(rowSuggestion({ exerciseType: "duration", targetLoadKg: null, targetReps: "0:45" }, undefined).duration).toBe("0:45");
+  });
+});
+
