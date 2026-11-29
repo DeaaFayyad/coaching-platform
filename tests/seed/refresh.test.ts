@@ -15,6 +15,8 @@ const SEEDED = "2026-11-04";
 const TODAY = "2026-11-28";
 const DAYS = 24;
 const TRAINING = 21;
+/** Early in the morning of the refresh day, so that evening things from the seed day would otherwise be in the future. */
+const NOW = new Date(`${TODAY}T05:00:00+11:00`);
 
 const REAL_USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const REAL_CLIENT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -139,11 +141,12 @@ beforeAll(async () => {
     insert into public.weekly_digests (coach_id, client_id, week_start, headline, created_at) values ('${COACH_ID}', '${mine()}', '2026-11-02', 'A week', '${SEEDED}T00:00:00Z');
   `);
 
+  await db.exec(`insert into public.journal_entries (client_id, body, visibility, created_at) values ('${mine()}', 'Written that evening', 'private', '${SEEDED}T21:58:00+11:00')`);
   startsBefore = await q<{ id: string; d: string }>(`select id::text, start_date::text as d from public.programs where client_id in (${demo}) order by id`);
   before = await snapshot();
-  preview = await refreshDemoDates(db, TODAY, { dryRun: true });
+  preview = await refreshDemoDates(db, TODAY, { dryRun: true, now: NOW });
   afterPreview = await snapshot();
-  result = await refreshDemoDates(db, TODAY);
+  result = await refreshDemoDates(db, TODAY, { now: NOW });
 }, 240_000);
 
 afterAll(async () => {
@@ -231,17 +234,28 @@ describe("npm run seed:refresh", () => {
     expect(await q(`select raw_user_meta_data ->> 'demo_seeded_on' as d from auth.users where id = '${COACH_ID}'`)).toEqual([{ d: TODAY }]);
   });
 
-  it("running it again the same day changes nothing", async () => {
+  it("leaves nothing in the demo later than now", async () => {
+    expect(await q(`select created_at = timestamptz '${NOW.toISOString()}' as clamped from public.journal_entries where body = 'Written that evening'`)).toEqual([{ clamped: true }]);
+    for (const t of ["journal_entries", "messages", "attention_flags", "notifications", "check_ins", "quick_logs", "analytics_events"]) {
+      const key = t === "notifications" ? `recipient_id = '${profileId("mia")}'` : `client_id in (${demo})`;
+      expect(await q(`select 1 from public.${t} where ${key} and created_at > timestamptz '${NOW.toISOString()}'`), t).toEqual([]);
+    }
+  });
+
+  it("running it again the same day changes nothing, but still pulls back a time that is later than now", async () => {
     const first = await snapshot();
-    expect(await refreshDemoDates(db, TODAY)).toEqual({ status: "current", anchor: TODAY });
+    expect(await refreshDemoDates(db, TODAY, { now: NOW })).toEqual({ status: "current", anchor: TODAY, tidied: 0 });
     expect(await snapshot()).toEqual(first);
+    await db.exec(`update public.journal_entries set created_at = '${TODAY}T22:00:00+11:00' where body = 'Written that evening'`);
+    // Two: the time set here, and the "updated" time that editing it stamped with the real clock.
+    expect(await refreshDemoDates(db, TODAY, { now: NOW })).toEqual({ status: "current", anchor: TODAY, tidied: 2 });
   });
 
   it("run day after day for three weeks, it never loses a workout and stays current", async () => {
     let count = (await snapshot()).sessions.length;
     for (let day = 1; day <= 21; day++) {
       const on = addDays(TODAY, day);
-      expect(await refreshDemoDates(db, on)).toMatchObject({ status: "moved", days: 1, trainingDays: 0 });
+      expect(await refreshDemoDates(db, on, { now: new Date(`${on}T05:00:00+11:00`) })).toMatchObject({ status: "moved", days: 1, trainingDays: 0 });
       const now = (await snapshot()).sessions.filter((r) => r.id !== OWN_SESSION);
       expect(now.length + 1).toBeGreaterThanOrEqual(count);
       count = now.length + 1;

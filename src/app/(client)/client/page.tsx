@@ -43,7 +43,7 @@ export default async function ClientTodayPage() {
     // RLS only ever lets a client read a digest their coach has approved.
     supabase.from("weekly_digests").select("week_start, headline, wins, focus, stats, ai_assisted").eq("client_id", ctx.client.id).eq("status", "approved").gte("week_start", addDays(today, -20)).order("week_start", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("quick_logs").select("training, nutrition").eq("client_id", ctx.client.id).eq("log_date", today).maybeSingle(),
-    supabase.from("milestones").select("key, title, achieved_on").eq("client_id", ctx.client.id).is("seen_at", null).order("achieved_on", { ascending: false }).limit(50),
+    supabase.from("milestones").select("key, title, achieved_on").eq("client_id", ctx.client.id).is("seen_at", null).gte("achieved_on", addDays(today, -14)).order("achieved_on", { ascending: false }).limit(50),
     listClientRequests(supabase, ctx.client.id),
   ]);
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);

@@ -19,6 +19,12 @@ async function startWorkoutWithBench(page: Page) {
   await page.getByRole("list", { name: "Exercises" }).getByRole("button", { name: /^Barbell Bench Press/ }).first().click();
   await expect(page.getByLabel(/set 1 weight in kilograms/)).toBeVisible({ timeout: 20_000 });
 }
+/** Between 9 pm and 7 am the app holds back re-reminders, so this test's phone says it is midday whenever it is run. */
+async function atMidday(page: Page) {
+  const hour = Number(new Intl.DateTimeFormat("en-AU", { hour: "numeric", hourCycle: "h23", timeZone: "Australia/Sydney" }).format(new Date()));
+  await page.clock.setFixedTime(new Date(Date.now() - ((hour - 12 + 24) % 24) * 3_600_000));
+}
+
 async function tickSet(page: Page, n: number) {
   if (!(await page.getByLabel(new RegExp(`set ${n} weight in kilograms`)).count())) await page.getByRole("button", { name: /^Add set/ }).first().click();
   await page.getByLabel(new RegExp(`set ${n} weight in kilograms`)).fill("20");
@@ -43,6 +49,7 @@ test("a request goes from the coach, through a workout and an uploaded video, to
 
   // 2. Mia, in a workout. The template asks for up to three reminders: when she opens the exercise, then gently after a set. "Later"
   // puts it away; after the third it never comes back, however many sets she does. "Not today" keeps it away for that workout.
+  await atMidday(page);
   await logIn(page, CLIENT_EMAIL);
   await startWorkoutWithBench(page);
   await expect(card(page)).toHaveCount(1, { timeout: 20_000 });

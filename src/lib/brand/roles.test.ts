@@ -17,6 +17,13 @@ describe.each(["light", "dark"] as const)("brand colour roles (%s)", (theme) => 
     for (const c of [r.brand, r.primary, r.primaryForeground, r.soft, r.softForeground, r.ring]) expect(c).toMatch(/^#[0-9a-f]{6}$/);
   });
 
+  it.each(BRANDS)("%s stays readable while a filled button is hovered", (hex) => {
+    // The hover is brightness(0.92) on the whole button, which scales the label and the fill alike.
+    const hovered = (c: string) => `#${[1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.92).toString(16).padStart(2, "0")).join("")}`;
+    const r = brandRoles(hex, theme);
+    expect(contrastRatio(hovered(r.primaryForeground), hovered(r.primary))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("keeps a colour that already reads well exactly as the coach chose it", () => {
     expect(brandRoles("#1e3a8a", "light").primary).toBe("#1e3a8a");
   });

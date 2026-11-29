@@ -118,7 +118,9 @@ function EntryRow({ entry, readOnly }: { entry: DiaryEntry; readOnly?: boolean }
   if (readOnly) return <li className="flex items-center gap-3 rounded-xl border px-3 py-2">{body}</li>;
   return (
     <li>
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Edit ${entry.name}`} className="flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+      <button type="button" onClick={() => setOpen(true)} className="flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+        {/* Named by what is on it (name and amounts), with the action in front: a label of its own would hide the amounts. */}
+        <span className="sr-only">Edit </span>
         {body}
       </button>
       {open ? <EditEntryDialog entry={entry} open={open} onOpenChange={setOpen} /> : null}

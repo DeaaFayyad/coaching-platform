@@ -10,6 +10,8 @@
  *    ever pushed into the future or removed. The days left over (up to six) are filled by repeating the same weekday's workout
  *    from the week before, on the next week of the program. Weekly summaries move by whole weeks too: they start on Mondays.
  *  - Risk scores are removed; they are worked out again the next time they are looked at.
+ *  - Clock times are kept, so something done in the evening of the seed day would now be this evening, which may not have come yet:
+ *    any demo time later than now is set to now (also on a run that has nothing to move).
  *
  * It all happens in one transaction, with the tables' own triggers (some forbid changing a date) paused inside it.
  */
@@ -28,7 +30,7 @@ const FAR = 14_000;
 
 export type RefreshResult =
   | { status: "no_demo" }
-  | { status: "current"; anchor: YMD }
+  | { status: "current"; anchor: YMD; tidied: number }
   | { status: "moved"; anchor: YMD; days: number; trainingDays: number; clients: number; addedSessions: number };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -80,7 +82,7 @@ interface Move {
 }
 
 /** With `dryRun`, everything is done and then rolled back: it says what would move, and proves the database would allow it. */
-export async function refreshDemoDates(db: Queryable, today: YMD, options: { dryRun?: boolean } = {}): Promise<RefreshResult> {
+export async function refreshDemoDates(db: Queryable, today: YMD, options: { dryRun?: boolean; now?: Date } = {}): Promise<RefreshResult> {
   if (!isYmd(today)) throw new Error("Bad date.");
   const coachId = await demoCoachId(db);
   if (!coachId) return { status: "no_demo" };
@@ -101,8 +103,8 @@ export async function refreshDemoDates(db: Queryable, today: YMD, options: { dry
 
   const anchor = await anchorOf(db, coachId, clients);
   if (!anchor) return { status: "no_demo" };
-  const days = daysBetween(anchor, today);
-  if (days <= 0) return { status: "current", anchor };
+  const days = Math.max(0, daysBetween(anchor, today));
+  const now = `timestamptz '${(options.now ?? new Date()).toISOString()}'`;
   const weeks = Math.floor(days / 7) * 7;
   /** Where the training the seed wrote ends once moved; from here to yesterday is filled from the week before. */
   const gapStart = addDays(anchor, weeks);
@@ -164,6 +166,15 @@ export async function refreshDemoDates(db: Queryable, today: YMD, options: { dry
   const run = (sql: string) => db.query(sql);
   const count = async (sql: string) => (await db.query(sql)).rows.length;
 
+  /** Anything the demo "did" later than now is set to now. Expiry times are meant to be in the future and are left alone. */
+  async function tidy(): Promise<number> {
+    let changed = 0;
+    for (const m of [...exact, ...training, ...weekly, { table: "milestones", scope: mine, times: ["created_at", "seen_at", "celebrated_at"] }, { table: "hub_notes", scope: mine, times: ["created_at"] }] as Move[])
+      for (const column of m.times ?? []) if (column !== "expires_at") changed += await count(`update public.${m.table} set ${column} = ${now} where (${m.scope}) and ${column} > ${now} returning 1`);
+    await run(`update public.threads t set last_message_at = (select max(created_at) from public.messages m where m.thread_id = t.id) where t.${mine} and exists (select 1 from public.messages m where m.thread_id = t.id)`);
+    return changed;
+  }
+
   /** Moves one table's seeded rows by `by` days. */
   async function move(m: Move, by: number) {
     if (by === 0) return;
@@ -185,6 +196,13 @@ export async function refreshDemoDates(db: Queryable, today: YMD, options: { dry
     await run("set local time zone 'Australia/Sydney'");
     for (const t of touched) await run(`alter table public.${t} disable trigger user`);
 
+    if (days === 0) {
+      const tidied = await tidy();
+      for (const t of touched) await run(`alter table public.${t} enable trigger user`);
+      await run(options.dryRun ? "rollback" : "commit");
+      return { status: "current", anchor, tidied };
+    }
+
     // Dates written inside a recap's stored numbers.
     await run(`update public.recaps set stats = stats
         || jsonb_build_object('periodStart', ((stats ->> 'periodStart')::date + ${days})::text, 'periodEnd', ((stats ->> 'periodEnd')::date + ${days})::text)
@@ -195,8 +213,6 @@ export async function refreshDemoDates(db: Queryable, today: YMD, options: { dry
     for (const m of training) await move(m, weeks);
     for (const m of weekly) await move(m, weeks);
 
-    // The last message of each thread is whatever is newest now.
-    await run(`update public.threads t set last_message_at = (select max(created_at) from public.messages m where m.thread_id = t.id) where t.${mine} and exists (select 1 from public.messages m where m.thread_id = t.id)`);
     await run(`update public.check_in_schedules set weekday = (weekday + ${days}) % 7 where ${mine}`);
 
     // The days since the moved history ends: each repeats the finished workout of a week before, where there was one and nothing
@@ -246,6 +262,7 @@ export async function refreshDemoDates(db: Queryable, today: YMD, options: { dry
     await move({ table: "hub_notes", scope: mine, when: madeBy(), times: ["created_at"] }, days);
 
     await run(`delete from public.risk_scores where ${mine}`);
+    await tidy(); // also points each thread at its newest message
 
     for (const t of touched) await run(`alter table public.${t} enable trigger user`);
     await markCurrent(db, coachId, today);
