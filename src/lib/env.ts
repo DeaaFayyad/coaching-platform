@@ -60,6 +60,17 @@ export function barcodeFeatureEnabled(): boolean {
   return process.env.NEXT_PUBLIC_FEATURE_BARCODE !== "0";
 }
 
+/**
+ * Whether exercise pictures are shown. Their rights are not settled (docs/exercise-data.md), so unless EXERCISE_IMAGES_ENABLED says
+ * otherwise they are on in development and off in production. Read on the server only.
+ */
+export function exerciseImagesEnabled(): boolean {
+  const set = process.env.EXERCISE_IMAGES_ENABLED?.trim().toLowerCase();
+  if (set === "1" || set === "true") return true;
+  if (set === "0" || set === "false") return false;
+  return process.env.NODE_ENV !== "production";
+}
+
 /** Public base URL of the app (no trailing slash), for links in emails. Never throws. */
 export function appUrl(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");

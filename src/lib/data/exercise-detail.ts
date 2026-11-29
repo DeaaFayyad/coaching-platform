@@ -2,6 +2,7 @@ import { bestOfSession } from "@/lib/training/records";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
+import { exerciseImagesEnabled } from "@/lib/env";
 import { parseVideoLink, type VideoLink } from "@/lib/exercises/video";
 import { isExerciseType, type ExerciseType } from "@/lib/training/exercise-types";
 import { describeRecord, estimate1RM, groupRecordsByExercise, type ExerciseRecord, type PrType } from "@/lib/training/pr";
@@ -23,7 +24,7 @@ export interface ExerciseDetail {
   primaryMuscles: string[];
   secondaryMuscles: string[];
   steps: string[];
-  /** Public addresses of our own copies of the pictures; empty until pictures have been imported. */
+  /** Public addresses of our own copies of the pictures; empty until imported, and while pictures are switched off. */
   images: string[];
   /** Where it came from, shown at the bottom of the sheet. */
   source: { label: string; license: string | null };
@@ -94,7 +95,8 @@ export async function loadExerciseDetail(db: Db, p: { exerciseId: string; profil
   const note = noteRows[0];
   const mine = p.isCoach ? (noteRows.find((n) => n.coach_id === p.profileId) ?? null) : null;
 
-  const images = (e.images ?? []).slice(0, 6).map((path) => db.storage.from("exercise-images").getPublicUrl(path).data.publicUrl);
+  // Switched off, no address of a picture leaves the server and the sheet is words only.
+  const images = exerciseImagesEnabled() ? (e.images ?? []).slice(0, 6).map((path) => db.storage.from("exercise-images").getPublicUrl(path).data.publicUrl) : [];
 
   return {
     id: e.id,

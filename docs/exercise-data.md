@@ -33,6 +33,34 @@ The owner of this app decided (fixes round 1, item 9) to show them anyway. What 
 * The safest route is still to ask the maintainers where the pictures came from, or to replace them with your own photography.
   Videos are not bundled at all: coaches add their own YouTube or Vimeo links per exercise.
 
+## Switching the pictures on and off: `EXERCISE_IMAGES_ENABLED`
+
+Unset, pictures are **shown in development and hidden in production** (`next start` and any deployment, previews included). `1` shows
+them, `0` hides them. Hidden, the exercise sheet is words only: steps, muscles, your cues and video link, and history. The server
+sends no picture addresses at all.
+
+The switch hides them in the app. It does **not** remove files: the `exercise-images` bucket is public, so anything imported there
+can still be opened by its address.
+
+### Before you set `EXERCISE_IMAGES_ENABLED=1` on a live site
+
+Do one of these first, because as things stand nobody has confirmed you may publish these pictures:
+
+1. **Your own photographs** (or video stills) of each exercise you care about, with written consent from whoever appears in them.
+2. **A licensed pack** of exercise pictures or animations whose licence covers commercial use in an app. Keep the licence and the
+   receipt, and credit it as it asks.
+3. **Diagrams** drawn for you, with the rights assigned to you in writing.
+
+Then replace what is stored:
+
+* Take the dataset's pictures down in the live project: `update public.exercises set images = '{}' where source in ('free-exercise-db', 'builtin');`
+  and empty the `exercise-images` bucket.
+* Upload yours to that bucket and record their paths in `exercises.images`, start position first and end position second.
+* Change the credit line under the pictures (`src/components/training/exercise-sheet.tsx`), which currently names free-exercise-db.
+* Do not run `npm run import:exercises -- --images` against the live project again.
+
+A written answer from the maintainers about where the pictures came from and who released them would also settle it. Keep it.
+
 ## What the import does
 
 * **876 dataset exercises become 915 in the library.** 66 of them are one of our 105 built-ins under another name (36 by exact name,
