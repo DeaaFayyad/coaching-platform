@@ -167,10 +167,11 @@ export function ProgramCalendar({
 
             <div className="grid gap-1.5">
               <p className="text-caption font-medium text-muted-foreground">Sets per muscle group this week</p>
-              <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-12">
+              {/* As many tiles across as fit with their whole name: never cut short. */}
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5">
                 {HEAT_GROUPS.map((g) => (
-                  <li key={g} className={cn("grid min-h-12 content-center rounded-lg px-2 py-1 text-center", HEAT_STYLE[heatLevel(coverage[g])])}>
-                    <span className="truncate text-micro">{pretty(g)}</span>
+                  <li key={g} title={`${pretty(g)}: ${plural(coverage[g], "set")}`} className={cn("grid min-h-12 content-center rounded-lg px-1 py-1 text-center", HEAT_STYLE[heatLevel(coverage[g])])}>
+                    <span className="text-micro leading-tight break-words">{pretty(g)}</span>
                     <span className="text-body font-semibold tabular-nums">
                       {coverage[g]}
                       <span className="sr-only"> sets</span>
@@ -267,7 +268,7 @@ function DayCard({
         {weekday !== null ? `${WEEKDAY_SHORT[weekday]} · ` : ""}
         {stats.exercises} {stats.exercises === 1 ? "exercise" : "exercises"} · {plural(stats.sets, "set")}
       </p>
-      {stats.groups.length > 0 ? <p className="truncate text-micro text-muted-foreground">{stats.groups.map(pretty).join(", ")}</p> : null}
+      {stats.groups.length > 0 ? <p title={stats.groups.map(pretty).join(", ")} className="line-clamp-2 text-micro text-muted-foreground">{stats.groups.map(pretty).join(", ")}</p> : null}
       {status ? <p className={cn("text-micro font-medium", status.done ? "text-primary" : "text-muted-foreground")}>{status.label}</p> : null}
     </div>
   );
