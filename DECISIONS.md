@@ -598,3 +598,8 @@ Timings from the user's own region to a Sydney project (nothing here was measure
 
 **D-217 — `npm run demo:cleanup`.** Removes, from demo accounts only (the demo coach's clients whose sign-in is one of the named demo emails), every coach request to Olivia, Chloe, Mia and Noah (the seed creates none) with its files and notifications, and Mia's workouts the seed did not write, with their files and the PR milestones only they earned. A seeded workout is recognised by lasting exactly 55 minutes to the millisecond, which `seed:refresh` preserves and a workout done in the app never matches; anything else, including one in progress, counts as testing. `--dry` lists first. **Not yet run:** on 29/11/2026 the project in `.env.local` did not resolve (see below).
 
+**D-218 — Browser pass for fixes round 2, on the previews.** Coach Today, coach client page, client Today, hub, workout (set ticked, finish dialog), the four Requests views, exercise sheet and training calendar, each at 390 and 1440 px, light and dark: no sideways scrolling, no axe findings, no console errors from the app (the coach Requests preview's made-up video address is blocked by the content security policy). These are the database-free preview pages with made-up data, not the signed-in screens.
+
+### Not verified in this environment (fixes round 2)
+The project named in `.env.local` did not resolve on 29/11/2026, so nothing was run against a real database: not `seed:refresh`, not `demo:cleanup`, none of the browser specs (including the new discard and template ones), not the embedded coach lookup in the sign-in path since D-207 was last exercised, and no signed-in screen. `next` 16.4.3 has moderate advisories fixed in 16.4.6 (`npm audit`); not upgraded.
+
