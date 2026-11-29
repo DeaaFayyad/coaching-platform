@@ -103,9 +103,9 @@ async function profile(name: string, make: () => Promise<BrowserContext>, thrott
     rows.push([p.label, `TTFB ${m("ttfb")} ms · first paint ${m("fcp")} ms · largest paint ${m("lcp")} ms · loaded ${m("load")} ms · ${m("kb")} KB`, async () => {}, ""]);
     console.log(`${p.label.padEnd(15)} TTFB ${String(m("ttfb")).padStart(5)} ms | FCP ${String(m("fcp")).padStart(5)} ms | LCP ${String(m("lcp")).padStart(5)} ms | load ${String(m("load")).padStart(5)} ms | ${m("kb")} KB (median of ${RUNS})`);
   }
-  client.once("dialog", (d) => void d.accept());
   await client.goto(workoutUrl);
   await client.getByRole("button", { name: "Discard workout" }).click();
+  await client.getByRole("alertdialog").getByRole("button", { name: "Discard", exact: true }).click();
   await client.waitForURL(/\/client\/train$/);
   await coachCtx.close();
   await clientCtx.close();

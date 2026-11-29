@@ -13,6 +13,7 @@ import { MEDIA_LIMITS } from "@/lib/config";
 import { MAX_ATTEMPTS, type QueueItem } from "@/lib/media/queue";
 import { cn } from "@/lib/utils";
 import type { useMediaQueue } from "./use-media-queue";
+import { useConfirm } from "@/components/shared/confirm";
 
 type Queue = ReturnType<typeof useMediaQueue>;
 
@@ -155,6 +156,7 @@ export function MediaGallery({ media, names, role, timeZone = "Australia/Sydney"
 function MediaViewer({ media, label, role, timeZone, onClose, onComment, onDeleted }: { media: SessionMediaView | null; label: string; role: "coach" | "client"; timeZone: string; onClose: () => void; onComment: (id: string, c: MediaCommentView) => void; onDeleted: (id: string) => void }) {
   const [text, setText] = useState("");
   const [pending, start] = useTransition();
+  const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
   return (
     <BottomSheet open={media !== null} onOpenChange={(o) => !o && onClose()} title={label || "Photo or video"} description={media ? formatDateTime(media.createdAt, timeZone) : undefined} className="md:max-w-2xl">
@@ -220,8 +222,8 @@ function MediaViewer({ media, label, role, timeZone, onClose, onComment, onDelet
                     variant="ghost"
                     className="h-11 text-destructive"
                     disabled={pending}
-                    onClick={() => {
-                      if (!window.confirm("Remove this from your workout? It can't be undone.")) return;
+                    onClick={async () => {
+                      if (!(await confirm({ title: "Remove this from your workout?", description: "It can't be undone.", confirmLabel: "Remove" }))) return;
                       start(async () => {
                         const res = await deleteSessionMedia({ media_id: media.id });
                         if (res.ok) onDeleted(media.id);

@@ -234,7 +234,7 @@ export function FoodManager({ foods, builtIn }: { foods: FoodRow[]; builtIn: Bui
                           {r.food.verified ? "Unverify" : "Verify"}
                         </ActionButton>
                         <FoodDialog food={r.food} />
-                        <ActionButton action={deleteFood} fields={{ id: r.food.id }} variant="ghost" size="xs" confirm={`Delete "${r.food.name}"? Diary entries that used it keep their numbers.`}>
+                        <ActionButton action={deleteFood} fields={{ id: r.food.id }} variant="ghost" size="xs" confirm={{ title: `Delete "${r.food.name}"?`, description: "Diary entries that used it keep their numbers.", confirmLabel: "Delete" }}>
                           Delete
                         </ActionButton>
                       </div>

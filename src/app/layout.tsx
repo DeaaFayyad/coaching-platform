@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { appName } from "@/lib/env";
 import "./globals.css";
+import { ConfirmProvider } from "@/components/shared/confirm";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -50,7 +51,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en-AU" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <ThemeProvider nonce={nonce}>
-          <TooltipProvider>{children}</TooltipProvider>
+          <ConfirmProvider>
+            <TooltipProvider>{children}</TooltipProvider>
+          </ConfirmProvider>
           <Toaster position="top-center" />
           <RegisterServiceWorker />
         </ThemeProvider>

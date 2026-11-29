@@ -10,6 +10,7 @@ import { idle, type ActionState } from "@/lib/actions/safe-action";
 import type { PhotoView } from "@/lib/data/progress";
 import { formatDMY } from "@/lib/format/au";
 import { cn } from "@/lib/utils";
+import { useConfirmSubmit } from "@/components/shared/confirm";
 
 const poseLabel = (p: string) => p.charAt(0).toUpperCase() + p.slice(1);
 const labelFor = (p: PhotoView) => `${formatDMY(p.takenOn)} · ${poseLabel(p.pose)}`;
@@ -23,18 +24,14 @@ function Photo({ photo, className }: { photo: PhotoView; className?: string }) {
 
 function DeleteButton({ photo }: { photo: PhotoView }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(deletePhoto, idle);
+  const askThenSubmit = useConfirmSubmit();
   useEffect(() => {
     if (state.status === "error") toast.error(state.message);
   }, [state]);
   return (
-    <form
-      action={action}
-      onSubmit={(e) => {
-        if (!window.confirm("Delete this photo? This can't be undone.")) e.preventDefault();
-      }}
-    >
+    <form action={action}>
       <input type="hidden" name="id" value={photo.id} />
-      <Button type="submit" variant="ghost" size="icon-sm" disabled={pending} aria-label={`Delete photo from ${formatDMY(photo.takenOn)}`}>
+      <Button type="submit" variant="ghost" size="icon-sm" disabled={pending} aria-label={`Delete photo from ${formatDMY(photo.takenOn)}`} onClick={(e) => void askThenSubmit(e, { title: "Delete this photo?", description: "This can't be undone.", confirmLabel: "Delete" })}>
         <Trash2Icon aria-hidden />
       </Button>
     </form>

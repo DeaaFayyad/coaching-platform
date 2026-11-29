@@ -9,6 +9,7 @@ import { withdrawSubmission } from "@/lib/actions/requests";
 import type { ClientRequest } from "@/lib/requests/rules";
 import { AnswerPanel, CantChips } from "./answer-panel";
 import { useRequestUploads } from "./use-request-uploads";
+import { useConfirm } from "@/components/shared/confirm";
 
 /** The full-page way to answer a request (the same panel as the sheet). */
 export function AnswerDetail({ request }: { request: ClientRequest }) {
@@ -26,14 +27,15 @@ export function AnswerDetail({ request }: { request: ClientRequest }) {
 export function WithdrawButton({ requestId }: { requestId: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const confirm = useConfirm();
   return (
     <Button
       type="button"
       variant="ghost"
       size="sm"
       disabled={pending}
-      onClick={() => {
-        if (!window.confirm("Take back what you sent? You can send something else after.")) return;
+      onClick={async () => {
+        if (!(await confirm({ title: "Take back what you sent?", description: "You can send something else after.", confirmLabel: "Take back" }))) return;
         start(async () => {
           const res = await withdrawSubmission({ request_id: requestId });
           if (!res.ok) return void toast.error(res.message);

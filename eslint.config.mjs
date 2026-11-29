@@ -71,6 +71,14 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // The browser's confirm, alert and prompt freeze the page, cannot be styled and stop automated tests in their tracks. Ask with
+    // useConfirm / usePrompt (components/shared/confirm) and tell with a toast.
+    files: ["src/**/*.{ts,tsx}", "e2e/**/*.ts", "scripts/**/*.ts"],
+    rules: {
+      "no-alert": "error",
+    },
+  },
+  {
     files: ["src/**/*.tsx"],
     rules: {
       "jsx-a11y/label-has-associated-control": ["error", { assert: "either" }],

@@ -9,6 +9,7 @@ import { deleteRequestTemplate } from "@/lib/actions/requests";
 import type { TemplateItem } from "@/lib/data/requests";
 import { BUILTIN_TEMPLATES, DUE_KINDS, REMINDER_MODES, TYPE_SPECS, isRequestType, type RequestDraft } from "@/lib/requests/spec";
 import { RequestButton } from "./request-sheet";
+import { useConfirm } from "@/components/shared/confirm";
 
 const toDraft = (t: TemplateItem): Partial<RequestDraft> => ({
   type: isRequestType(t.type) ? t.type : "custom",
@@ -26,6 +27,7 @@ const toDraft = (t: TemplateItem): Partial<RequestDraft> => ({
 export function TemplatesPanel({ templates }: { templates: TemplateItem[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const confirm = useConfirm();
   return (
     <ul className="grid divide-y rounded-2xl bg-card ring-1 ring-foreground/10">
       {BUILTIN_TEMPLATES.map((t) => (
@@ -50,8 +52,8 @@ export function TemplatesPanel({ templates }: { templates: TemplateItem[] }) {
             size="icon"
             aria-label={`Delete the template ${t.name}`}
             disabled={pending}
-            onClick={() => {
-              if (!window.confirm(`Delete the template "${t.name}"? Requests already sent are not affected.`)) return;
+            onClick={async () => {
+              if (!(await confirm({ title: `Delete the template "${t.name}"?`, description: "Requests already sent are not affected.", confirmLabel: "Delete" }))) return;
               start(async () => {
                 const res = await deleteRequestTemplate({ template_id: t.id });
                 if (!res.ok) return void toast.error(res.message);

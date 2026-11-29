@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { CLIENT_EMAIL, NEEDS_SEED, PASSWORD, logIn } from "./helpers";
+import { CLIENT_EMAIL, NEEDS_SEED, PASSWORD, logIn, discardWorkout } from "./helpers";
 
 test.skip(!PASSWORD, NEEDS_SEED);
 test.setTimeout(300_000);
@@ -49,9 +49,7 @@ for (const scheme of ["light", "dark"] as const) {
     found.push(...(await problems(page, "finish dialog")));
     await page.screenshot({ path: `test-results/theme-${scheme}-finish.png` });
     await page.keyboard.press("Escape");
-    page.once("dialog", (d) => void d.accept());
-    await page.getByRole("button", { name: "Discard workout" }).click();
-    await page.waitForURL(/\/client\/train$/);
+    await discardWorkout(page);
 
     expect(found, `problems in the ${scheme} theme`).toEqual([]);
   });

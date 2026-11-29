@@ -20,6 +20,7 @@ import { BarcodeScanner } from "./barcode-scanner";
 import { PortionFields } from "./portion-fields";
 import { FoodSearch } from "./food-search";
 import { QuantityPanel } from "./quantity-panel";
+import { useConfirm } from "@/components/shared/confirm";
 
 const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 });
 const key = (p: { provider: string; providerFoodId: string }) => `${p.provider}:${p.providerFoodId}`;
@@ -165,6 +166,7 @@ export function AddFoodSheet({
   const [tab, setTab] = useState("search");
   const [favKeys, setFavKeys] = useState(() => new Set(favourites.map(key)));
   const [pending, startTransition] = useTransition();
+  const confirm = useConfirm();
 
   const mealName = MEAL_LABEL[meal];
 
@@ -279,7 +281,7 @@ export function AddFoodSheet({
                           {m.items.length} {m.items.length === 1 ? "item" : "items"} · {nf.format(m.kcal)} kcal
                         </p>
                       </div>
-                      <Button type="button" variant="ghost" size="icon-lg" aria-label={`Delete saved meal ${m.name}`} onClick={() => startTransition(async () => { if (window.confirm(`Delete "${m.name}"?`) && (await callAction(deleteSavedMeal({ id: m.id }), { success: "Deleted" }))) router.refresh(); })}>
+                      <Button type="button" variant="ghost" size="icon-lg" aria-label={`Delete saved meal ${m.name}`} onClick={async () => { if (await confirm({ title: `Delete "${m.name}"?`, confirmLabel: "Delete" })) startTransition(async () => { if (await callAction(deleteSavedMeal({ id: m.id }), { success: "Deleted" })) router.refresh(); }); }}>
                         <Trash2Icon aria-hidden />
                       </Button>
                       <Button type="button" className="h-14 w-14 shrink-0" disabled={pending} aria-label={`Add ${m.name}`} onClick={() => startTransition(async () => { const r = await callAction(addSavedMeal({ id: m.id, date, meal })); if (r) done(`Added ${m.name}`); })}>

@@ -25,7 +25,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
         <Link href="/coach/nutrition/recipes" className="inline-flex items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
           <ArrowLeftIcon className="size-4" aria-hidden /> Recipes
         </Link>
-        <ActionButton action={deleteRecipe} fields={{ id }} variant="ghost" confirm="Delete this recipe? Meal plans that use it keep their numbers.">
+        <ActionButton action={deleteRecipe} fields={{ id }} variant="ghost" confirm={{ title: "Delete this recipe?", description: "Meal plans that use it keep their numbers.", confirmLabel: "Delete" }}>
           Delete recipe
         </ActionButton>
       </div>

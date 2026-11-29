@@ -38,6 +38,7 @@ import { readPrefs, writePrefs, type WorkoutPrefs } from "./workout/prefs";
 import { SetRow, SetTableHeader } from "./workout/set-row";
 import { useMediaQueue } from "./workout/use-media-queue";
 import { useWakeLock } from "./workout/wake-lock";
+import { useConfirm, useConfirmSubmit } from "@/components/shared/confirm";
 
 export { SetRow };
 
@@ -175,17 +176,18 @@ function Celebration({ result, onContinue }: { result: FinishedWorkout; onContin
 
 function DiscardButton({ sessionId }: { sessionId: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(discardSession, idle);
+  const askThenSubmit = useConfirmSubmit();
   return (
-    <form
-      action={action}
-      onSubmit={(e) => {
-        if (!window.confirm("Discard this workout? Nothing will be saved.")) e.preventDefault();
-        else clearDraft(sessionId);
-      }}
-    >
+    <form action={action}>
       <input type="hidden" name="session_id" value={sessionId} />
       <FormMessage state={state} />
-      <Button type="submit" variant="ghost" className="h-11 w-full text-destructive" disabled={pending}>
+      <Button
+        type="submit"
+        variant="ghost"
+        className="h-11 w-full text-destructive"
+        disabled={pending}
+        onClick={(e) => void askThenSubmit(e, { title: "Discard this workout?", description: "Nothing will be saved.", confirmLabel: "Discard" }, () => clearDraft(sessionId))}
+      >
         Discard workout
       </Button>
     </form>
@@ -214,6 +216,7 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<FinishedWorkout | null>(null);
   const [saving, startSaving] = useTransition();
+  const confirm = useConfirm();
   const [prefs, setPrefs] = useState<WorkoutPrefs>(readPrefs);
   const [livePrs, setLivePrs] = useState<{ name: string; pr: LivePr }[]>([]);
   const [celebrate, setCelebrate] = useState<{ key: number; title: string; detail: string } | null>(null);
@@ -698,8 +701,8 @@ export default function WorkoutLogger({ data, media, requests, shownCounts, time
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => {
-                          if (doneCount > 0 && !window.confirm(`Remove ${ex.name} and its logged sets?`)) return;
+                        onClick={async () => {
+                          if (doneCount > 0 && !(await confirm({ title: `Remove ${ex.name}?`, description: "Its logged sets go too.", confirmLabel: "Remove" }))) return;
                           update((d) => void d.exercises.splice(ei, 1));
                         }}
                       >

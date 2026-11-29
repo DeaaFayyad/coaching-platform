@@ -17,6 +17,7 @@ import { sumNutrients } from "@/lib/nutrition/totals";
 import { unitLabel, type DayType, type Targets } from "@/lib/nutrition/types";
 import { mealPlanSchema } from "@/lib/validation/nutrition";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/shared/confirm";
 
 const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 1 });
@@ -51,6 +52,7 @@ export function PlanBuilder({
   const [saved, setSaved] = useState(() => JSON.stringify(toDraft(initial)));
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
+  const confirm = useConfirm();
   const dirty = JSON.stringify(draft) !== saved;
 
   const update = useCallback((fn: (d: Draft) => void) => {
@@ -151,8 +153,8 @@ export function PlanBuilder({
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Remove ${day.name}`}
-                  onClick={() => {
-                    if (day.meals.some((m) => m.items.length > 0) && !window.confirm(`Remove ${day.name} and everything in it?`)) return;
+                  onClick={async () => {
+                    if (day.meals.some((m) => m.items.length > 0) && !(await confirm({ title: `Remove ${day.name}?`, description: "Everything in it goes with it.", confirmLabel: "Remove" }))) return;
                     update((d) => void d.days.splice(di, 1));
                   }}
                 >

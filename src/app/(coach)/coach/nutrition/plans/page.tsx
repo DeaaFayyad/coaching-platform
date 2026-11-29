@@ -64,7 +64,7 @@ export default async function PlansPage() {
                           <ActionButton action={duplicatePlan} fields={{ id: p.id }}>
                             Duplicate
                           </ActionButton>
-                          <ActionButton action={deletePlan} fields={{ id: p.id }} variant="ghost" confirm={`Delete the template "${p.name}"? Plans already assigned to clients are not affected.`}>
+                          <ActionButton action={deletePlan} fields={{ id: p.id }} variant="ghost" confirm={{ title: `Delete the template "${p.name}"?`, description: "Plans already assigned to clients are not affected.", confirmLabel: "Delete" }}>
                             Delete
                           </ActionButton>
                         </div>

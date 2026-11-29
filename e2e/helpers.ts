@@ -16,6 +16,13 @@ export async function logIn(page: Page, email: string) {
   await page.waitForURL(/\/(coach|client)(\/|$)/);
 }
 
+/** Throws away the open workout through the app's own "Discard this workout?" dialog. */
+export async function discardWorkout(page: Page) {
+  await page.getByRole("button", { name: "Discard workout" }).click();
+  await page.getByRole("alertdialog", { name: "Discard this workout?" }).getByRole("button", { name: "Discard", exact: true }).click();
+  await page.waitForURL(/\/client\/train$/);
+}
+
 /** Fails with a readable list of what axe found (WCAG 2.0/2.1 A and AA). */
 export async function expectNoAxeViolations(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

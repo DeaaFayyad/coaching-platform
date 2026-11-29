@@ -64,7 +64,7 @@ export default async function FormsPage() {
                         Make default
                       </ActionButton>
                     ) : null}
-                    <ActionButton action={archiveCheckInForm} fields={{ id: f.id }} confirm="Archive this form? Past check-ins keep their questions.">
+                    <ActionButton action={archiveCheckInForm} fields={{ id: f.id }} confirm={{ title: "Archive this form?", description: "Past check-ins keep their questions.", confirmLabel: "Archive" }}>
                       Archive
                     </ActionButton>
                   </div>

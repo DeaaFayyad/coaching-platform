@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CLIENT_EMAIL, COACH_EMAIL, NEEDS_SEED, PASSWORD, logIn } from "./helpers";
+import { CLIENT_EMAIL, COACH_EMAIL, NEEDS_SEED, PASSWORD, logIn, discardWorkout } from "./helpers";
 import { makeMedia } from "./media-fixtures";
 
 test.skip(!PASSWORD, NEEDS_SEED);
@@ -24,11 +24,6 @@ async function tickSet(page: Page, n: number) {
   await page.getByLabel(new RegExp(`set ${n} weight in kilograms`)).fill("20");
   await page.getByLabel(new RegExp(`set ${n} reps`)).fill("5");
   await page.getByRole("button", { name: new RegExp(`Complete set ${n} of Barbell Bench Press`) }).click();
-}
-async function discard(page: Page) {
-  page.once("dialog", (d) => void d.accept());
-  await page.getByRole("button", { name: "Discard workout" }).click();
-  await page.waitForURL(/\/client\/train$/);
 }
 
 test("a request goes from the coach, through a workout and an uploaded video, to a review and a redo", async ({ page, browser, baseURL }) => {
@@ -64,7 +59,7 @@ test("a request goes from the coach, through a workout and an uploaded video, to
     await page.waitForTimeout(1500);
     await expect(card(page)).toHaveCount(0);
   }
-  await discard(page);
+  await discardWorkout(page);
 
   await startWorkoutWithBench(page);
   await expect(card(page)).toHaveCount(1, { timeout: 20_000 });
@@ -75,7 +70,7 @@ test("a request goes from the coach, through a workout and an uploaded video, to
     await page.waitForTimeout(1500);
     await expect(card(page)).toHaveCount(0);
   }
-  await discard(page);
+  await discardWorkout(page);
 
   // 3. She sends a video from her phone's camera (a file stands in for it).
   const { webm } = await makeMedia(page);

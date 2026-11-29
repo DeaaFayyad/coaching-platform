@@ -81,7 +81,7 @@ export default async function ProgramsPage() {
                             <ActionButton action={duplicateProgram} fields={{ program_id: p.id }}>
                               Duplicate
                             </ActionButton>
-                            <ActionButton action={deleteProgram} fields={{ program_id: p.id }} variant="ghost" confirm={`Delete the template "${p.name}"? Programs already assigned to clients are not affected.`}>
+                            <ActionButton action={deleteProgram} fields={{ program_id: p.id }} variant="ghost" confirm={{ title: `Delete the template "${p.name}"?`, description: "Programs already assigned to clients are not affected.", confirmLabel: "Delete" }}>
                               Delete
                             </ActionButton>
                           </div>
@@ -145,7 +145,7 @@ export default async function ProgramsPage() {
                               Save as template
                             </ActionButton>
                             {p.status === "active" ? (
-                              <ActionButton action={endProgram} fields={{ program_id: p.id, outcome: "completed" }} variant="ghost" confirm={`Mark ${p.client_name ?? "this client"}'s program as complete?`}>
+                              <ActionButton action={endProgram} fields={{ program_id: p.id, outcome: "completed" }} variant="ghost" confirm={{ title: `Mark ${p.client_name ?? "this client"}'s program as complete?`, confirmLabel: "Mark complete", cancelLabel: "Not yet", destructive: false }}>
                                 End
                               </ActionButton>
                             ) : null}

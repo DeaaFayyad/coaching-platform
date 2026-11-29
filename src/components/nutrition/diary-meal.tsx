@@ -16,6 +16,7 @@ import { amountText } from "@/lib/nutrition/portions";
 import { MEAL_LABEL, MEALS, unitLabel, type MealType, type Nutrients } from "@/lib/nutrition/types";
 import { addDays } from "@/lib/format/au";
 import { AddFoodSheet } from "./add-food-sheet";
+import { usePrompt } from "@/components/shared/confirm";
 
 const nf = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 0 });
 
@@ -128,17 +129,18 @@ function EntryRow({ entry, readOnly }: { entry: DiaryEntry; readOnly?: boolean }
 function SaveMealButton({ date, meal }: { date: string; meal: MealType }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const prompt = usePrompt();
   return (
     <Button
       type="button"
       variant="ghost"
       className="h-11"
       disabled={pending}
-      onClick={() => {
-        const name = window.prompt(`Name this meal so you can add it again in one tap:`, MEAL_LABEL[meal]);
-        if (!name?.trim()) return;
+      onClick={async () => {
+        const name = await prompt({ title: "Save this meal", label: "Name it, so you can add it again in one tap", defaultValue: MEAL_LABEL[meal], confirmLabel: "Save" });
+        if (!name) return;
         startTransition(async () => {
-          const res = await callAction(saveMeal({ date, meal, name: name.trim() }), { success: "Meal saved" });
+          const res = await callAction(saveMeal({ date, meal, name }), { success: "Meal saved" });
           if (res) router.refresh();
         });
       }}

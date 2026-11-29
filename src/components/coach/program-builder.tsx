@@ -20,6 +20,7 @@ import { saveProgram } from "@/lib/actions/programs";
 import { cloneWeek, emptyDay, emptyWeek, moveItem, newExercise, type ProgramTree, type TreeDay, type TreeExercise } from "@/lib/training/tree";
 import { programTreeSchema } from "@/lib/validation/training";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/shared/confirm";
 
 export interface BuilderExercise {
   id: string;
@@ -175,6 +176,7 @@ export function ProgramBuilder({ initial, exercises, context, recentIds = [], fa
   const [picker, setPicker] = useState<string | null>(null); // day id the picker is adding to
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
+  const confirm = useConfirm();
 
   const [created, setCreated] = useState<BuilderExercise[]>([]);
   const names = useMemo(() => new Map([...exercises, ...created].map((e) => [e.id, e])), [exercises, created]);
@@ -383,8 +385,8 @@ export function ProgramBuilder({ initial, exercises, context, recentIds = [], fa
           variant="ghost"
           size="sm"
           disabled={tree.weeks.length <= 1}
-          onClick={() => {
-            if (hasContent(week.days) && !window.confirm(`Remove ${week.name || `Week ${wi + 1}`} and everything in it?`)) return;
+          onClick={async () => {
+            if (hasContent(week.days) && !(await confirm({ title: `Remove ${week.name || `Week ${wi + 1}`}?`, description: "Everything in it goes with it.", confirmLabel: "Remove" }))) return;
             update((d) => void d.weeks.splice(wi, 1));
             setWeekIndex(Math.max(0, wi - 1));
           }}
@@ -424,8 +426,8 @@ export function ProgramBuilder({ initial, exercises, context, recentIds = [], fa
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Remove ${day.name}`}
-                      onClick={() => {
-                        if (day.exercises.length > 0 && !window.confirm(`Remove ${day.name} and its ${plural(day.exercises.length, "exercise")}?`)) return;
+                      onClick={async () => {
+                        if (day.exercises.length > 0 && !(await confirm({ title: `Remove ${day.name}?`, description: `Its ${plural(day.exercises.length, "exercise")} will go with it.`, confirmLabel: "Remove" }))) return;
                         update((d) => void d.weeks[wi].days.splice(di, 1));
                       }}
                     >

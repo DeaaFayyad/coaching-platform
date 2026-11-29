@@ -5,6 +5,7 @@ import { useActionState, useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { useConfirmSubmit, type ConfirmOptions } from "@/components/shared/confirm";
 
 type Variant = React.ComponentProps<typeof Button>["variant"];
 type Size = React.ComponentProps<typeof Button>["size"];
@@ -27,10 +28,11 @@ export function ActionButton<T = undefined>({
   children: React.ReactNode;
   variant?: Variant;
   size?: Size;
-  confirm?: string;
+  confirm?: ConfirmOptions;
   className?: string;
 }) {
   const [state, run, pending] = useActionState<ActionState<T>, FormData>(action, idle);
+  const askThenSubmit = useConfirmSubmit();
 
   useEffect(() => {
     if (state.status === "error") toast.error(state.message);
@@ -38,16 +40,11 @@ export function ActionButton<T = undefined>({
   }, [state]);
 
   return (
-    <form
-      action={run}
-      onSubmit={(e) => {
-        if (confirm && !window.confirm(confirm)) e.preventDefault();
-      }}
-    >
+    <form action={run}>
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <Button type="submit" variant={variant} size={size} disabled={pending} aria-busy={pending} className={className}>
+      <Button type="submit" variant={variant} size={size} disabled={pending} aria-busy={pending} className={className} onClick={confirm ? (e) => void askThenSubmit(e, confirm) : undefined}>
         {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
         {children}
       </Button>

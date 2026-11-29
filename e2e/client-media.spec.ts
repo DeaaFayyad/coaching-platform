@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CLIENT_EMAIL, NEEDS_SEED, PASSWORD, logIn } from "./helpers";
+import { CLIENT_EMAIL, NEEDS_SEED, PASSWORD, logIn, discardWorkout } from "./helpers";
 import { makeMedia } from "./media-fixtures";
 
 test.skip(!PASSWORD, NEEDS_SEED);
@@ -16,11 +16,6 @@ async function startWorkout(page: Page) {
   await expect(page.getByLabel(/set 1 weight in kilograms/)).toBeVisible({ timeout: 20_000 });
 }
 
-async function discard(page: Page) {
-  page.once("dialog", (d) => void d.accept());
-  await page.getByRole("button", { name: "Discard workout" }).click();
-  await page.waitForURL(/\/client\/train$/);
-}
 
 /** The files that really arrived: each one is an "Open ..." thumbnail in the workout's media section. */
 const arrived = (page: Page) => page.getByRole("button", { name: /^Open (photo|video)/i });
@@ -42,7 +37,7 @@ test("a photo and a video attached during a workout upload and leave the queue",
   await expect(uploads(page)).toBeVisible({ timeout: 15_000 });
   await expect(uploads(page)).toHaveCount(0, { timeout: 90_000 });
   await expect(arrived(page)).toHaveCount(2, { timeout: 30_000 });
-  await discard(page);
+  await discardWorkout(page);
 });
 
 test("offline, files wait on the phone and go up by themselves when the connection is back; a failed upload can be retried", async ({ page, context }) => {
@@ -67,5 +62,5 @@ test("offline, files wait on the phone and go up by themselves when the connecti
   if (await again.count()) await again.first().click();
   await expect(uploads(page)).toHaveCount(0, { timeout: 120_000 });
   await expect(arrived(page)).toHaveCount(2, { timeout: 30_000 });
-  await discard(page);
+  await discardWorkout(page);
 });

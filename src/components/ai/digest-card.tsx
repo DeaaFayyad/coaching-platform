@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { approveDigest, discardDigest, rateDigest, saveDigest } from "@/lib/actions/digests";
 import { digestSendWarnings, type DigestStats } from "@/lib/digests/types";
 import { formatDMY } from "@/lib/format/au";
+import { useConfirm } from "@/components/shared/confirm";
 
 export interface DigestView {
   id: string;
@@ -77,6 +78,7 @@ export function DigestCard({ d }: { d: DigestView }) {
   const [wins, setWins] = useState(d.wins.join("\n"));
   const [focus, setFocus] = useState(d.focus.join("\n"));
   const [pending, start] = useTransition();
+  const confirm = useConfirm();
   const draft = d.status === "draft";
   const winLines = lines(wins);
   const focusLines = lines(focus);
@@ -129,9 +131,9 @@ export function DigestCard({ d }: { d: DigestView }) {
               <Button
                 type="button"
                 disabled={pending || headline.trim() === ""}
-                onClick={() => {
+                onClick={async () => {
                   // An empty or all-zeros summary is allowed, but never by accident.
-                  if (warnings.length > 0 && !window.confirm(`${warnings.join("\n\n")}\n\nSend it anyway?`)) return;
+                  if (warnings.length > 0 && !(await confirm({ title: "Send it anyway?", description: warnings.join("\n\n"), confirmLabel: "Send anyway", cancelLabel: "Keep editing", destructive: false }))) return;
                   run(async () => {
                     const saved = await callAction(saveDigest({ id: d.id, headline, wins: winLines, focus: focusLines }));
                     if (!saved) return false;

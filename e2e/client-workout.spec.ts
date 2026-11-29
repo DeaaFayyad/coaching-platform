@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CLIENT_EMAIL, NEEDS_SEED, PASSWORD, logIn } from "./helpers";
+import { CLIENT_EMAIL, NEEDS_SEED, PASSWORD, logIn, discardWorkout, expectNoAxeViolations } from "./helpers";
 
 test.skip(!PASSWORD, NEEDS_SEED);
 test.setTimeout(120_000);
@@ -15,11 +15,42 @@ async function startEmptyWorkoutWithBench(page: Page) {
   await page.getByRole("list", { name: "Exercises" }).getByRole("button", { name: /^Barbell Bench Press/ }).first().click();
 }
 
-async function discard(page: Page) {
-  page.once("dialog", (d) => void d.accept());
-  await page.getByRole("button", { name: "Discard workout" }).click();
+
+test("discarding a workout asks inside the app: Escape and Keep keep it, only Discard throws it away", async ({ page }) => {
+  let browserDialogs = 0;
+  page.on("dialog", (d) => {
+    browserDialogs += 1;
+    void d.dismiss();
+  });
+  await startEmptyWorkoutWithBench(page);
+  const workout = page.url();
+  const trigger = page.getByRole("button", { name: "Discard workout" });
+  const ask = page.getByRole("alertdialog", { name: "Discard this workout?" });
+  const keep = ask.getByRole("button", { name: "Keep", exact: true });
+
+  // The way out is focused first, focus cannot leave, and Escape backs out to where you were.
+  await trigger.click();
+  await expect(keep).toBeFocused();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Tab");
+    expect(await ask.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  }
+  await expectNoAxeViolations(page);
+  await page.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await keep.click();
+  await expect(ask).toBeHidden();
+  expect(page.url()).toBe(workout);
+  await expect(page.getByLabel(/set 1 reps/)).toBeVisible();
+
+  await trigger.click();
+  await ask.getByRole("button", { name: "Discard", exact: true }).click();
   await page.waitForURL(/\/client\/train$/);
-}
+  expect(browserDialogs).toBe(0);
+});
 
 test("an exercise added to an empty workout shows last time and PREVIOUS values, and tapping one copies it", async ({ page }) => {
   await startEmptyWorkoutWithBench(page);
@@ -34,7 +65,7 @@ test("an exercise added to an empty workout shows last time and PREVIOUS values,
   await expect(page.getByLabel(/set 1 weight in kilograms/)).not.toHaveValue("");
   await expect(page.getByLabel(/set 1 reps/)).not.toHaveValue("");
   void panel;
-  await discard(page);
+  await discardWorkout(page);
 });
 
 test("ticking a set heavier than before celebrates straight away, as a brief note that does not block", async ({ page }) => {
@@ -47,7 +78,7 @@ test("ticking a set heavier than before celebrates straight away, as a brief not
   await expect(banner).toBeVisible();
   // It does not take over the screen: the next set can be filled in while it is up.
   await page.getByLabel(/set 2 weight in kilograms/).fill("40");
-  await discard(page);
+  await discardWorkout(page);
 });
 
 for (const [name, width, height] of [["phone 390", 390, 844], ["desktop 1440", 1440, 900]] as const) {
@@ -76,6 +107,6 @@ for (const [name, width, height] of [["phone 390", 390, 844], ["desktop 1440", 1
     const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
     const last = await page.getByRole("button", { name: "Discard workout" }).boundingBox();
     expect(nav && last && last.y + last.height <= nav.y + 1).toBe(true);
-    await discard(page);
+    await discardWorkout(page);
   });
 }
