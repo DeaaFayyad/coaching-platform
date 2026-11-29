@@ -12,7 +12,7 @@ Do these in order. Each step says what you should see, so you know it worked. Th
 
 1. **Environment.** `cp .env.example .env.local`, then fill in `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `NEXT_PUBLIC_APP_URL` (`http://localhost:3000` locally) and a `SEED_PASSWORD` of 10+ characters. *You should see:* no "Finish setup" screen when you open the app.
 2. **Database.** `npm run db:migrate`. *You should see:* a line per migration applied, ending without errors. (Run it again after pulling new code; it only applies what is new.)
-3. **Demo data.** `npm run seed` (or `npm run seed:reset` to wipe the demo people and start clean). *You should see:* a step-by-step log, then a table of counts (programs, workouts, food logs, weigh-ins, photos, check-ins, messages and so on) and **no zeros**, then the logins and a one-time invite link for Sam Rivera. If a step fails, it says which one and why; fix that and run it again (it is safe to repeat). Every date is relative to today, so the demo always looks like this week.
+3. **Demo data.** `npm run seed` (or `npm run seed:reset` to wipe the demo people and start clean). *You should see:* a step-by-step log, then a table of counts (programs, workouts, food logs, weigh-ins, photos, check-ins, messages and so on) and **no zeros**, then the logins and a one-time invite link for Sam Rivera. If a step fails, it says which one and why; fix that and run it again (it is safe to repeat). Every date is relative to today, so the demo looks like this week on the day you run it. **A few days later, run `npm run seed:refresh`:** it moves the demo's history forward to today (otherwise everyone seems to have stopped logging).
 4. **Daily job secret.** `openssl rand -hex 32` and put the result in `.env.local` as `CRON_SECRET`, then restart `npm run dev`. *You should see:* `npm run job:daily` (step 6) succeed instead of saying the job is switched off.
 5. **Email (optional now, needed before real clients).** Without it, invite links are shown on screen for you to copy and no email is sent. To send email, see ["Email"](#email-invites-and-summaries) below.
 6. **Run the daily job once.** With the app running, `npm run job:daily`. *You should see:* counts for check-ins created, reminders, risk scores, weekly drafts (only made on Mondays and Tuesdays, so 0 is normal on other days), **milestones found** and **recap drafts** (Mia, Jack and Ben are due one). It is safe to run again. It is also what finds each client's milestones, so run it before looking at *Milestones to celebrate*.
@@ -59,6 +59,7 @@ Fill in `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_S
 ```bash
 npm run db:migrate    # applies supabase/migrations/*.sql
 npm run seed          # demo coach + 8 clients + an invited client (`npm run seed:reset` starts over)
+npm run seed:refresh  # later on: moves the demo's dates forward so it looks current again
 npm run dev           # http://localhost:3000
 ```
 
@@ -180,7 +181,8 @@ Where you'll see it:
 | `npm run check:bundle` | production build with planted fake secrets; fails if any reaches the browser bundle |
 | `npm run db:migrate` | apply new migrations to `DATABASE_URL` |
 | `npm run db:types` | regenerate `src/lib/db/types.ts` from the migrations (CI checks it is in sync) |
-| `npm run seed` | demo data (idempotent; checks that every area has data) |
+| `npm run seed` | demo data (idempotent; checks that every area has data; refreshes older dates first) |
+| `npm run seed:refresh` | move the demo accounts' history forward to today (needs `DATABASE_URL`; never touches other accounts) |
 | `npm run seed:reset` | remove the demo people and everything under them, then seed from scratch |
 | `npm run import:exercises` | add the open exercise library (876 exercises, text only by default; `-- --dry-run` first; see `docs/exercise-data.md`) |
 | `npm run ui:shots` | screenshots at phone and desktop width, plus an accessibility check, into `docs/ui/<set>/` (`-- --set before`, `-- --auth` for the signed-in screens) |
@@ -222,6 +224,7 @@ scripts            migrate, type generation, seed, bundle secret check
 * **Download my data returns an error:** the client's session may have expired (log in again), or the export hit a database error; the server log has an `account.export_failed` line with a code, never the data.
 * **"Your data has been deleted, but we couldn't close your login":** the client's data is gone but removing the Supabase sign-in failed. Delete that user in Supabase → Authentication → Users. The server log has `account.delete_login_not_closed`.
 * **`npx playwright test` says no browsers:** run `npx playwright install chromium`.
+* **The demo looks stale (zeros on Today, "not logging food"):** run `npm run seed:refresh`. Food, check-ins, messages and logs move by the days since the seed; training moves by whole weeks so it stays on its weekdays; whatever you added yourself after seeding stays where it is. Stories tied to the calendar (Ben's off days at weekends) move with it; `npm run seed:reset` restores them.
 * **The demo looks empty (no food logs, check-ins or messages):** run `npm run seed` and read its output. It stops at the failing step and names it, and it ends with a table of counts that must have no zeros. An older version of the seed stopped silently half way; if your data predates this fix, run `npm run seed:reset`.
 * **The Scan barcode button is missing:** it is on by default; check `NEXT_PUBLIC_FEATURE_BARCODE` isn't `0` in `.env.local`, and restart (it is read at build and start).
 * **A page seems slow:** `npm run dev` compiles each page the first time you open it (several seconds); `npm run build && npm start` doesn't. To see what the database is doing, set `PERF_LOG=1`, reload the page, and look at the server log: one line per request (endpoint, status, milliseconds, never data). The same table repeated many times is a problem worth reporting.

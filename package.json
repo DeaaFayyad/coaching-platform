@@ -16,6 +16,7 @@
     "db:types": "tsx scripts/gen-db-types.ts",
     "seed": "tsx --env-file=.env.local scripts/seed/index.ts",
     "seed:reset": "tsx --env-file=.env.local scripts/seed/index.ts --reset",
+    "seed:refresh": "tsx --env-file=.env.local scripts/seed-refresh.ts",
     "check": "npm run lint && npm run typecheck && npm test",
     "job:daily": "tsx --env-file=.env.local scripts/run-daily-job.ts",
     "jobs:daily": "npm run job:daily",

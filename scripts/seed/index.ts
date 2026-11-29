@@ -1,9 +1,11 @@
 /**
  * Seeds demo data into the Supabase project in .env.local. Idempotent: safe to run repeatedly. Every date is relative
- * to today (Sydney time), so the demo always looks "this week".
+ * to today (Sydney time), so the demo always looks "this week". Before writing, it moves any older demo history forward
+ * (`seed:refresh`, needs DATABASE_URL), so what was added since the last seed does not drift further into the past.
  *
  *   npm run seed          create/refresh the demo coach and clients
  *   npm run seed:reset    delete the demo users (and everything under them), then seed from scratch
+ *   npm run seed:refresh  only move the dates forward, writing nothing new
  *
  * Requires SEED_PASSWORD (10+ characters) so you choose the demo password explicitly.
  * Demo users all have @example.com addresses (never deliverable), so no real inbox is ever emailed.
@@ -18,6 +20,7 @@ import { seedIdentity, DEMO_DOMAIN } from "./identity";
 import { seedInvited } from "./invited";
 import { seedNutrition } from "./nutrition";
 import { seedPhotos } from "./photos";
+import { refreshFromEnv } from "./refresh-env";
 import { seedTraining } from "./training";
 import type { SeedContext } from "./types";
 import { verifySeed } from "./verify";
@@ -45,6 +48,14 @@ async function main() {
 
   if (reset) await resetDemoUsers(ctx);
   const today = localDate(new Date(), "Australia/Sydney");
+  if (!reset) {
+    // Not worth stopping the seed for: everything the seed writes is dated from today anyway.
+    try {
+      console.log((await refreshFromEnv(today)) ?? "Refresh: skipped (no DATABASE_URL), so anything added since the last seed keeps its old date.");
+    } catch (err) {
+      console.warn(`Refresh: could not move older dates (${err instanceof Error ? err.message : String(err)}). The seed carries on.`);
+    }
+  }
   console.log(`Dates are relative to today (${today}).`);
 
   // Each step says which one failed. Every step clears and rewrites its own data, so after fixing the cause you can
@@ -74,6 +85,10 @@ async function main() {
     console.error(`\nThe seed finished but these came out empty: ${empty.join(", ")}. Something is wrong; please report it.`);
     process.exit(1);
   }
+
+  // The day this demo is current to, so a later refresh knows how far to move it.
+  const marked = await admin.auth.admin.updateUserById(result.coachId, { user_metadata: { demo_seeded_on: today } });
+  if (marked.error) console.warn(`Could not note the seed date (${marked.error.message}); seed:refresh will work it out from the data.`);
 
   console.log("\nDone.");
   console.log(`  Coach login:   ${result.coachEmail}`);
