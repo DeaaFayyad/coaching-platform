@@ -24,6 +24,8 @@ const OWN_SESSION = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 
 let db: PGlite;
 let result: RefreshResult;
+let preview: RefreshResult;
+let afterPreview: Snapshot;
 let before: Snapshot;
 let startsBefore: { id: string; d: string }[];
 
@@ -139,6 +141,8 @@ beforeAll(async () => {
 
   startsBefore = await q<{ id: string; d: string }>(`select id::text, start_date::text as d from public.programs where client_id in (${demo}) order by id`);
   before = await snapshot();
+  preview = await refreshDemoDates(db, TODAY, { dryRun: true });
+  afterPreview = await snapshot();
   result = await refreshDemoDates(db, TODAY);
 }, 240_000);
 
@@ -149,6 +153,11 @@ afterAll(async () => {
 describe("npm run seed:refresh", () => {
   it("works out the seed day and moves by the days since, training by whole weeks", () => {
     expect(result).toMatchObject({ status: "moved", anchor: SEEDED, days: DAYS, trainingDays: TRAINING, clients: DEMO_CLIENTS.length + 1 });
+  });
+
+  it("a dry run says what would move and saves none of it", () => {
+    expect(preview).toEqual(result);
+    expect(afterPreview).toEqual(before);
   });
 
   it("leaves anyone who is not a demo account exactly as they were", async () => {

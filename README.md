@@ -182,7 +182,7 @@ Where you'll see it:
 | `npm run db:migrate` | apply new migrations to `DATABASE_URL` |
 | `npm run db:types` | regenerate `src/lib/db/types.ts` from the migrations (CI checks it is in sync) |
 | `npm run seed` | demo data (idempotent; checks that every area has data; refreshes older dates first) |
-| `npm run seed:refresh` | move the demo accounts' history forward to today (needs `DATABASE_URL`; never touches other accounts) |
+| `npm run seed:refresh` | move the demo accounts' history forward to today (needs `DATABASE_URL`; never touches other accounts; `-- --dry` to look first) |
 | `npm run demo:cleanup` | remove requests and workouts made while trying the demo (add `-- --dry` to look first; demo accounts only) |
 | `npm run seed:reset` | remove the demo people and everything under them, then seed from scratch |
 | `npm run import:exercises` | add the open exercise library (876 exercises, text only by default; `-- --dry-run` first; see `docs/exercise-data.md`) |

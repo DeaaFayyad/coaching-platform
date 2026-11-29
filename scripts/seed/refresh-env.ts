@@ -11,14 +11,14 @@ export function describeRefresh(r: RefreshResult): string {
   return `Refresh: moved ${r.clients} demo clients' history forward ${r.days} day(s) (training by ${r.trainingDays}, to stay on its weekdays), from ${formatDMY(r.anchor)}.${dropped}`;
 }
 
-export async function refreshFromEnv(today: YMD): Promise<string | null> {
+export async function refreshFromEnv(today: YMD, options: { dryRun?: boolean } = {}): Promise<string | null> {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
   const local = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url);
   const client = new pg.Client({ connectionString: url, ssl: local ? undefined : { rejectUnauthorized: false } });
   await client.connect();
   try {
-    return describeRefresh(await refreshDemoDates(client, today));
+    return `${options.dryRun ? "Dry run, nothing saved. " : ""}${describeRefresh(await refreshDemoDates(client, today, options))}`;
   } finally {
     await client.end();
   }

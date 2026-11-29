@@ -78,7 +78,8 @@ interface Move {
   onePerDay?: { owner: string; date: string };
 }
 
-export async function refreshDemoDates(db: Queryable, today: YMD): Promise<RefreshResult> {
+/** With `dryRun`, everything is done and then rolled back: it says what would move, and proves the database would allow it. */
+export async function refreshDemoDates(db: Queryable, today: YMD, options: { dryRun?: boolean } = {}): Promise<RefreshResult> {
   if (!isYmd(today)) throw new Error("Bad date.");
   const coachId = await demoCoachId(db);
   if (!coachId) return { status: "no_demo" };
@@ -231,7 +232,7 @@ export async function refreshDemoDates(db: Queryable, today: YMD): Promise<Refre
 
     for (const t of touched) await run(`alter table public.${t} enable trigger user`);
     await markCurrent(db, coachId, today);
-    await run("commit");
+    await run(options.dryRun ? "rollback" : "commit");
     return { status: "moved", anchor, days, trainingDays: weeksUp, clients: demo.length, droppedSessions };
   } catch (e) {
     await run("rollback");
