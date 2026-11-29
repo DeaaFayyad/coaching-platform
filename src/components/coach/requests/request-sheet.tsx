@@ -49,6 +49,7 @@ export function RequestButton({
   sessionId = null,
   prefill,
   libraryName,
+  templateId,
   suggestionKey,
   label = "Request",
   variant = "outline",
@@ -60,6 +61,8 @@ export function RequestButton({
   prefill?: Partial<RequestDraft>;
   /** The exact library exercise a built-in template means; the form links it on open. */
   libraryName?: string;
+  /** The template `prefill` came from, so the form's "Start from a template" names it. */
+  templateId?: string;
   suggestionKey?: string;
   label?: string;
   variant?: React.ComponentProps<typeof Button>["variant"];
@@ -94,19 +97,21 @@ export function RequestButton({
             <Loader2Icon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> Loading
           </div>
         ) : (
-          <RequestForm data={data} clientId={clientId} sessionId={sessionId} prefill={prefill} libraryName={libraryName} suggestionKey={suggestionKey} onDone={() => setOpen(false)} />
+          <RequestForm data={data} clientId={clientId} sessionId={sessionId} prefill={prefill} libraryName={libraryName} templateId={templateId} suggestionKey={suggestionKey} onDone={() => setOpen(false)} />
         )}
       </BottomSheet>
     </>
   );
 }
 
-export function RequestForm({ data, clientId, sessionId, prefill, libraryName, suggestionKey, onDone }: { data: RequestFormData; clientId?: string; sessionId: string | null; prefill?: Partial<RequestDraft>; libraryName?: string; suggestionKey?: string; onDone: () => void }) {
+export function RequestForm({ data, clientId, sessionId, prefill, libraryName, templateId, suggestionKey, onDone }: { data: RequestFormData; clientId?: string; sessionId: string | null; prefill?: Partial<RequestDraft>; libraryName?: string; templateId?: string; suggestionKey?: string; onDone: () => void }) {
   const router = useRouter();
   const uid = useId();
   // A template or suggestion opens with its exercise already linked to the library, so it can be sent as it is.
   const start0 = useMemo(() => resolveDraft({ ...blankDraft(prefill?.type ?? "form_check_video"), ...prefill }, data.exercises, libraryName), [data.exercises, prefill, libraryName]);
   const [draft, setDraft] = useState<RequestDraft>(() => start0.draft);
+  // Which template the form was started from: what the dropdown shows, however it was chosen.
+  const [template, setTemplate] = useState(templateId ?? "");
   const [matchedFrom, setMatchedFrom] = useState<string | null>(() => (start0.matched && (prefill?.exerciseLabel || libraryName) ? (prefill?.exerciseLabel || libraryName || null) : null));
   const [clients, setClients] = useState<string[]>(clientId ? [clientId] : []);
   const [picker, setPicker] = useState(false);
@@ -129,6 +134,12 @@ export function RequestForm({ data, clientId, sessionId, prefill, libraryName, s
   };
 
   const applyTemplate = (id: string) => {
+    setTemplate(id);
+    if (id === "") {
+      setDraft(blankDraft("form_check_video"));
+      setMatchedFrom(null);
+      return;
+    }
     const builtin = BUILTIN_TEMPLATES.find((t) => t.id === id);
     const own = data.templates.find((t) => t.id === id);
     const next = builtin ? builtin.draft : own ? fromTemplate(own) : null;
@@ -197,7 +208,7 @@ export function RequestForm({ data, clientId, sessionId, prefill, libraryName, s
         <label htmlFor={`${uid}-tpl`} className="text-caption font-medium text-muted-foreground">
           Start from a template (optional)
         </label>
-        <select id={`${uid}-tpl`} className={field} defaultValue="" onChange={(e) => e.target.value && applyTemplate(e.target.value)}>
+        <select id={`${uid}-tpl`} className={field} value={template} onChange={(e) => applyTemplate(e.target.value)}>
           <option value="">Blank request</option>
           <optgroup label="Ready-made">
             {BUILTIN_TEMPLATES.map((t) => (

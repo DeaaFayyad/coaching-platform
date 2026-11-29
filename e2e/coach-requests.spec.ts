@@ -70,3 +70,17 @@ test("sending from a template row and from a client's Requests tab also updates 
   await expect(rows().first()).toBeVisible({ timeout: 15_000 });
   console.log(`client page list caught up after ${Date.now() - t0} ms`);
 });
+
+test("Send on a template row opens the form with that template named in the dropdown", async ({ page }) => {
+  await logIn(page, COACH_EMAIL);
+  await page.goto("/coach/requests");
+  const row = page.getByRole("listitem").filter({ hasText: "Bench press form video" }).filter({ hasText: "Ready-made" });
+  await row.getByRole("button", { name: "Send" }).click();
+  const sheet = page.getByRole("dialog", { name: /Ask for something/ });
+  const dropdown = sheet.getByLabel("Start from a template (optional)");
+  await expect(dropdown).toBeVisible({ timeout: 20_000 });
+  await expect(dropdown.locator("option:checked")).toHaveText("Bench press form video");
+  // Choosing "Blank request" really is blank.
+  await dropdown.selectOption({ label: "Blank request" });
+  await expect(sheet.getByLabel("Title")).toHaveValue("");
+});

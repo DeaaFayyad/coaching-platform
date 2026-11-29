@@ -36,7 +36,7 @@ export function TemplatesPanel({ templates }: { templates: TemplateItem[] }) {
             <span className="truncate text-body font-medium">{t.name}</span>
             <span className="truncate text-caption text-muted-foreground">Ready-made · {TYPE_SPECS[t.draft.type].label}</span>
           </span>
-          <RequestButton label="Send" prefill={t.draft} libraryName={t.libraryName} />
+          <RequestButton label="Send" prefill={t.draft} libraryName={t.libraryName} templateId={t.id} />
         </li>
       ))}
       {templates.map((t) => (
@@ -45,7 +45,7 @@ export function TemplatesPanel({ templates }: { templates: TemplateItem[] }) {
             <span className="truncate text-body font-medium">{t.name}</span>
             <span className="truncate text-caption text-muted-foreground">Yours · {isRequestType(t.type) ? TYPE_SPECS[t.type].label : "Request"}</span>
           </span>
-          <RequestButton label="Send" prefill={toDraft(t)} />
+          <RequestButton label="Send" prefill={toDraft(t)} templateId={t.id} />
           <Button
             type="button"
             variant="ghost"
