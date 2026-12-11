@@ -6,6 +6,7 @@ export const HEADLINE_METRICS = ["strength", "consistency", "body", "nutrition",
 export const EVENT_NAMES = [
   "hub_viewed", "then_vs_now_viewed", "milestone_seen", "recap_generated", "recap_released", "recap_shared",
   "coach_congrats_sent", "quick_log_completed", "journal_entry_created", "help_now_used", "checkin_submitted", "app_opened",
+  "video_recorded", "video_published", "video_viewed", "video_completed", "video_reply_sent", "transcript_ready", "summary_approved",
 ] as const;
 
 export const savePreferencesSchema = z.object({

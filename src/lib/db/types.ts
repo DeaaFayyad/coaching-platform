@@ -788,6 +788,7 @@ export type Database = {
           created_at: string;
           updated_at: string;
           journal_release: string;
+          video_consent_at: string | null;
         };
         Insert: {
           coach_id: string;
@@ -800,6 +801,7 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
           journal_release?: string;
+          video_consent_at?: string | null;
         };
         Update: {
           coach_id?: string;
@@ -812,6 +814,7 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
           journal_release?: string;
+          video_consent_at?: string | null;
         };
         Relationships: [
           {
@@ -3184,6 +3187,511 @@ export type Database = {
           },
         ];
       };
+      video_assets: {
+        Row: {
+          video_id: string;
+          provider: string;
+          upload_id: string | null;
+          asset_id: string | null;
+          playback_id: string | null;
+          text_track_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          video_id: string;
+          provider: string;
+          upload_id?: string | null;
+          asset_id?: string | null;
+          playback_id?: string | null;
+          text_track_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          video_id?: string;
+          provider?: string;
+          upload_id?: string | null;
+          asset_id?: string | null;
+          playback_id?: string | null;
+          text_track_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "video_assets_video_id_fkey";
+            columns: ["video_id"];
+            isOneToOne: true;
+            referencedRelation: "video_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      video_chapters: {
+        Row: {
+          id: string;
+          video_id: string;
+          start_s: number;
+          title: string;
+          data_ref: Json | null;
+          source: string;
+          approved: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          video_id: string;
+          start_s: number;
+          title: string;
+          data_ref?: Json | null;
+          source?: string;
+          approved?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          video_id?: string;
+          start_s?: number;
+          title?: string;
+          data_ref?: Json | null;
+          source?: string;
+          approved?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "video_chapters_video_id_fkey";
+            columns: ["video_id"];
+            isOneToOne: false;
+            referencedRelation: "video_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      video_comments: {
+        Row: {
+          id: string;
+          video_id: string;
+          author_id: string;
+          author_role: string;
+          t_s: number;
+          body: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          video_id: string;
+          author_id?: string;
+          author_role: string;
+          t_s: number;
+          body: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          video_id?: string;
+          author_id?: string;
+          author_role?: string;
+          t_s?: number;
+          body?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "video_comments_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "video_comments_video_id_fkey";
+            columns: ["video_id"];
+            isOneToOne: false;
+            referencedRelation: "video_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      video_cost_log: {
+        Row: {
+          id: string;
+          coach_id: string;
+          video_id: string | null;
+          provider: string;
+          kind: string;
+          minutes: number;
+          est_cost_usd: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          video_id?: string | null;
+          provider: string;
+          kind: string;
+          minutes: number;
+          est_cost_usd?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          video_id?: string | null;
+          provider?: string;
+          kind?: string;
+          minutes?: number;
+          est_cost_usd?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "video_cost_log_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "video_cost_log_video_id_fkey";
+            columns: ["video_id"];
+            isOneToOne: false;
+            referencedRelation: "video_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      video_deletions: {
+        Row: {
+          id: string;
+          provider: string;
+          upload_id: string | null;
+          asset_id: string | null;
+          attempts: number;
+          done_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          provider: string;
+          upload_id?: string | null;
+          asset_id?: string | null;
+          attempts?: number;
+          done_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          provider?: string;
+          upload_id?: string | null;
+          asset_id?: string | null;
+          attempts?: number;
+          done_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      video_messages: {
+        Row: {
+          id: string;
+          coach_id: string;
+          client_id: string;
+          checkin_id: string | null;
+          request_id: string | null;
+          parent_id: string | null;
+          kind: string;
+          media: string;
+          title: string;
+          note: string;
+          status: string;
+          publish_when_ready: boolean;
+          trim_start_s: number | null;
+          trim_end_s: number | null;
+          duration_s: number | null;
+          bytes: number | null;
+          mime_type: string | null;
+          error_code: string | null;
+          created_by: string;
+          published_at: string | null;
+          retention_until: string;
+          retention_notice_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          coach_id: string;
+          client_id: string;
+          checkin_id?: string | null;
+          request_id?: string | null;
+          parent_id?: string | null;
+          kind: string;
+          media?: string;
+          title?: string;
+          note?: string;
+          status?: string;
+          publish_when_ready?: boolean;
+          trim_start_s?: number | null;
+          trim_end_s?: number | null;
+          duration_s?: number | null;
+          bytes?: number | null;
+          mime_type?: string | null;
+          error_code?: string | null;
+          created_by?: string;
+          published_at?: string | null;
+          retention_until?: string;
+          retention_notice_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          coach_id?: string;
+          client_id?: string;
+          checkin_id?: string | null;
+          request_id?: string | null;
+          parent_id?: string | null;
+          kind?: string;
+          media?: string;
+          title?: string;
+          note?: string;
+          status?: string;
+          publish_when_ready?: boolean;
+          trim_start_s?: number | null;
+          trim_end_s?: number | null;
+          duration_s?: number | null;
+          bytes?: number | null;
+          mime_type?: string | null;
+          error_code?: string | null;
+          created_by?: string;
+          published_at?: string | null;
+          retention_until?: string;
+          retention_notice_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "video_messages_checkin_id_client_id_fkey";
+            columns: ["checkin_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "check_ins";
+            referencedColumns: ["id", "client_id"];
+          },
+          {
+            foreignKeyName: "video_messages_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "video_messages_coach_id_fkey";
+            columns: ["coach_id"];
+            isOneToOne: false;
+            referencedRelation: "coaches";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "video_messages_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "video_messages_parent_id_client_id_fkey";
+            columns: ["parent_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "video_messages";
+            referencedColumns: ["id", "client_id"];
+          },
+          {
+            foreignKeyName: "video_messages_request_id_client_id_fkey";
+            columns: ["request_id", "client_id"];
+            isOneToOne: false;
+            referencedRelation: "coach_requests";
+            referencedColumns: ["id", "client_id"];
+          },
+        ];
+      };
+      video_summaries: {
+        Row: {
+          video_id: string;
+          suggested_title: string;
+          summary: Json;
+          action_items: Json;
+          ai_insight_id: string | null;
+          approved_by_coach: boolean;
+          approved_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          video_id: string;
+          suggested_title?: string;
+          summary?: Json;
+          action_items?: Json;
+          ai_insight_id?: string | null;
+          approved_by_coach?: boolean;
+          approved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          video_id?: string;
+          suggested_title?: string;
+          summary?: Json;
+          action_items?: Json;
+          ai_insight_id?: string | null;
+          approved_by_coach?: boolean;
+          approved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "video_summaries_ai_insight_id_fkey";
+            columns: ["ai_insight_id"];
+            isOneToOne: false;
+            referencedRelation: "ai_insights";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "video_summaries_video_id_fkey";
+            columns: ["video_id"];
+            isOneToOne: true;
+            referencedRelation: "video_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      video_transcripts: {
+        Row: {
+          video_id: string;
+          language: string;
+          text: string;
+          vtt: string;
+          status: string;
+          source: string;
+          edited_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          video_id: string;
+          language?: string;
+          text?: string;
+          vtt?: string;
+          status?: string;
+          source?: string;
+          edited_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          video_id?: string;
+          language?: string;
+          text?: string;
+          vtt?: string;
+          status?: string;
+          source?: string;
+          edited_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "video_transcripts_video_id_fkey";
+            columns: ["video_id"];
+            isOneToOne: true;
+            referencedRelation: "video_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      video_upload_grants: {
+        Row: {
+          id: string;
+          user_id: string;
+          video_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          video_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          video_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "video_upload_grants_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "video_upload_grants_video_id_fkey";
+            columns: ["video_id"];
+            isOneToOne: false;
+            referencedRelation: "video_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      video_views: {
+        Row: {
+          video_id: string;
+          viewer_id: string;
+          first_viewed_at: string;
+          last_viewed_at: string;
+          watched_seconds: number;
+          completed: boolean;
+          last_position_s: number;
+        };
+        Insert: {
+          video_id: string;
+          viewer_id?: string;
+          first_viewed_at?: string;
+          last_viewed_at?: string;
+          watched_seconds?: number;
+          completed?: boolean;
+          last_position_s?: number;
+        };
+        Update: {
+          video_id?: string;
+          viewer_id?: string;
+          first_viewed_at?: string;
+          last_viewed_at?: string;
+          watched_seconds?: number;
+          completed?: boolean;
+          last_position_s?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "video_views_video_id_fkey";
+            columns: ["video_id"];
+            isOneToOne: false;
+            referencedRelation: "video_messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "video_views_viewer_id_fkey";
+            columns: ["viewer_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       weekly_digests: {
         Row: {
           id: string;
@@ -3569,7 +4077,7 @@ export type Database = {
       };
     };
     Enums: {
-      ai_insight_kind: "checkin_brief" | "risk_reason" | "reply_draft" | "ask_answer" | "week_story" | "clarifying_questions" | "congrats_draft" | "recap_caption";
+      ai_insight_kind: "checkin_brief" | "risk_reason" | "reply_draft" | "ask_answer" | "week_story" | "clarifying_questions" | "congrats_draft" | "recap_caption" | "video_summary";
       attention_category: "injury" | "disordered_eating" | "self_harm" | "other";
       check_in_state: "pending" | "submitted" | "missed";
       client_status: "active" | "paused" | "archived";
@@ -3601,7 +4109,7 @@ export type Enums<T extends keyof Database["public"]["Enums"]> = Database["publi
 export const Constants = {
   public: {
     Enums: {
-      ai_insight_kind: ["checkin_brief", "risk_reason", "reply_draft", "ask_answer", "week_story", "clarifying_questions", "congrats_draft", "recap_caption"],
+      ai_insight_kind: ["checkin_brief", "risk_reason", "reply_draft", "ask_answer", "week_story", "clarifying_questions", "congrats_draft", "recap_caption", "video_summary"],
       attention_category: ["injury", "disordered_eating", "self_harm", "other"],
       check_in_state: ["pending", "submitted", "missed"],
       client_status: ["active", "paused", "archived"],

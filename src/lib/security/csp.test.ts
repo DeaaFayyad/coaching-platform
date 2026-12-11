@@ -45,6 +45,14 @@ describe("the rest of the policy", () => {
     expect(csp).toContain("upgrade-insecure-requests");
     expect(buildCsp({ nonce: NONCE, dev: true })).not.toContain("upgrade-insecure-requests");
   });
+  it("lets Mux through only when Mux is the provider", () => {
+    for (const name of ["connect-src", "media-src", "img-src"]) expect(directive(csp, name).join(" "), name).not.toContain("mux.com");
+    const withMux = buildCsp({ nonce: NONCE, dev: false, supabaseUrl: "https://abcd.supabase.co", mux: true });
+    for (const name of ["connect-src", "media-src", "img-src"]) expect(directive(withMux, name), name).toContain("https://*.mux.com");
+    expect(directive(withMux, "worker-src")).toEqual(["'self'", "blob:"]);
+    expect(directive(withMux, "script-src").join(" ")).not.toContain("mux");
+    expect(directive(withMux, "frame-src")).toEqual(["'none'"]);
+  });
   it("allows workers and the manifest from this site only", () => {
     expect(directive(csp, "worker-src")).toEqual(["'self'"]);
     expect(directive(csp, "manifest-src")).toEqual(["'self'"]);

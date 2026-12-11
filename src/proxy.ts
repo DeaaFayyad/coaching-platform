@@ -10,7 +10,9 @@ export async function proxy(request: NextRequest) {
   // A fresh nonce and Content Security Policy per request. The request copy lets Next.js put the nonce on its own
   // scripts while rendering (D-102); the response copy is what the browser enforces.
   const nonce = newNonce();
-  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV === "development", supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL });
+  // The same rule as lib/video/provider (which the proxy can't import): keys mean Mux unless the mock was asked for.
+  const mux = process.env.VIDEO_PROVIDER !== "mock" && Boolean(process.env.MUX_TOKEN_ID && process.env.MUX_TOKEN_SECRET);
+  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV === "development", supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, mux });
   request.headers.set("x-nonce", nonce);
   request.headers.set("content-security-policy", csp);
 

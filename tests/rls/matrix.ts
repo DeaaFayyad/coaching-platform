@@ -86,6 +86,25 @@ export function planScopedReads(column: string): ReadCase[] {
   ];
 }
 
+/** "What can each person see" for the video tables, one line per person. */
+function videoReads(column: string, who: Partial<Record<ActorKey, Record<string, "some" | "none">>>): ReadCase[] {
+  return Object.entries(who).flatMap(([actor, rows]) => Object.entries(rows ?? {}).map(([id, expect]) => ({ actor: actor as ActorKey, where: `${column} = ${q(id)}`, expect })));
+}
+const videoInsert = (coach: string, client: string, kind: string, by: string) => `insert into public.video_messages (coach_id, client_id, kind, created_by) values (${q(coach)}, ${q(client)}, ${q(kind)}, ${q(by)})`;
+const videoReply = (coach: string, client: string, by: string, parent: string) => `insert into public.video_messages (coach_id, client_id, kind, created_by, parent_id) values (${q(coach)}, ${q(client)}, 'client_reply', ${q(by)}, ${q(parent)})`;
+const videoComment = (video: string, author: string, role: string) => `insert into public.video_comments (video_id, author_id, author_role, t_s, body) values (${q(video)}, ${q(author)}, ${q(role)}, 3, 'A note')`;
+
+/** A table with row level security on and no policies: no signed-in person reads or writes it. */
+function serviceOnly(column: string, value: string, writes: string[]): TableSpec {
+  const actors: ActorKey[] = ["coachA", "a1", "stranger", "anon"];
+  return {
+    cls: "P6",
+    reads: actors.map((actor) => ({ actor, where: `${column} = ${q(value)}`, expect: "none" as const })),
+    denied: writes.flatMap((sql, i) => (["coachA", "a1"] as const).map((actor) => ({ actor, sql, note: `server only: write ${i + 1} as ${actor}` }))),
+    allowed: [],
+  };
+}
+
 export const matrix: Record<string, TableSpec> = {
   // ------------------------------------------------------------------------------------------
   profiles: {
@@ -1807,5 +1826,211 @@ export const matrix: Record<string, TableSpec> = {
       { actor: "a1", sql: `update public.readiness_checks set energy = 2 where id = ${q(F.rdA1)}`, note: "and can change today's" },
       { actor: "a1", sql: `delete from public.readiness_checks where id = ${q(F.rdA1)}`, note: "or take it back" },
     ],
+  },
+
+  // ------------------------------------------------------------------------------------------
+  // Video check-ins. The rules that matter: a draft is the sender's alone, nobody sees another client's, and no browser can
+  // read the provider's ids or move a video along.
+  video_messages: {
+    cls: "SPECIAL",
+    reads: [
+      ...videoReads("id", {
+        a1: { [F.videoA1]: "some", [F.videoA1d]: "none", [F.videoA1r]: "some", [F.videoA1rd]: "some", [F.videoA2]: "none", [F.videoB1]: "none", [F.videoA1x]: "none" },
+        coachA: { [F.videoA1]: "some", [F.videoA1d]: "some", [F.videoA1r]: "some", [F.videoA1rd]: "none", [F.videoA2]: "some", [F.videoB1]: "none", [F.videoA1x]: "none" },
+        coachB: { [F.videoA1]: "none", [F.videoA1d]: "none", [F.videoA1r]: "none", [F.videoB1]: "some" },
+        a2: { [F.videoA1]: "none", [F.videoA1r]: "none", [F.videoA2]: "some" },
+        b1: { [F.videoA1]: "none", [F.videoA1r]: "none", [F.videoB1]: "some" },
+        stranger: { [F.videoA1]: "none" },
+        anon: { [F.videoA1]: "none" },
+      }),
+    ],
+    denied: [
+      { actor: "coachA", sql: videoInsert(F.coachA, F.clientB1, "coach_review", F.coachA), note: "a coach cannot record for another coach's client" },
+      { actor: "coachA", sql: videoInsert(F.coachB, F.clientA1, "coach_review", F.coachA), note: "or put another coach's name on it" },
+      { actor: "coachA", sql: videoInsert(F.coachA, F.clientA1, "coach_review", F.a1), note: "or say the client made it" },
+      { actor: "coachA", sql: `insert into public.video_messages (coach_id, client_id, kind, created_by, status) values (${q(F.coachA)}, ${q(F.clientA1)}, 'coach_review', ${q(F.coachA)}, 'published')`, note: "a video never arrives already published" },
+      { actor: "coachA", sql: `insert into public.video_messages (coach_id, client_id, kind, created_by, checkin_id) values (${q(F.coachA)}, ${q(F.clientA1)}, 'coach_review', ${q(F.coachA)}, ${q(F.ciA2s)})`, note: "or against another client's check-in" },
+      { actor: "a1", sql: videoInsert(F.coachA, F.clientA1, "coach_review", F.a1), note: "a client cannot make a coach review" },
+      { actor: "a1", sql: videoReply(F.coachA, F.clientA2, F.a1, F.videoA2), note: "or reply as another client" },
+      { actor: "a1", sql: videoReply(F.coachB, F.clientA1, F.a1, F.videoA1), note: "or send it to a coach who is not theirs" },
+      { actor: "a1", sql: videoReply(F.coachA, F.clientA1, F.a1, F.videoA1d), note: "or reply to a draft they cannot see" },
+      { actor: "a1", sql: videoReply(F.coachA, F.clientA1, F.a1, F.videoA2), note: "or to another client's review" },
+      { actor: "a1", sql: videoReply(F.coachA, F.clientA1, F.a1, F.videoA1r), note: "or to a reply" },
+      { actor: "a1", sql: videoInsert(F.coachA, F.clientA1, "client_reply", F.a1), note: "a reply answers something" },
+      { actor: "a1", sql: `update public.video_messages set title = 'mine now' where id = ${q(F.videoA1)}`, note: "a client cannot edit the coach's review" },
+      { actor: "a1", sql: `update public.video_messages set status = 'processing' where id = ${q(F.videoA1rd)}`, note: "only the server moves a video along" },
+      { actor: "a1", sql: `update public.video_messages set parent_id = null where id = ${q(F.videoA1rd)}`, note: "what it answers is fixed" },
+      { actor: "coachA", sql: `update public.video_messages set duration_s = 1 where id = ${q(F.videoA1d)}`, note: "duration comes from the provider" },
+      { actor: "coachA", sql: `update public.video_messages set retention_until = now() + interval '10 years' where id = ${q(F.videoA1d)}`, note: "retention is the server's" },
+      { actor: "coachA", sql: `update public.video_messages set client_id = ${q(F.clientA2)} where id = ${q(F.videoA1d)}`, note: "a video cannot be moved to another client" },
+      { actor: "coachA", sql: `update public.video_messages set status = 'ready' where id = ${q(F.videoA1)}`, note: "publishing is not undone by editing" },
+      { actor: "coachA", sql: `update public.video_messages set status = 'deleted' where id = ${q(F.videoA1d)}`, note: "deleting goes through the server, so the provider's copy goes too" },
+      { actor: "coachA", sql: `update public.video_messages set trim_start_s = 5 where id = ${q(F.videoA1)}`, note: "a published video is not trimmed" },
+      { actor: "coachA", sql: `update public.video_messages set title = 'x' where id = ${q(F.videoA1rd)}`, note: "a coach cannot touch an unsent reply" },
+      { actor: "coachA", sql: `update public.video_messages set title = 'x' where id = ${q(F.videoA1r)}`, note: "or edit a sent one" },
+      { actor: "coachB", sql: `update public.video_messages set title = 'x' where id = ${q(F.videoA1d)}`, note: "another coach changes nothing" },
+      { actor: "coachA", sql: `delete from public.video_messages where id = ${q(F.videoA1d)}`, note: "no direct deletes" },
+      { actor: "a1", sql: `delete from public.video_messages where id = ${q(F.videoA1rd)}`, note: "not even their own reply" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.video_messages (coach_id, client_id, kind, created_by, checkin_id, title) values (${q(F.coachA)}, ${q(F.clientA1)}, 'coach_review', ${q(F.coachA)}, ${q(F.ciA1s)}, 'Week 3')`, note: "a coach starts a review of a check-in" },
+      { actor: "a1", sql: videoReply(F.coachA, F.clientA1, F.a1, F.videoA1), note: "a client starts a reply to a published review" },
+      { actor: "coachA", sql: `update public.video_messages set title = 'Week 3 review', note = 'Great work', status = 'published' where id = ${q(F.videoA1d)}`, note: "the coach publishes a finished video" },
+      { actor: "coachA", sql: `update public.video_messages set publish_when_ready = true, trim_start_s = 2 where id = ${q(F.videoA1d)}`, note: "and sets the trim and the publish choice" },
+      { actor: "a1", sql: `update public.video_messages set status = 'published' where id = ${q(F.videoA1rd)}`, note: "a client sends their reply" },
+    ],
+  },
+
+  video_assets: serviceOnly("video_id", F.videoA1, [
+    `insert into public.video_assets (video_id, provider) values (${q(F.videoA1d)}, 'mock')`,
+    `update public.video_assets set asset_id = 'stolen' where video_id = ${q(F.videoA1)}`,
+    `delete from public.video_assets where video_id = ${q(F.videoA1)}`,
+  ]),
+  video_deletions: serviceOnly("asset_id", "asset-old", [
+    `insert into public.video_deletions (provider, asset_id) values ('mock', 'asset-b1')`,
+    `update public.video_deletions set done_at = now()`,
+    `delete from public.video_deletions`,
+  ]),
+  video_upload_grants: serviceOnly("video_id", F.videoA1, [
+    `insert into public.video_upload_grants (user_id) values (${q(F.coachA)})`,
+    `delete from public.video_upload_grants`,
+  ]),
+
+  video_transcripts: {
+    cls: "SPECIAL",
+    reads: videoReads("video_id", {
+      a1: { [F.videoA1]: "some", [F.videoA1d]: "none", [F.videoA2]: "none", [F.videoB1]: "none" },
+      coachA: { [F.videoA1]: "some", [F.videoA1d]: "some", [F.videoB1]: "none" },
+      coachB: { [F.videoA1]: "none", [F.videoB1]: "some" },
+      a2: { [F.videoA1]: "none", [F.videoA2]: "some" },
+      stranger: { [F.videoA1]: "none" },
+      anon: { [F.videoA1]: "none" },
+    }),
+    denied: [
+      { actor: "a1", sql: `update public.video_transcripts set text = 'x' where video_id = ${q(F.videoA1)}`, note: "a client cannot rewrite what was said" },
+      { actor: "coachB", sql: `update public.video_transcripts set text = 'x' where video_id = ${q(F.videoA1)}`, note: "nor another coach" },
+      { actor: "coachA", sql: `update public.video_transcripts set status = 'failed' where video_id = ${q(F.videoA1)}`, note: "only the words can be corrected" },
+      { actor: "coachA", sql: `insert into public.video_transcripts (video_id, text) values (${q(F.videoA1r)}, 'planted')`, note: "transcripts are written by the server" },
+      { actor: "coachA", sql: `delete from public.video_transcripts where video_id = ${q(F.videoA1)}`, note: "and not deleted by hand" },
+    ],
+    allowed: [{ actor: "coachA", sql: `update public.video_transcripts set text = 'Corrected', vtt = 'WEBVTT' where video_id = ${q(F.videoA1)}`, note: "the coach corrects the words" }],
+  },
+
+  video_chapters: {
+    cls: "SPECIAL",
+    reads: [
+      ...videoReads("id", {
+        a1: { [F.chapterA1]: "some", [F.chapterA1ai]: "none", [F.chapterB1]: "none" },
+        coachA: { [F.chapterA1]: "some", [F.chapterA1ai]: "some", [F.chapterB1]: "none" },
+        a2: { [F.chapterA1]: "none" },
+        coachB: { [F.chapterA1]: "none", [F.chapterB1]: "some" },
+        stranger: { [F.chapterA1]: "none" },
+        anon: { [F.chapterA1]: "none" },
+      }),
+    ],
+    denied: [
+      { actor: "a1", sql: `insert into public.video_chapters (video_id, start_s, title) values (${q(F.videoA1)}, 1, 'x')`, note: "a client cannot add chapters" },
+      { actor: "coachB", sql: `insert into public.video_chapters (video_id, start_s, title) values (${q(F.videoA1)}, 1, 'x')`, note: "nor another coach" },
+      { actor: "coachA", sql: `insert into public.video_chapters (video_id, start_s, title, source, approved) values (${q(F.videoA1)}, 1, 'x', 'ai', true)`, note: "an AI suggestion is never born approved" },
+      { actor: "coachA", sql: `update public.video_chapters set source = 'coach' where id = ${q(F.chapterA1ai)}`, note: "or relabelled as the coach's own" },
+      { actor: "a1", sql: `update public.video_chapters set approved = true where id = ${q(F.chapterA1ai)}`, note: "a client approves nothing" },
+      { actor: "a1", sql: `delete from public.video_chapters where id = ${q(F.chapterA1)}`, note: "and deletes nothing" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `insert into public.video_chapters (video_id, start_s, title, data_ref) values (${q(F.videoA1d)}, 42, 'Weight trend', '{"kind":"weight_trend"}')`, note: "the coach marks a data moment" },
+      { actor: "coachA", sql: `update public.video_chapters set approved = true, title = 'Better title' where id = ${q(F.chapterA1ai)}`, note: "and approves a suggestion" },
+      { actor: "coachA", sql: `delete from public.video_chapters where id = ${q(F.chapterA1)}`, note: "or removes one" },
+    ],
+  },
+
+  video_summaries: {
+    cls: "SPECIAL",
+    reads: videoReads("video_id", {
+      a1: { [F.videoA1]: "none", [F.videoB1]: "none" }, // not approved yet
+      b1: { [F.videoB1]: "some" }, // approved
+      coachA: { [F.videoA1]: "some", [F.videoB1]: "none" },
+      coachB: { [F.videoA1]: "none", [F.videoB1]: "some" },
+      a2: { [F.videoA1]: "none" },
+      stranger: { [F.videoB1]: "none" },
+      anon: { [F.videoB1]: "none" },
+    }),
+    denied: [
+      { actor: "a1", sql: `update public.video_summaries set approved_by_coach = true where video_id = ${q(F.videoA1)}`, note: "a client cannot approve" },
+      { actor: "coachB", sql: `update public.video_summaries set approved_by_coach = true where video_id = ${q(F.videoA1)}`, note: "nor another coach" },
+      { actor: "coachA", sql: `insert into public.video_summaries (video_id, approved_by_coach) values (${q(F.videoA1d)}, true)`, note: "a draft is never born approved" },
+      { actor: "coachA", sql: `update public.video_summaries set video_id = ${q(F.videoA1d)} where video_id = ${q(F.videoA1)}`, note: "a summary stays with its video" },
+    ],
+    allowed: [
+      { actor: "coachA", sql: `update public.video_summaries set approved_by_coach = true where video_id = ${q(F.videoA1)}`, note: "the coach approves" },
+      { actor: "coachA", sql: `insert into public.video_summaries (video_id, summary) values (${q(F.videoA1d)}, '["a"]')`, note: "and saves a new draft" },
+    ],
+  },
+
+  video_views: {
+    cls: "SPECIAL",
+    reads: videoReads("video_id", {
+      a1: { [F.videoA1]: "some", [F.videoB1]: "none" },
+      coachA: { [F.videoA1]: "some", [F.videoB1]: "none" },
+      coachB: { [F.videoA1]: "none", [F.videoB1]: "some" },
+      a2: { [F.videoA1]: "none" },
+      stranger: { [F.videoA1]: "none" },
+      anon: { [F.videoA1]: "none" },
+    }),
+    denied: [
+      { actor: "a2", sql: `insert into public.video_views (video_id, viewer_id) values (${q(F.videoA1)}, ${q(F.a2)})`, note: "no progress on a video they cannot see" },
+      { actor: "a1", sql: `insert into public.video_views (video_id, viewer_id) values (${q(F.videoA1d)}, ${q(F.a1)})`, note: "nor on a draft" },
+      { actor: "coachA", sql: `insert into public.video_views (video_id, viewer_id) values (${q(F.videoA1)}, ${q(F.a2)})`, note: "nobody records someone else's watching" },
+      { actor: "coachA", sql: `update public.video_views set completed = true where video_id = ${q(F.videoA1)} and viewer_id = ${q(F.a1)}`, note: "the coach reads it and cannot change it" },
+      { actor: "a1", sql: `update public.video_views set first_viewed_at = now() - interval '1 year' where video_id = ${q(F.videoA1)}`, note: "the first viewing keeps its date" },
+    ],
+    allowed: [
+      { actor: "a1", sql: `update public.video_views set watched_seconds = 40, last_position_s = 33 where video_id = ${q(F.videoA1)}`, note: "a client saves where they are up to" },
+      { actor: "coachA", sql: `insert into public.video_views (video_id, viewer_id) values (${q(F.videoA1d)}, ${q(F.coachA)})`, note: "a coach previewing their own" },
+    ],
+  },
+
+  video_comments: {
+    cls: "SPECIAL",
+    reads: videoReads("id", {
+      a1: { [F.vcommentA1]: "some", [F.vcommentB1]: "none" },
+      coachA: { [F.vcommentA1]: "some", [F.vcommentB1]: "none" },
+      coachB: { [F.vcommentA1]: "none", [F.vcommentB1]: "some" },
+      a2: { [F.vcommentA1]: "none" },
+      stranger: { [F.vcommentA1]: "none" },
+      anon: { [F.vcommentA1]: "none" },
+    }),
+    denied: [
+      { actor: "a2", sql: videoComment(F.videoA1, F.a2, "client"), note: "another client cannot comment" },
+      { actor: "coachB", sql: videoComment(F.videoA1, F.coachB, "coach"), note: "nor another coach" },
+      { actor: "a1", sql: videoComment(F.videoA1d, F.a1, "client"), note: "no comments on a draft they cannot see" },
+      { actor: "a1", sql: videoComment(F.videoA1rd, F.a1, "client"), note: "or on a reply not yet sent" },
+      { actor: "a1", sql: videoComment(F.videoA1, F.a1, "coach"), note: "the role is the commenter's own" },
+      { actor: "coachA", sql: videoComment(F.videoA1, F.a1, "client"), note: "and so is the name" },
+      { actor: "a1", sql: `delete from public.video_comments where id = ${q(F.vcommentA1)}`, note: "a client cannot delete the coach's comment" },
+      { actor: "coachA", sql: `update public.video_comments set body = 'edited' where id = ${q(F.vcommentA1)}`, note: "comments are not edited" },
+    ],
+    allowed: [
+      { actor: "a1", sql: videoComment(F.videoA1, F.a1, "client"), note: "a client comments at a moment" },
+      { actor: "coachA", sql: videoComment(F.videoA1d, F.coachA, "coach"), note: "a coach notes something on a draft" },
+      { actor: "coachA", sql: `delete from public.video_comments where id = ${q(F.vcommentA1)}`, note: "and removes their own" },
+    ],
+  },
+
+  video_cost_log: {
+    cls: "SPECIAL",
+    reads: [
+      { actor: "coachA", where: `id = ${q(F.vcostA)}`, expect: "some" },
+      { actor: "coachA", where: `id = ${q(F.vcostB)}`, expect: "none" },
+      { actor: "coachB", where: `id = ${q(F.vcostA)}`, expect: "none" },
+      { actor: "a1", where: `id = ${q(F.vcostA)}`, expect: "none" },
+      { actor: "stranger", where: `id = ${q(F.vcostA)}`, expect: "none" },
+      { actor: "anon", where: `id = ${q(F.vcostA)}`, expect: "none" },
+    ],
+    denied: [
+      { actor: "coachA", sql: `insert into public.video_cost_log (coach_id, provider, kind, minutes) values (${q(F.coachA)}, 'mock', 'processing', 1)`, note: "the server writes the ledger" },
+      { actor: "coachA", sql: `update public.video_cost_log set minutes = 0 where id = ${q(F.vcostA)}`, note: "used minutes cannot be zeroed" },
+      { actor: "coachA", sql: `delete from public.video_cost_log where id = ${q(F.vcostA)}`, note: "or removed" },
+    ],
+    allowed: [],
   },
 };

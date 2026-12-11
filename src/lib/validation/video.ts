@@ -1,0 +1,34 @@
+import { z } from "zod";
+import { VIDEO_LIMITS } from "@/lib/config";
+import { uuidField } from "./common";
+
+const title = z.string().trim().max(120, "Keep the title under 120 characters");
+const note = z.string().trim().max(2000, "Keep the note under 2,000 characters");
+
+export const beginVideoSchema = z.object({
+  /** Retrying: the video whose upload didn't finish. */
+  video_id: uuidField.optional(),
+  /** Coaches say which client; a client is always themselves. */
+  client_id: uuidField.optional(),
+  checkin_id: uuidField.optional(),
+  parent_id: uuidField.optional(),
+  request_id: uuidField.optional(),
+  media: z.enum(["video", "audio"]).default("video"),
+  mime_type: z.string().min(1).max(100),
+  bytes: z.number().int().min(1).max(VIDEO_LIMITS.maxBytes, "That recording is too large to upload."),
+  duration_s: z.number().min(0).max(VIDEO_LIMITS.maxCoachSeconds + VIDEO_LIMITS.graceSeconds),
+});
+
+export const videoIdSchema = z.object({ video_id: uuidField });
+
+export const publishVideoSchema = z.object({ video_id: uuidField, title: title.optional(), note: note.optional() });
+
+export const videoDetailsSchema = z.object({
+  video_id: uuidField,
+  title: title.optional(),
+  note: note.optional(),
+  trim_start_s: z.number().min(0).max(VIDEO_LIMITS.maxCoachSeconds).nullable().optional(),
+  trim_end_s: z.number().min(0.1).max(VIDEO_LIMITS.maxCoachSeconds + VIDEO_LIMITS.graceSeconds).nullable().optional(),
+});
+
+export type BeginVideoInput = z.input<typeof beginVideoSchema>;

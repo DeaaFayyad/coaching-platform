@@ -28,6 +28,7 @@ const eslintConfig = defineConfig([
       "src/lib/jobs/daily.ts", // the daily job has no signed-in user
       "src/lib/jobs/nudges.ts", // the hourly nudge job has no signed-in user; it reads only whether a client logged today
       "src/app/api/cron/daily/route.ts", // authenticated by CRON_SECRET, then hands over to the job
+      "src/lib/video/store.ts", // video states, provider ids and deletions: no end user may write these (D-222). Callers authorise first.
     ],
     rules: {
       "no-restricted-imports": [

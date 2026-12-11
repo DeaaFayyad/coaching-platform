@@ -627,3 +627,9 @@ A real phone camera; a real mouse drag on the calendar; the production host. (`n
 **D-223 — `VIDEO_PROVIDER` unset means: Mux if its keys are set, the mock in development, otherwise video is off.** A production site with no keys must not quietly store clients' videos on a server's temporary disk.
 
 **D-224 — Recording happens on a page that shows one client.** The Inbox and Messages list every client, so their "Record" buttons open `/coach/clients/[id]/review`. While recording, anything that is not that client's page pauses the recording on the click, before it draws, so there is nothing to cut out afterwards.
+
+**D-225 — Who moves a video along (phase 1).** People may change a video's title, note, trim points and publish choice, and nothing else (a database trigger). Uploading, processing, ready, failed, deletion and the provider's ids belong to the server (`lib/video/store.ts`, on the service-role allow-list), which first looks the video up as the signed-in person. A webhook's payload only says which asset changed; its state is read from the provider, so the same code serves webhooks, polling and the daily job, and running it twice does nothing. Provider copies to delete are queued by a database trigger whenever an asset row goes, however it goes.
+
+**D-226 — How the pipeline is tested.** `tests/video` runs the real store, upload, playback and webhook routes on the mock provider against every real migration in the in-process Postgres, through a small stand-in for the Supabase client. It does not prove anything about hosted Supabase (PostgREST, Realtime) or about Mux; those need the migrations applied and real keys.
+
+**D-227 — What the mock does not do.** It keeps files in `.video-mock/` on local disk, plays back exactly what was recorded (no transcoding, so a WebM recording will not play in Safari), makes up captions, and "trims" by giving the player a time window rather than cutting the file.

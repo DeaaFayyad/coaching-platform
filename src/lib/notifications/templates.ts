@@ -93,3 +93,21 @@ export function attentionEmail(opts: { to: string; appName: string; coachFirstNa
   );
   return { to: opts.to, subject, html, text };
 }
+
+/**
+ * "There is a video for you": the same words as the in-app notification, and a link that needs a sign-in. The video itself,
+ * its title and anything said in it never go by email (D-079).
+ */
+export function videoEmail(opts: { to: string; appName: string; firstName: string; headline: string; link: string; brand?: EmailBrand }): EmailMessage {
+  const { appName, firstName, headline, link } = opts;
+  const text = `Hi ${firstName},\n\n${headline}.\n\nWatch it in ${appName}:\n${link}\n\nYou'll need to sign in. Videos are only visible to you and your coach.`;
+  const html = layout(
+    appName,
+    `<p style="margin:0 0 12px">Hi ${escapeHtml(firstName)},</p>
+<p style="margin:0 0 20px">${escapeHtml(headline)}.</p>
+<p style="margin:0 0 20px">${button(link, "Watch it", opts.brand)}</p>
+<p style="margin:0;font-size:13px;color:#525252">You'll need to sign in. Videos are only visible to you and your coach.</p>`,
+    opts.brand,
+  );
+  return { to: opts.to, subject: headline, html, text };
+}

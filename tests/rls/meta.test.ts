@@ -35,11 +35,12 @@ const REVIEWED_DEFINER_FUNCTIONS = new Set([
   "app.journal_released", // the sealing rule: returns only a boolean from check-ins, coach settings and the coach's timezone
   "app.quick_log_activity", // counts of days a client logged for the caller's own clients; never content, never private entries
   "app.sync_request_status", // trigger: moves one coach_request's status along when an answer arrives or is reviewed; reads and updates only that request, returns nothing
+  "app.queue_video_deletion", // trigger: queues a provider asset for deletion when its row goes; writes only video_deletions
   "app.my_journal_release", // one word (the release rule) for the calling client's own coach; anyone else gets the default
 ]);
 
 /** Tables that intentionally have no end-user policies (service role only). */
-const SERVICE_ONLY_TABLES = new Set<string>(["job_runs", "exercise_import_map"]);
+const SERVICE_ONLY_TABLES = new Set<string>(["job_runs", "exercise_import_map", "video_assets", "video_deletions", "video_upload_grants"]);
 
 describe("RLS meta checks (these fail the build if a table ships without coverage)", () => {
   it("every public table has row level security enabled", async () => {

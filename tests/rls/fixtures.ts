@@ -193,6 +193,21 @@ export const F = {
   rdA1: id(1184),
   rdA2: id(1185),
   rdB1: id(1186),
+  // video check-ins: a published review, a coach draft, a client's sent and unsent replies, other clients' reviews, a deleted one
+  videoA1: id(1201),
+  videoA1d: id(1202),
+  videoA1r: id(1203),
+  videoA1rd: id(1204),
+  videoA2: id(1205),
+  videoB1: id(1206),
+  videoA1x: id(1207),
+  chapterA1: id(1211), // the coach's own marker
+  chapterA1ai: id(1212), // an AI suggestion nobody approved
+  chapterB1: id(1213),
+  vcommentA1: id(1221),
+  vcommentB1: id(1222),
+  vcostA: id(1231),
+  vcostB: id(1232),
 } as const;
 
 /** What a form looks like once frozen into a check-in. */
@@ -245,6 +260,7 @@ export async function seedFixtures(db: PGlite): Promise<void> {
   await seedNutritionAndProgress(db);
   await seedCheckinsAndMessaging(db);
   await seedAi(db);
+  await seedVideo(db);
 }
 
 
@@ -562,5 +578,45 @@ async function seedAi(db: PGlite): Promise<void> {
     insert into public.analytics_events (id, user_id, client_id, name) values
       ('${F.evA1}', '${F.a1}', '${F.clientA1}', 'hub_viewed'),
       ('${F.evB1}', '${F.b1}', '${F.clientB1}', 'hub_viewed');
+  `);
+}
+
+async function seedVideo(db: PGlite): Promise<void> {
+  const video = (id: string, coach: string, client: string, kind: string, status: string, by: string, extra = "null, null") =>
+    `('${id}', '${coach}', '${client}', '${kind}', '${status}', '${by}', ${extra})`;
+  await db.exec(`
+    insert into public.video_messages (id, coach_id, client_id, kind, status, created_by, checkin_id, parent_id) values
+      ${video(F.videoA1, F.coachA, F.clientA1, "coach_review", "published", F.coachA, `'${F.ciA1s}', null`)},
+      ${video(F.videoA1d, F.coachA, F.clientA1, "coach_review", "ready", F.coachA)},
+      ${video(F.videoA1r, F.coachA, F.clientA1, "client_reply", "published", F.a1, `null, '${F.videoA1}'`)},
+      ${video(F.videoA1rd, F.coachA, F.clientA1, "client_reply", "ready", F.a1, `null, '${F.videoA1}'`)},
+      ${video(F.videoA2, F.coachA, F.clientA2, "coach_review", "published", F.coachA)},
+      ${video(F.videoB1, F.coachB, F.clientB1, "coach_review", "published", F.coachB)},
+      ${video(F.videoA1x, F.coachA, F.clientA1, "coach_review", "deleted", F.coachA)};
+    insert into public.video_assets (video_id, provider, upload_id, asset_id, playback_id) values
+      ('${F.videoA1}', 'mock', 'up-a1', 'asset-a1', 'play-a1'), ('${F.videoB1}', 'mock', 'up-b1', 'asset-b1', 'play-b1');
+    insert into public.video_deletions (provider, asset_id) values ('mock', 'asset-old');
+    insert into public.video_upload_grants (user_id, video_id) values ('${F.coachA}', '${F.videoA1}'), ('${F.coachB}', '${F.videoB1}');
+    insert into public.video_transcripts (video_id, text, vtt, status) values
+      ('${F.videoA1}', 'Nice squats this week', 'WEBVTT', 'ready'),
+      ('${F.videoA1d}', 'Draft words', 'WEBVTT', 'ready'),
+      ('${F.videoA2}', 'A2 words', 'WEBVTT', 'ready'),
+      ('${F.videoB1}', 'B1 words', 'WEBVTT', 'ready');
+    insert into public.video_chapters (id, video_id, start_s, title, source, approved) values
+      ('${F.chapterA1}', '${F.videoA1}', 4, 'Weight trend', 'coach', false),
+      ('${F.chapterA1ai}', '${F.videoA1}', 30, 'Suggested by AI', 'ai', false),
+      ('${F.chapterB1}', '${F.videoB1}', 1, 'Hello', 'coach', false);
+    insert into public.video_summaries (video_id, summary, action_items) values
+      ('${F.videoA1}', '["Draft point"]', '[]'),
+      ('${F.videoB1}', '["B1 point"]', '[]');
+    update public.video_summaries set approved_by_coach = true where video_id = '${F.videoB1}';
+    insert into public.video_views (video_id, viewer_id, watched_seconds, last_position_s) values
+      ('${F.videoA1}', '${F.a1}', 12, 12), ('${F.videoB1}', '${F.b1}', 3, 3);
+    insert into public.video_comments (id, video_id, author_id, author_role, t_s, body) values
+      ('${F.vcommentA1}', '${F.videoA1}', '${F.coachA}', 'coach', 5, 'Watch this part'),
+      ('${F.vcommentB1}', '${F.videoB1}', '${F.coachB}', 'coach', 1, 'Hi');
+    insert into public.video_cost_log (id, coach_id, video_id, provider, kind, minutes) values
+      ('${F.vcostA}', '${F.coachA}', '${F.videoA1}', 'mock', 'processing', 8),
+      ('${F.vcostB}', '${F.coachB}', '${F.videoB1}', 'mock', 'processing', 3);
   `);
 }

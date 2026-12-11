@@ -13,10 +13,10 @@ describe("response headers", () => {
     expect(valueOf(all, "Cross-Origin-Opener-Policy")).toBe("same-origin");
     expect(valueOf(all, "X-Robots-Tag")).toMatch(/noindex/);
   });
-  it("limits browser features: the camera only on this site (barcode scanning), nothing else", async () => {
+  it("limits browser features: camera, microphone and screen capture on this site only (recording), nothing else", async () => {
     const policy = valueOf((await rules()).find((r) => r.source === "/:path*")?.headers ?? [], "Permissions-Policy") ?? "";
-    expect(policy).toMatch(/camera=\(self\)/);
-    for (const f of ["microphone", "geolocation", "payment", "usb"]) expect(policy).toContain(`${f}=()`);
+    for (const f of ["camera", "microphone", "display-capture"]) expect(policy).toContain(`${f}=(self)`);
+    for (const f of ["geolocation", "payment", "usb"]) expect(policy).toContain(`${f}=()`);
   });
   it("the service worker is never cached and runs under its own strict policy", async () => {
     const sw = (await rules()).find((r) => r.source === "/sw.js")?.headers ?? [];

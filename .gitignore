@@ -47,3 +47,6 @@ next-env.d.ts
 
 # local tooling
 /.claude/
+
+# the mock video provider keeps recordings here (they are real recordings of real faces: never commit them)
+/.video-mock/

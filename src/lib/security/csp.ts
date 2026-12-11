@@ -11,7 +11,13 @@ export interface CspOptions {
   dev: boolean;
   /** The Supabase project URL (REST, auth, storage, realtime). */
   supabaseUrl?: string | null;
+  /** Mux is the video provider: let its streams, pictures and uploads through (and nothing else's). */
+  mux?: boolean;
 }
+
+/** Streams and thumbnails come from mux.com; direct uploads go to its upload hosts, some of which are on Google's storage. */
+const MUX_MEDIA = "https://*.mux.com";
+const MUX_UPLOADS = ["https://*.mux.com", "https://storage.googleapis.com"];
 
 /** Base64 of a UUID: long, random and free of anything that could end a directive. */
 export const newNonce = (): string => Buffer.from(crypto.randomUUID()).toString("base64");
@@ -27,19 +33,20 @@ function supabaseOrigins(url: string | null | undefined): { http: string; socket
   }
 }
 
-export function buildCsp({ nonce, dev, supabaseUrl }: CspOptions): string {
+export function buildCsp({ nonce, dev, supabaseUrl, mux }: CspOptions): string {
   if (!/^[A-Za-z0-9+/=]+$/.test(nonce)) throw new Error("Invalid CSP nonce");
   const sb = supabaseOrigins(supabaseUrl);
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     ["script-src", ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])]],
     ["style-src", ["'self'", "'unsafe-inline'"]],
-    ["img-src", ["'self'", "blob:", "data:", ...(sb ? [sb.http] : [])]],
+    ["img-src", ["'self'", "blob:", "data:", ...(sb ? [sb.http] : []), ...(mux ? [MUX_MEDIA] : [])]],
     // Workout videos play from signed links to our own storage (and from the phone's own recording before it uploads).
-    ["media-src", ["'self'", "blob:", ...(sb ? [sb.http] : [])]],
+    ["media-src", ["'self'", "blob:", ...(sb ? [sb.http] : []), ...(mux ? [MUX_MEDIA] : [])]],
     ["font-src", ["'self'"]],
-    ["connect-src", ["'self'", ...(sb ? [sb.http, sb.socket] : []), ...(dev ? ["ws:", "wss:"] : [])]],
-    ["worker-src", ["'self'"]],
+    ["connect-src", ["'self'", ...(sb ? [sb.http, sb.socket] : []), ...(mux ? MUX_UPLOADS : []), ...(dev ? ["ws:", "wss:"] : [])]],
+    // hls.js, which plays Mux streams outside Safari, does its unpacking in a worker it makes from a blob.
+    ["worker-src", ["'self'", ...(mux ? ["blob:"] : [])]],
     ["manifest-src", ["'self'"]],
     ["frame-src", ["'none'"]],
     ["object-src", ["'none'"]],

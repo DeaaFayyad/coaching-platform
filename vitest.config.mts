@@ -27,7 +27,7 @@ export default defineConfig({
         test: {
           name: "rls",
           // The in-process Postgres suite: RLS policies plus checks that seed data satisfies the real schema.
-          include: ["tests/rls/**/*.test.ts", "tests/seed/**/*.test.ts"],
+          include: ["tests/rls/**/*.test.ts", "tests/seed/**/*.test.ts", "tests/video/**/*.test.ts"],
           environment: "node",
           testTimeout: 60_000,
           hookTimeout: 120_000,

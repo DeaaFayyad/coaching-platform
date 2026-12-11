@@ -4,7 +4,7 @@ import { plural } from "@/lib/format/plural";
  * the rule is simple and tested: names and counts only. Never a message's text, a check-in answer, or why a
  * client was flagged. A coach's phone lock screen or a shared mailbox must not show health information.
  */
-export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left", "quick_log_nudge", "help_now", "recap_ready", "media_comment", "request_new", "request_submitted", "request_reviewed", "session_feedback", "training_time_nudge"] as const;
+export const NOTIFICATION_TYPES = ["check_in_due", "check_in_reminder", "check_in_submitted", "check_in_missed", "new_message", "attention_flag", "digest_ready", "client_left", "quick_log_nudge", "help_now", "recap_ready", "media_comment", "request_new", "request_submitted", "request_reviewed", "session_feedback", "training_time_nudge", "video_review", "video_reply", "video_expiring"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export interface NotificationContent {
@@ -18,6 +18,21 @@ export interface NotificationContent {
 const firstName = (full: string) => full.trim().split(/\s+/)[0] || "A client";
 
 export const notify = {
+  /** A coach published a video to a client. Their words are in the video, never in the notification. */
+  videoReview: (videoId: string): NotificationContent => ({
+    type: "video_review",
+    title: "Your coach recorded a review",
+    body: "",
+    link: `/client/reviews/${videoId}`,
+  }),
+
+  videoReply: (clientName: string, media: "video" | "audio", videoId: string): NotificationContent => ({
+    type: "video_reply",
+    title: `${firstName(clientName)} replied with a ${media === "audio" ? "voice note" : "video"}`,
+    body: "",
+    link: `/coach/videos/${videoId}`,
+  }),
+
   checkInDue: (): NotificationContent => ({
     type: "check_in_due",
     title: "Your check-in is ready",

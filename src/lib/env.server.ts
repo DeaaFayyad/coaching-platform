@@ -21,6 +21,16 @@ const serverSchema = z.object({
   AI_MAX_REQUESTS_PER_HOUR: optional(z.coerce.number().int().positive().max(100000)),
   AI_MAX_REQUESTS_PER_DAY: optional(z.coerce.number().int().positive().max(1000000)),
   AI_MAX_MONTHLY_TOKENS: optional(z.coerce.number().int().positive()),
+  /** Video check-ins (PLAN-v4). All optional: see .env.example for what an unset VIDEO_PROVIDER means. */
+  VIDEO_PROVIDER: optional(z.enum(["mux", "mock"])),
+  MUX_TOKEN_ID: optional(z.string().min(1)),
+  MUX_TOKEN_SECRET: optional(z.string().min(1)),
+  MUX_SIGNING_KEY_ID: optional(z.string().min(1)),
+  MUX_SIGNING_PRIVATE_KEY: optional(z.string().min(1)),
+  MUX_WEBHOOK_SECRET: optional(z.string().min(1)),
+  MUX_PLAYBACK_RESTRICTION_ID: optional(z.string().min(1)),
+  VIDEO_MOCK_DIR: optional(z.string().min(1)),
+  VIDEO_MOCK_PROCESSING_MS: optional(z.coerce.number().int().min(0).max(60000)),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;
