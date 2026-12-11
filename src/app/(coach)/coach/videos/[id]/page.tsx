@@ -5,9 +5,12 @@ import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Watch } from "@/components/video/player/watch";
+import { SummaryPanel } from "@/components/video/summary-panel";
 import { KeepVideo, VideoControls } from "@/components/video/video-detail";
 import { requireCoach } from "@/lib/auth/session";
+import { loadSummaryDraft } from "@/lib/data/video-summary";
 import { loadWatch, type WatchData } from "@/lib/data/video-watch";
+import { aiAvailability } from "@/lib/ai/runtime";
 import { formatDateTime, formatDMY, todayIn } from "@/lib/format/au";
 import { nudgeHref } from "@/lib/messaging/nudges";
 import { createClient } from "@/lib/supabase/server";
@@ -60,6 +63,8 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
   const fromClient = video.kind === "client_reply";
   const title = video.title || (fromClient ? `${firstName}'s ${video.media === "audio" ? "voice note" : "reply"}` : "Review");
   const playable = video.status === "ready" || video.status === "published";
+  // Drafted notes are for reviews, once there are words to draft them from.
+  const notes = playable && !fromClient && video.transcript?.status === "ready" ? await Promise.all([loadSummaryDraft(supabase, video.id), aiAvailability(supabase, ctx.coach.id, video.clientId)]) : null;
   const controls = <VideoControls key={video.status} videoId={video.id} status={video.status} title={video.title} note={video.note} mine={video.createdBy === ctx.user.id} clientName={clientName} backHref={`/coach/clients/${video.clientId}`} />;
 
   return (
@@ -81,6 +86,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
       {playable ? (
         <Watch data={video} label={title} side="coach" canComment>
           {controls}
+          {notes ? <SummaryPanel videoId={video.id} clientId={video.clientId} firstName={firstName} videoTitle={video.title} unavailable={notes[1].ok ? null : notes[1].message} draft={notes[0].draft} chapters={notes[0].chapters} /> : null}
         </Watch>
       ) : (
         <div className="max-w-3xl">{controls}</div>

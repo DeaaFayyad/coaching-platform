@@ -3,12 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { rethrowDb } from "@/lib/actions/db-errors";
 import { jsonAction, UserError } from "@/lib/actions/safe-action";
+import { summariseVideo } from "@/lib/ai/features/video-summary";
+import { storeDraft } from "@/lib/data/video-summary";
 import { requireCoach, requireUser } from "@/lib/auth/session";
 import type { TablesUpdate } from "@/lib/db/types";
 import { appUrl } from "@/lib/env";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { z } from "zod";
-import { beginVideoSchema, publishVideoSchema, transcriptSchema, videoChaptersSchema, videoCommentIdSchema, videoCommentSchema, videoDetailsSchema, videoIdSchema, watchProgressSchema } from "@/lib/validation/video";
+import { beginVideoSchema, draftVideoSummarySchema, publishVideoSchema, saveVideoSummarySchema, transcriptSchema, videoChaptersSchema, videoCommentIdSchema, videoCommentSchema, videoDetailsSchema, videoIdSchema, watchProgressSchema } from "@/lib/validation/video";
 import { grantPlayback } from "@/lib/video/playback";
 import { getVideoProvider } from "@/lib/video/provider";
 import { isComplete } from "@/lib/video/progress";
@@ -242,4 +244,40 @@ export const keepVideo = jsonAction("keepVideo", videoIdSchema, async ({ video_i
   await extendRetention(video_id);
   refresh();
   return { kept: true };
+});
+
+/** Drafts the title, summary, action items and chapters. Nothing is shown to the client by this. */
+export const draftVideoSummary = jsonAction("draftVideoSummary", draftVideoSummarySchema, async ({ video_id, fresh }) => {
+  const ctx = await requireCoach();
+  const db = await supabaseServer();
+  const out = await summariseVideo(db, ctx.coach.id, video_id, { fresh });
+  if (out.status !== "ok") return out;
+  await storeDraft(db, video_id, out.draft);
+  refresh();
+  return { status: "ok" as const };
+});
+
+/** Saves the coach's edits. Only `show: true` puts the summary and its chapters in front of the client. */
+export const saveVideoSummary = jsonAction("saveVideoSummary", saveVideoSummarySchema, async ({ video_id, title, points, actions, chapters, show }) => {
+  const { supabase, id, video } = await visibleVideo(video_id);
+  if (video.coach_id !== id) throw new UserError(NOT_FOUND);
+  const { data: before } = await supabase.from("video_summaries").select("approved_by_coach").eq("video_id", video_id).maybeSingle();
+  if (!before) throw new UserError(NOT_FOUND);
+  const { error } = await supabase.from("video_summaries").update({ summary: points, action_items: actions, approved_by_coach: show }).eq("video_id", video_id);
+  if (error) rethrowDb(error, NOT_FOUND);
+  if (title) {
+    const { error: renamed } = await supabase.from("video_messages").update({ title }).eq("id", video_id);
+    if (renamed) rethrowDb(renamed, NOT_FOUND);
+  }
+  // Drafted chapters the coach kept are renamed and follow the summary; the others are removed.
+  const kept = new Map(chapters.map((c) => [c.id, c.title]));
+  const { data: drafts } = await supabase.from("video_chapters").select("id").eq("video_id", video_id).eq("source", "ai");
+  for (const chapter of drafts ?? []) {
+    const named = kept.get(chapter.id);
+    const { error: changed } = named === undefined ? await supabase.from("video_chapters").delete().eq("id", chapter.id) : await supabase.from("video_chapters").update({ title: named, approved: show }).eq("id", chapter.id);
+    if (changed) rethrowDb(changed, NOT_FOUND);
+  }
+  if (show && !before.approved_by_coach) await recordVideoEvent("summary_approved", id, video.client_id);
+  refresh();
+  return { shown: show };
 });

@@ -33,6 +33,7 @@ let playbackModule: typeof import("@/lib/video/playback");
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "video-pipeline-"));
   vi.stubEnv("VIDEO_PROVIDER", "mock");
+  vi.stubEnv("AI_PROVIDER", "mock");
   vi.stubEnv("VIDEO_MOCK_DIR", dir);
   vi.stubEnv("VIDEO_MOCK_PROCESSING_MS", "0");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key-0000000000");
@@ -207,6 +208,37 @@ describe("the webhook", () => {
   it("accepts a signed one about a video it doesn't know, and changes nothing", async () => {
     const request = await providerModule.getMockProvider().webhookRequest("video.asset.ready", { id: "as_ffffffffffffffffffffffffffffffff" });
     expect((await webhook.POST(request)).status).toBe(200);
+  });
+});
+
+describe("drafted notes", () => {
+  it("are the coach's alone until approved, are never made for a client kept out of AI, and go with the video", async () => {
+    const { id } = await send({ publishWhenReady: true });
+    await flush();
+    await db.query(`insert into public.coach_settings (coach_id, ai_enabled, ai_disclosed_at) values ($1, true, now()) on conflict (coach_id) do update set ai_enabled = true, ai_disclosed_at = now()`, [F.coachA]);
+    const { summariseVideo } = await import("@/lib/ai/features/video-summary");
+    const { storeDraft } = await import("@/lib/data/video-summary");
+    const out = await summariseVideo(pgClient(db) as never, F.coachA, id);
+    if (out.status !== "ok") throw new Error(out.message);
+    await storeDraft(pgClient(db) as never, id, out.draft);
+
+    expect((await one<{ approved_by_coach: boolean }>(`select approved_by_coach from public.video_summaries where video_id = $1`, [id])).approved_by_coach).toBe(false);
+    const drafted = (await one<{ n: number }>(`select count(*)::int as n from public.video_chapters where video_id = $1 and source = 'ai' and not approved`, [id])).n;
+    expect(drafted).toBeGreaterThan(0);
+    const seen = await as(db, { kind: "authenticated", userId: F.a1 }, async (tx) => [await tx.count("video_messages", "id = $1", [id]), await tx.count("video_summaries", "video_id = $1", [id]), await tx.count("video_chapters", "video_id = $1 and source = 'ai'", [id])]);
+    expect(seen).toEqual([1, 0, 0]);
+
+    await db.query(`update public.client_private set ai_excluded = true where client_id = $1`, [F.clientA1]);
+    const second = await send();
+    await flush();
+    expect(await summariseVideo(pgClient(db) as never, F.coachA, second.id)).toMatchObject({ status: "unavailable", reason: "client_excluded" });
+    expect((await one<{ n: number }>(`select count(*)::int as n from public.video_summaries where video_id = $1`, [second.id])).n).toBe(0);
+    await db.query(`update public.client_private set ai_excluded = false where client_id = $1`, [F.clientA1]);
+
+    const insights = () => one<{ n: number }>(`select count(*)::int as n from public.ai_insights where subject_key = $1`, [`video:${id}`]);
+    expect((await insights()).n).toBe(1);
+    await store.deleteVideo(id);
+    expect((await insights()).n).toBe(0);
   });
 });
 

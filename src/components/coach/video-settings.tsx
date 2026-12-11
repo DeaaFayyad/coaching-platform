@@ -28,7 +28,7 @@ export async function VideoSettings({ coachId }: { coachId: string }) {
           <li>
             Videos are kept for {plural(VIDEO_LIMITS.retentionMonths, "month")}. You are told {plural(VIDEO_LIMITS.retentionNoticeDays, "day")} before one is removed, and can keep it longer.
           </li>
-          <li>Captions and transcripts are made for every video, including for clients you have excluded from AI: they are there for accessibility.</li>
+          <li>Captions and transcripts are made for every video, for accessibility. For a client you have excluded from AI there is no drafted summary, action items or chapters.</li>
         </ul>
       </CardContent>
     </Card>

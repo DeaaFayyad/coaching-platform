@@ -109,6 +109,20 @@ function recapCaption(req: LlmRequest): LlmResponse {
   return respond(req, { caption: `${day ? `${plural(day, "day")} in` : "A great month"} with ${str(f.coachFirstName, "your coach")}${sessions !== null ? `: ${sessions} ${sessions === 1 ? "workout" : "workouts"} done` : ""}. That consistency is what builds results.` });
 }
 
+/** Plain stand-ins that say nothing the video didn't: enough to see the review-and-approve flow without a key. */
+function videoNotes(req: LlmRequest): LlmResponse {
+  const f = facts(req);
+  const lines = typeof f.lineCount === "number" ? f.lineCount : 1;
+  const chapters = [{ line: 1, title: "Opening" }];
+  if (lines > 2) chapters.push({ line: Math.ceil(lines / 2), title: "Further in" });
+  return respond(req, {
+    title: `A review for ${str(f.clientFirstName, "your client")}`,
+    summary: ["Your coach talked through your recent training.", "The main points are in the video.", "Reply if anything is unclear."],
+    action_items: ["Watch the review", "Send a reply with any questions"],
+    chapters,
+  });
+}
+
 const lastToolResults = (messages: LlmMessage[]) => [...messages].reverse().find((m) => m.role === "tool_results") as Extract<LlmMessage, { role: "tool_results" }> | undefined;
 
 /** Scripted two-step "Ask": look at the risk ranking, then answer citing what came back. */
@@ -161,6 +175,8 @@ export function createMockTransport(): LlmTransport {
           return congratsDraft(req);
         case "recap_caption":
           return recapCaption(req);
+        case "video_summary":
+          return videoNotes(req);
       }
     },
   };

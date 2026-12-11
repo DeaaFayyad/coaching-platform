@@ -58,3 +58,15 @@ export const transcriptSchema = z.object({
 });
 
 export type BeginVideoInput = z.input<typeof beginVideoSchema>;
+
+export const draftVideoSummarySchema = z.object({ video_id: uuidField, fresh: z.boolean().optional() });
+
+/** The coach's edit of a drafted summary. `show` approves it for the client; false keeps it, or takes it back, as a draft. */
+export const saveVideoSummarySchema = z.object({
+  video_id: uuidField,
+  title: z.string().trim().max(120, "Keep the title under 120 characters"),
+  points: z.array(z.string().trim().min(1).max(200, "Keep each point under 200 characters")).max(5, "Five points at most"),
+  actions: z.array(z.string().trim().min(1).max(160, "Keep each item under 160 characters")).max(5, "Five items at most"),
+  chapters: z.array(z.object({ id: uuidField, title: z.string().trim().min(1, "A chapter needs a title").max(80) })).max(20),
+  show: z.boolean(),
+});

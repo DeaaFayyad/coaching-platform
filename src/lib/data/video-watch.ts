@@ -40,7 +40,7 @@ export async function loadWatch(db: Db, videoId: string, viewer: { id: string; n
   if (!video || video.status === "deleted") return null;
   const [transcript, chapters, comments, summary, views] = await Promise.all([
     db.from("video_transcripts").select("status, language, vtt, source").eq("video_id", videoId).maybeSingle(),
-    db.from("video_chapters").select("id, start_s, title, data_ref").eq("video_id", videoId).order("start_s").limit(100),
+    db.from("video_chapters").select("id, start_s, title, data_ref, source, approved").eq("video_id", videoId).order("start_s").limit(100),
     db.from("video_comments").select("id, t_s, body, author_id, author_role").eq("video_id", videoId).order("t_s").limit(200),
     db.from("video_summaries").select("summary, action_items, approved_by_coach").eq("video_id", videoId).maybeSingle(),
     db.from("video_views").select("viewer_id, watched_seconds, completed, last_position_s, last_viewed_at").eq("video_id", videoId).limit(5),
@@ -63,7 +63,8 @@ export async function loadWatch(db: Db, videoId: string, viewer: { id: string; n
     checkinId: video.checkin_id,
     removedAt: removalDate({ retentionUntil: video.retention_until, noticeAt: video.retention_notice_at }).toISOString(),
     transcript: transcript.data ? { status: transcript.data.status, language: transcript.data.language, vtt: transcript.data.vtt, source: transcript.data.source } : null,
-    chapters: (chapters.data ?? []).map((c) => ({ id: c.id, startS: Number(c.start_s), title: c.title, dataKind: ((c.data_ref as { kind?: DataMomentKind } | null)?.kind ?? null) })),
+    // Drafted chapters join the list once the coach has approved them; until then they are edited in the draft panel.
+    chapters: (chapters.data ?? []).filter((c) => c.source === "coach" || c.approved).map((c) => ({ id: c.id, startS: Number(c.start_s), title: c.title, dataKind: ((c.data_ref as { kind?: DataMomentKind } | null)?.kind ?? null) })),
     comments: (comments.data ?? []).map((c) => ({ id: c.id, tS: Number(c.t_s), body: c.body, mine: c.author_id === viewer.id, author: c.author_id === viewer.id ? "You" : c.author_role === "coach" ? viewer.names.coach : viewer.names.client })),
     // Only what the coach has approved is shown here; a draft is edited in its own panel.
     summary: summary.data?.approved_by_coach ? { points: strings(summary.data.summary), actions: strings(summary.data.action_items) } : null,

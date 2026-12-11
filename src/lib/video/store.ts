@@ -76,7 +76,7 @@ export async function markProcessing(videoId: string): Promise<void> {
 }
 
 /** Our own usage events, written for someone (there may be nobody signed in: a webhook). Best effort. */
-export async function recordVideoEvent(name: "video_recorded" | "video_published" | "video_reply_sent" | "transcript_ready" | "video_viewed" | "video_completed", userId: string, clientId: string, props: Record<string, string | number | boolean> = {}): Promise<void> {
+export async function recordVideoEvent(name: "video_recorded" | "video_published" | "video_reply_sent" | "transcript_ready" | "video_viewed" | "video_completed" | "summary_approved", userId: string, clientId: string, props: Record<string, string | number | boolean> = {}): Promise<void> {
   await admin().from("analytics_events").insert({ user_id: userId, client_id: clientId, name, props }).then(undefined, () => undefined);
 }
 
@@ -332,6 +332,8 @@ export async function deleteVideo(videoId: string): Promise<void> {
     const { error } = await db.from(table).delete().eq("video_id", videoId);
     if (error) throw error;
   }
+  // The drafted notes were made from what was said, so they go too.
+  await db.from("ai_insights").delete().eq("subject_key", `video:${videoId}`);
   const { error } = await db.from("video_messages").update({ status: "deleted", title: "", note: "", publish_when_ready: false, trim_start_s: null, trim_end_s: null, mime_type: null, bytes: null }).eq("id", videoId);
   if (error) throw error;
   await processVideoDeletions(10);

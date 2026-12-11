@@ -665,3 +665,11 @@ A real phone camera; a real mouse drag on the calendar; the production host. (`n
 **D-242 — Videos in the data export.** Details, transcripts, chapters and comments, plus a `video-links.txt` of download links that last about a day. This is the one place a client gets the file itself (D-236 covers the player): it is their own data. With Mux the first export may say a file is still being prepared.
 
 **D-243 — How phase 4 was checked.** The reply recorder on the scratch copy (D-232): 28 checks at 390px dark and 1440px light, including a failed upload that survives a reload, a voice note and the request hand-off. Unit and database tests cover the numbers, retention, export and transcription. The Today card, the Inbox and Engagement sections and Settings are type-checked and built but have not run against a real database, which needs the video migrations applied.
+
+**D-244 — Drafted notes (phase 5).** Title, summary, action items and chapters are drafted for coach reviews only (not client replies), with the app's existing AI layer: versioned prompt, Zod-checked JSON, the usual limits and cost log. The draft is written when the coach opens the video, not from the webhook, since nothing can be shown without them anyway and no money is spent on videos they never open.
+
+**D-245 — Shown only after "Approve".** Publishing a video does not show its draft. Writing a new draft hides an approved one until approved again. Turning an action item into a request or a habit is a separate tap on that item.
+
+**D-246 — The model cannot invent times, amounts or advice.** Chapters point at a numbered transcript line and the code supplies the time. A number that was not said, calorie, macro or dose amounts (even ones the coach said), a diagnosis or shaming words get the whole reply thrown away. The transcript reaches the model only as marked, defused data. About twenty minutes of speech is read; the rest of a longer transcript is left out of the draft.
+
+**D-247 — AI code still writes only to AI tables.** `lib/ai` returns the draft; `lib/data/video-summary.ts` saves it as the coach. Deleting a video also deletes the stored AI answer made from it.

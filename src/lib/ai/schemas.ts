@@ -50,6 +50,15 @@ export type Congrats = z.infer<typeof congratsSchema>;
 export const recapCaptionSchema = z.object({ caption: line(300) });
 export type RecapCaption = z.infer<typeof recapCaptionSchema>;
 
+/** Drafted notes for a recorded review. A chapter points at a numbered transcript line; code turns that into a time. */
+export const videoSummarySchema = z.object({
+  title: line(100),
+  summary: z.array(line(200)).min(1).max(5),
+  action_items: z.array(line(160)).max(5),
+  chapters: z.array(z.object({ line: z.number().int().min(1), title: line(60) })).max(8),
+});
+export type VideoSummary = z.infer<typeof videoSummarySchema>;
+
 export const citationSchema = z.object({ kind: z.enum(["client", "check_in"]), id: z.string().trim().min(1).max(64) });
 
 export const askAnswerSchema = z.object({

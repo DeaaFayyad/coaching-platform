@@ -61,7 +61,7 @@ export function ClientPrivateForm(props: { clientId: string; notes: string; tags
         <input type="checkbox" name="ai_excluded" defaultChecked={props.aiExcluded} className="mt-0.5 size-4" />
         <span>
           Don&apos;t use AI for this client
-          <span className="block text-xs text-muted-foreground">No summaries, drafts, digests or answers will be generated from their data, and they won&apos;t appear in Ask.</span>
+          <span className="block text-xs text-muted-foreground">No summaries, drafts, digests or answers will be generated from their data, and they won&apos;t appear in Ask. Videos are still captioned and transcribed, for accessibility.</span>
         </span>
       </label>
       <FormMessage state={state} />
