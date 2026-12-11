@@ -643,3 +643,15 @@ A real phone camera; a real mouse drag on the calendar; the production host. (`n
 **D-231 — Trimming** happens at the provider after upload (a new asset; the original is queued for deletion), so there is no video editing in the browser. Chapters move with the cut.
 
 **D-232 — How the recorder was checked.** In Chromium with a fake camera, microphone and screen, on a scratch copy of the app with sign-in switched off and the mock provider: recording, pause, the data guard, review, a failed upload and its retry, 390px and 1440px, and axe scans (26 checks). The same flows on the real signed-in app need the video migrations on a Supabase project first. Real cameras, the real screen picker and Safari are not covered.
+
+**D-233 — Our own player over the browser's video element (phase 3).** No player kit: the controls the brief lists are few, and a kit would have brought its own captions, styling and download buttons. The one new dependency is `hls.js` (light build, loaded only when a Mux stream meets a browser that can't play it).
+
+**D-234 — Captions come from our saved transcript**, not the stream's own track, so a coach's corrections show in captions, the transcript panel and the download alike. The provider's track is switched off in the player.
+
+**D-235 — What "watched" means.** The seconds actually played, counted once however often they are replayed; skipping ahead earns nothing. Finished is 90%. Resume starts where the viewer stopped, except in the first or last five seconds. The sender watching their own video is not counted. Progress is saved every ten seconds, on pause and on leaving, so up to ten seconds can be lost if a phone kills the page.
+
+**D-236 — Downloads.** Clients get no video download (no button, no "save as" menu); anyone who can watch can copy or download the transcript. This stops casual saving only: someone determined can record their own screen.
+
+**D-237 — A nudge is a draft.** After 48 hours unwatched the coach is offered "Draft a gentle nudge", which fills the message box. Nothing is sent until they press send.
+
+**D-238 — How the player was checked.** Same scratch copy and mock provider as D-232, on a clip recorded there: 29 checks at 1440px and 390px (dark), including keyboard, captions, transcript correction, comments, resume and axe. Not covered: a real Mux stream (hls.js and timeline pictures), iPhone Safari and Android hardware.

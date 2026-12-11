@@ -46,4 +46,15 @@ export const videoChaptersSchema = z.object({
     .max(40),
 });
 
+
+const moment = z.number().min(0).max(VIDEO_LIMITS.maxCoachSeconds + VIDEO_LIMITS.graceSeconds);
+
+export const watchProgressSchema = z.object({ video_id: uuidField, position_s: moment, watched_s: moment });
+export const videoCommentSchema = z.object({ video_id: uuidField, t_s: moment, body: z.string().trim().min(1, "Write a comment first").max(1000, "Keep it under 1,000 characters") });
+export const videoCommentIdSchema = z.object({ comment_id: uuidField });
+export const transcriptSchema = z.object({
+  video_id: uuidField,
+  cues: z.array(z.object({ start: moment, end: moment, text: z.string().max(500, "Keep each line under 500 characters") })).min(1).max(2000),
+});
+
 export type BeginVideoInput = z.input<typeof beginVideoSchema>;

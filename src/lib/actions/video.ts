@@ -8,10 +8,12 @@ import type { TablesUpdate } from "@/lib/db/types";
 import { appUrl } from "@/lib/env";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { z } from "zod";
-import { beginVideoSchema, publishVideoSchema, videoChaptersSchema, videoDetailsSchema, videoIdSchema } from "@/lib/validation/video";
+import { beginVideoSchema, publishVideoSchema, transcriptSchema, videoChaptersSchema, videoCommentIdSchema, videoCommentSchema, videoDetailsSchema, videoIdSchema, watchProgressSchema } from "@/lib/validation/video";
 import { grantPlayback } from "@/lib/video/playback";
 import { getVideoProvider } from "@/lib/video/provider";
+import { isComplete } from "@/lib/video/progress";
 import { checkUpload, type VideoKind } from "@/lib/video/rules";
+import { buildVtt, cuesToText } from "@/lib/video/vtt";
 import { deleteVideo, markProcessing, onPublished, recordUpload, recordVideoEvent, storedAsset, syncVideo, uploadUsage } from "@/lib/video/store";
 
 /**
@@ -29,7 +31,7 @@ async function me() {
 
 async function visibleVideo(videoId: string) {
   const ctx = await me();
-  const { data } = await ctx.supabase.from("video_messages").select("id, status, kind, media, client_id, coach_id, created_by").eq("id", videoId).maybeSingle();
+  const { data } = await ctx.supabase.from("video_messages").select("id, status, kind, media, client_id, coach_id, created_by, duration_s").eq("id", videoId).maybeSingle();
   if (!data) throw new UserError(NOT_FOUND);
   return { ...ctx, video: data };
 }
@@ -180,4 +182,55 @@ export const acceptVideoConsent = jsonAction("acceptVideoConsent", z.object({}),
   const { error } = await supabase.from("coach_settings").upsert({ coach_id: ctx.coach.id, video_consent_at: new Date().toISOString() }, { onConflict: "coach_id" });
   if (error) throw error;
   return { accepted: true };
+});
+
+/**
+ * Where someone is up to. Only a viewer's progress is kept (not the sender watching their own), in their own row, which
+ * the database only lets grow. The first viewing and the first finish are counted once each.
+ */
+export const saveWatchProgress = jsonAction("saveWatchProgress", watchProgressSchema, async ({ video_id, position_s, watched_s }) => {
+  const { supabase, id, video } = await visibleVideo(video_id);
+  if (video.created_by === id) return { tracked: false };
+  const duration = Number(video.duration_s ?? 0);
+  const watched = duration ? Math.min(watched_s, duration) : watched_s;
+  const { data: before } = await supabase.from("video_views").select("completed").eq("video_id", video_id).eq("viewer_id", id).maybeSingle();
+  const completed = Boolean(before?.completed) || isComplete(watched, duration);
+  const row = { watched_seconds: watched, completed, last_position_s: position_s };
+  const { error } = before
+    ? await supabase.from("video_views").update(row).eq("video_id", video_id).eq("viewer_id", id)
+    : await supabase.from("video_views").insert({ video_id, viewer_id: id, ...row });
+  // Two first saves at once: the other one made the row.
+  if (error && error.code !== "23505") rethrowDb(error, NOT_FOUND);
+  if (!before && !error) await recordVideoEvent("video_viewed", id, video.client_id);
+  if (completed && !before?.completed) await recordVideoEvent("video_completed", id, video.client_id);
+  return { tracked: true };
+});
+
+export const addVideoComment = jsonAction("addVideoComment", videoCommentSchema, async ({ video_id, t_s, body }) => {
+  const { supabase, id, role } = await visibleVideo(video_id);
+  const { data, error } = await supabase.from("video_comments").insert({ video_id, author_id: id, author_role: role, t_s, body }).select("id").single();
+  if (error) rethrowDb(error, "You can comment once the video is published.");
+  refresh();
+  return { id: data.id };
+});
+
+export const deleteVideoComment = jsonAction("deleteVideoComment", videoCommentIdSchema, async ({ comment_id }) => {
+  const { supabase, id } = await me();
+  const { error } = await supabase.from("video_comments").delete().eq("id", comment_id).eq("author_id", id);
+  if (error) rethrowDb(error, "That comment wasn't found.");
+  refresh();
+  return { deleted: true };
+});
+
+/** The coach corrects what the captions got wrong. Captions are rebuilt from the same lines. */
+export const saveTranscript = jsonAction("saveTranscript", transcriptSchema, async ({ video_id, cues }) => {
+  const { supabase, id, video } = await visibleVideo(video_id);
+  if (video.coach_id !== id) throw new UserError(NOT_FOUND);
+  const text = cuesToText(cues);
+  if (!text) throw new UserError("The transcript can't be empty.");
+  const { data, error } = await supabase.from("video_transcripts").update({ text: text.slice(0, 60000), vtt: buildVtt(cues).slice(0, 120000) }).eq("video_id", video_id).select("video_id");
+  if (error) rethrowDb(error, NOT_FOUND);
+  if (!data?.length) throw new UserError("There's no transcript to correct yet.");
+  refresh();
+  return { saved: true };
 });

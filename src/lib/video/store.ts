@@ -74,7 +74,7 @@ export async function markProcessing(videoId: string): Promise<void> {
 }
 
 /** Our own usage events, written for someone (there may be nobody signed in: a webhook). Best effort. */
-export async function recordVideoEvent(name: "video_recorded" | "video_published" | "video_reply_sent" | "transcript_ready", userId: string, clientId: string, props: Record<string, string | number | boolean> = {}): Promise<void> {
+export async function recordVideoEvent(name: "video_recorded" | "video_published" | "video_reply_sent" | "transcript_ready" | "video_viewed" | "video_completed", userId: string, clientId: string, props: Record<string, string | number | boolean> = {}): Promise<void> {
   await admin().from("analytics_events").insert({ user_id: userId, client_id: clientId, name, props }).then(undefined, () => undefined);
 }
 

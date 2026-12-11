@@ -7,6 +7,7 @@ export const NUDGES = {
   weigh_in: (first: string) => `Hi ${first}, when you get a chance could you log a weigh-in? First thing in the morning, same way each time, gives us the cleanest trend. No stress if the week has been busy!`,
   food_log: (first: string) => `Hi ${first}, I've noticed the food diary has been quiet. Even a rough log helps me help you. Anything getting in the way?`,
   check_in: (first: string) => `Hi ${first}, your check-in is waiting whenever you have five minutes. It really helps me plan your week.`,
+  video: (first: string) => `Hi ${first}, I recorded you a short video. Have a watch whenever you've got a few minutes, no rush.`,
 } as const;
 
 export type NudgeKey = keyof typeof NUDGES;
