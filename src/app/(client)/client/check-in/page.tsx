@@ -1,6 +1,7 @@
 import { plural } from "@/lib/format/plural";
 import type { Metadata } from "next";
-import { CalendarCheckIcon } from "lucide-react";
+import { CalendarCheckIcon, PlayIcon } from "lucide-react";
+import Link from "next/link";
 import { CheckInWizardLoader } from "@/components/client/check-in-wizard-loader";
 import { RequestsCard } from "@/components/client/requests/requests-card";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -10,6 +11,7 @@ import { requireClient } from "@/lib/auth/session";
 import { WeekSummaryCard } from "@/components/honest/week-summary-card";
 import { getPendingCheckIn, listClientCheckIns } from "@/lib/data/checkins";
 import { getWeekSummary } from "@/lib/data/honest";
+import { loadReviewsByCheckIn } from "@/lib/data/video-watch";
 import { listClientRequests } from "@/lib/data/requests";
 import { getClientTraining } from "@/lib/data/training";
 import { checkInList } from "@/lib/requests/rules";
@@ -24,6 +26,7 @@ export default async function ClientCheckInPage() {
   const supabase = await createClient();
   const today = todayIn(ctx.profile.timezone);
   const [pending, history, requests] = await Promise.all([getPendingCheckIn(supabase, ctx.client.id, today), listClientCheckIns(supabase, ctx.client.id, 12), listClientRequests(supabase, ctx.client.id)]);
+  const reviews = await loadReviewsByCheckIn(supabase, history.map((h) => h.id));
   // What the app already knows about their week, so they do not have to remember it (and can correct it).
   const week = pending ? await getClientTraining(supabase, ctx.client.id, today).then((t) => t.week) : null;
   const summary = pending ? await getWeekSummary(supabase, { clientId: ctx.client.id, today, plannedSessions: week?.phase === "active" ? week.days.length : 0 }) : null;
@@ -66,7 +69,12 @@ export default async function ClientCheckInPage() {
             <ul className="divide-y">
               {history.map((h) => (
                 <li key={h.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
-                  <span>{formatDMY(h.dueOn)}</span>
+                  <span className="mr-auto">{formatDMY(h.dueOn)}</span>
+                  {reviews.has(h.id) ? (
+                    <Link href={`/client/reviews/${reviews.get(h.id)}`} className="inline-flex min-h-11 items-center gap-1 font-medium underline-offset-4 hover:underline">
+                      <PlayIcon className="size-3.5" aria-hidden /> Watch review
+                    </Link>
+                  ) : null}
                   {h.state === "submitted" ? (
                     <Badge variant={h.reviewStatus === "new" ? "secondary" : "outline"}>{h.reviewStatus === "new" ? "Sent" : "Read by your coach"}</Badge>
                   ) : h.state === "missed" ? (

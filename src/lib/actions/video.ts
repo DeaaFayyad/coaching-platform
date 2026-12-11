@@ -14,7 +14,7 @@ import { getVideoProvider } from "@/lib/video/provider";
 import { isComplete } from "@/lib/video/progress";
 import { checkUpload, type VideoKind } from "@/lib/video/rules";
 import { buildVtt, cuesToText } from "@/lib/video/vtt";
-import { deleteVideo, markProcessing, onPublished, recordUpload, recordVideoEvent, storedAsset, syncVideo, uploadUsage } from "@/lib/video/store";
+import { deleteVideo, extendRetention, markProcessing, onPublished, recordUpload, recordVideoEvent, storedAsset, syncVideo, uploadUsage } from "@/lib/video/store";
 
 /**
  * Video actions. Every one starts by reading the video (or the client) AS THE SIGNED-IN PERSON, so row-level security has
@@ -233,4 +233,13 @@ export const saveTranscript = jsonAction("saveTranscript", transcriptSchema, asy
   if (!data?.length) throw new UserError("There's no transcript to correct yet.");
   refresh();
   return { saved: true };
+});
+
+/** Keep a video for another year. The coach's call; the dates are the server's to set. */
+export const keepVideo = jsonAction("keepVideo", videoIdSchema, async ({ video_id }) => {
+  const { video, id } = await visibleVideo(video_id);
+  if (video.coach_id !== id) throw new UserError(NOT_FOUND);
+  await extendRetention(video_id);
+  refresh();
+  return { kept: true };
 });

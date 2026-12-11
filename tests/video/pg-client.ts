@@ -60,6 +60,8 @@ export function pgClient(db: PGlite) {
       eq: (c: string, v: unknown) => (compare(c, "=", v), q),
       gte: (c: string, v: unknown) => (compare(c, ">=", v), q),
       lt: (c: string, v: unknown) => (compare(c, "<", v), q),
+      lte: (c: string, v: unknown) => (compare(c, "<=", v), q),
+      neq: (c: string, v: unknown) => (compare(c, "<>", v), q),
       is: (c: string, v: unknown) => (filters.push({ sql: () => `${identifier(c)} is ${v === null ? "null" : v ? "true" : "false"}` }), q),
       in: (c: string, vs: unknown[]) => (filters.push({ sql: (p) => `${identifier(c)} in (${vs.map(p).join(", ") || "null"})` }), q),
       order: (c: string, o?: { ascending?: boolean }) => ((order = ` order by ${identifier(c)} ${o?.ascending === false ? "desc" : "asc"}`), q),

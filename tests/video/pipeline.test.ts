@@ -59,14 +59,16 @@ const video = (id: string) => one<{ status: string; duration_s: string | null; p
 const notifications = async (videoId: string) => (await db.query<{ recipient_id: string; type: string; title: string; body: string; link: string }>(`select recipient_id, type, title, body, link from public.notifications where data->>'video_id' = $1`, [videoId])).rows;
 
 /** Starts a draft and sends `bytes` through the upload route in pieces, as the browser does. */
-async function send(options: { kind?: "coach_review" | "client_reply"; seconds?: number; publishWhenReady?: boolean; parent?: string } = {}) {
+async function send(options: { kind?: "coach_review" | "client_reply"; seconds?: number; publishWhenReady?: boolean; parent?: string; media?: "video" | "audio" } = {}) {
+  const mediaKind = options.media ?? "video";
+  const mimeType = `${mediaKind}/webm`;
   const kind = options.kind ?? "coach_review";
   const by = kind === "coach_review" ? F.coachA : F.a1;
-  const { id } = await one<{ id: string }>(`insert into public.video_messages (coach_id, client_id, kind, created_by, publish_when_ready, parent_id) values ($1, $2, $3, $4, $5, $6) returning id`, [F.coachA, F.clientA1, kind, by, options.publishWhenReady ?? false, options.parent ?? null]);
+  const { id } = await one<{ id: string }>(`insert into public.video_messages (coach_id, client_id, kind, created_by, publish_when_ready, parent_id, media) values ($1, $2, $3, $4, $5, $6, $7) returning id`, [F.coachA, F.clientA1, kind, by, options.publishWhenReady ?? false, options.parent ?? null, mediaKind]);
   const bytes = new Uint8Array(1000).map((_, i) => i % 251);
   const provider = providerModule.getVideoProvider()!;
-  const ticket = await provider.createUpload({ videoId: id, media: "video", mimeType: "video/webm", bytes: bytes.length, durationHintS: options.seconds ?? 30, corsOrigin: "http://localhost:3000" });
-  await store.recordUpload({ videoId: id, userId: by, provider: provider.name, uploadId: ticket.uploadId, mimeType: "video/webm", bytes: bytes.length });
+  const ticket = await provider.createUpload({ videoId: id, media: mediaKind, mimeType, bytes: bytes.length, durationHintS: options.seconds ?? 30, corsOrigin: "http://localhost:3000" });
+  await store.recordUpload({ videoId: id, userId: by, provider: provider.name, uploadId: ticket.uploadId, mimeType, bytes: bytes.length });
   const put = (from: number, to: number) => upload.PUT(new Request(`http://localhost${ticket.url}`, { method: "PUT", headers: { "content-range": `bytes ${from}-${to - 1}/${bytes.length}` }, body: bytes.slice(from, to) }), { params: Promise.resolve({ id: ticket.uploadId }) });
   const first = await put(0, 600);
   expect([first.status, first.headers.get("range")]).toEqual([308, "bytes=0-599"]);
@@ -109,6 +111,14 @@ describe("upload, processing and publishing", () => {
     const [n] = await notifications(id);
     expect(n).toMatchObject({ recipient_id: F.coachA, type: "video_reply", link: `/coach/videos/${id}` });
     expect(n.title).toMatch(/replied with a video$/);
+  });
+
+  it("transcribes a voice note the provider didn't caption, and keeps no job behind", async () => {
+    const { id } = await send({ kind: "client_reply", media: "audio", parent: F.videoA1, publishWhenReady: true });
+    await flush();
+    expect((await video(id)).status).toBe("published");
+    expect(await one(`select status, source from public.video_transcripts where video_id = $1`, [id])).toEqual({ status: "ready", source: "stt" });
+    expect(await one(`select stt_job from public.video_assets where video_id = $1`, [id])).toEqual({ stt_job: null });
   });
 
   it("refuses a recording longer than its kind allows, whatever the browser claimed", async () => {
@@ -214,6 +224,25 @@ describe("deleting", () => {
     }
     expect(await providerModule.getMockProvider().getAsset(assetId)).toBeNull();
     expect((await one<{ n: number }>(`select count(*)::int as n from public.video_cost_log where video_id = $1`, [id])).n).toBe(1);
+  });
+
+  it("tells the coach a month before a video's time is up, and removes it only after that month", async () => {
+    const { id } = await send({ publishWhenReady: true });
+    await flush();
+    const assetId = (await assetOf(id)).asset_id!;
+    const now = new Date();
+    // Long past its date, but nobody has been told yet: notice first, nothing removed.
+    await db.query(`update public.video_messages set retention_until = $2 where id = $1`, [id, new Date(now.getTime() - 86_400_000).toISOString()]);
+    expect((await store.videoMaintenance(now)).videosExpired).toBe(0);
+    expect((await video(id)).status).toBe("published");
+    expect((await notifications(id)).filter((n) => n.type === "video_expiring").map((n) => n.recipient_id)).toEqual([F.coachA]);
+    // The next day says nothing new.
+    expect((await store.videoMaintenance(now)).videoNotices).toBe(0);
+    // A month later it goes, and so does the provider's copy.
+    const later = new Date(now.getTime() + 31 * 86_400_000);
+    expect((await store.videoMaintenance(later)).videosExpired).toBeGreaterThanOrEqual(1);
+    expect((await video(id)).status).toBe("deleted");
+    expect(await providerModule.getMockProvider().getAsset(assetId)).toBeNull();
   });
 
   it("queues every provider copy when a client's account goes, however the rows are removed", async () => {

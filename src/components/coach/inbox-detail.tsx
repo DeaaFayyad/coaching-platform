@@ -42,11 +42,13 @@ interface Props {
   week: WeekPanelProps | null;
   /** Opened from a flag on the dashboard: scroll to the words it matched. */
   fromFlag?: boolean;
+  /** The review video for this check-in and any replies (rendered on the server). */
+  videos?: React.ReactNode;
 }
 
 const trendLabel = (delta: number | null) => (delta === null ? "first answer" : delta === 0 ? "no change" : `${delta > 0 ? "up" : "down"} ${Math.abs(delta)}`);
 
-export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai, week, fromFlag = false }: Props) {
+export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai, week, fromFlag = false, videos }: Props) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [notes, setNotes] = useState(detail.coachNotes);
@@ -158,6 +160,8 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai
           {detail.submittedAt ? ` · sent ${formatDateTime(detail.submittedAt, timeZone)}` : ""}
         </p>
       </header>
+
+      {videos}
 
       {openFlags.map((f) => (
         <Alert key={f.id} variant="destructive">

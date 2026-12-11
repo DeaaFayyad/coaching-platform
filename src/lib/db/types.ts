@@ -3197,6 +3197,7 @@ export type Database = {
           text_track_id: string | null;
           created_at: string;
           updated_at: string;
+          stt_job: string | null;
         };
         Insert: {
           video_id: string;
@@ -3207,6 +3208,7 @@ export type Database = {
           text_track_id?: string | null;
           created_at?: string;
           updated_at?: string;
+          stt_job?: string | null;
         };
         Update: {
           video_id?: string;
@@ -3217,6 +3219,7 @@ export type Database = {
           text_track_id?: string | null;
           created_at?: string;
           updated_at?: string;
+          stt_job?: string | null;
         };
         Relationships: [
           {

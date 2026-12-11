@@ -4,6 +4,7 @@ import { AiSettingsForm } from "@/components/ai/ai-settings-form";
 import { BrandingForm, ChangePasswordForm, ProfileForm } from "@/components/shared/account-forms";
 import { JournalReleaseForm } from "@/components/coach/journal-release-form";
 import { PageHeader } from "@/components/shared/page-header";
+import { VideoSettings } from "@/components/coach/video-settings";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { aiConfig } from "@/lib/ai/config";
 import { USD_TO_AUD } from "@/lib/ai/pricing";
@@ -72,6 +73,8 @@ export default async function CoachSettingsPage() {
             </div>
           </CardContent>
         </Card>
+
+        <VideoSettings coachId={coach.id} />
 
         <Card>
           <CardHeader>

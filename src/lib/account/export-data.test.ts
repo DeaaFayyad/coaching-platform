@@ -113,10 +113,28 @@ describe("buildClientExport", () => {
     expect(json.tables.body_metrics.map((r: Row) => r.id)).toEqual(["b1"]);
     expect(json.tables.programs.map((r: Row) => r.id)).toEqual(["p1"]);
     expect(json.tables.program_weeks.map((r: Row) => r.id)).toEqual(["w1"]);
-    const unscoped = queries.filter((q) => !["client_id=c-1", "id=c-1", "id=u-1", "profile_id=u-1"].includes(q.filter) && !/^(program_id|plan_id|media_id) in \d+$/.test(q.filter));
+    const unscoped = queries.filter((q) => !["client_id=c-1", "id=c-1", "id=u-1", "profile_id=u-1"].includes(q.filter) && !/^(program_id|plan_id|media_id|video_id) in \d+$/.test(q.filter));
     expect(unscoped).toEqual([]);
     // child tables are only asked about when there is a parent to ask about
     expect(queries.filter((q) => q.table === "meal_plan_days")).toEqual([]);
+  });
+
+  it("includes their videos with transcripts and short-lived download links, and nobody else's", async () => {
+    const withVideo = data();
+    withVideo.video_messages = [
+      { id: "v-1", client_id: "c-1", kind: "coach_review", status: "published", title: "Week 6", created_at: "2026-10-30T00:00:00Z" },
+      { id: "v-2", client_id: "c-2", kind: "coach_review", status: "published", title: "Not theirs", created_at: "2026-10-30T00:00:00Z" },
+    ];
+    withVideo.video_transcripts = [
+      { video_id: "v-1", text: "Nice squats" },
+      { video_id: "v-2", text: "Someone else's words" },
+    ];
+    const { db } = fakeDb(withVideo, photos);
+    const out = await buildClientExport(db, ME, "u-1", NOW, async (id) => ({ url: `https://video.example/${id}?token=x`, expiresAt: NOW.getTime() + 3600_000 }));
+    const zip = readZip(out.zip);
+    expect(text(zip, "data.json")).toContain("Nice squats");
+    expect(text(zip, "data.json")).not.toContain("Someone else");
+    expect(text(zip, "video-links.txt")).toBe("2026-10-30 Week 6\r\n  https://video.example/v-1?token=x\r\n  Works until 2026-11-02T02:00:00.000Z");
   });
 
   it("includes their workout photos and videos, with the comments on them, and nobody else's", async () => {

@@ -9,11 +9,13 @@ import { getEmailProvider } from "@/lib/notifications/email";
 import { createNotification } from "@/lib/notifications/service";
 import { videoEmail } from "@/lib/notifications/templates";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { estimateVideoCostUsd } from "./cost";
+import { estimateTranscriptionUsd, estimateVideoCostUsd } from "./cost";
 import { chapterAfterTrim } from "./recorder/chapters";
 import { providerFor } from "./provider";
+import { keptUntil, retentionStep } from "./retention";
 import type { VideoKind, VideoStatus, UploadUsage } from "./rules";
 import { nextStep } from "./state";
+import { getSpeechToText } from "./stt";
 import type { AssetRef, ProviderAsset, VideoProvider, WebhookEvent } from "./types";
 import { buildVtt, cuesToText, parseVtt } from "./vtt";
 
@@ -83,9 +85,7 @@ export async function onPublished(videoId: string): Promise<void> {
   const db = admin();
   const { data: video } = await db.from("video_messages").select("id, kind, media, coach_id, client_id, created_by").eq("id", videoId).maybeSingle();
   if (!video) return;
-  const until = new Date();
-  until.setUTCMonth(until.getUTCMonth() + VIDEO_LIMITS.retentionMonths);
-  await db.from("video_messages").update({ retention_until: until.toISOString(), publish_when_ready: false }).eq("id", videoId);
+  await db.from("video_messages").update({ retention_until: keptUntil(new Date()).toISOString(), publish_when_ready: false }).eq("id", videoId);
   const reply = video.kind === "client_reply";
   await recordVideoEvent(reply ? "video_reply_sent" : "video_published", video.created_by, video.client_id);
 
@@ -116,23 +116,85 @@ export async function onPublished(videoId: string): Promise<void> {
   }
 }
 
-/** Saves the provider's captions the first time they are there. A transcript the coach has corrected is never overwritten. */
-async function pullCaptions(video: { id: string; coach_id: string; client_id: string; media: string }, provider: VideoProvider, asset: ProviderAsset): Promise<void> {
-  const db = admin();
-  const { data: existing } = await db.from("video_transcripts").select("status").eq("video_id", video.id).maybeSingle();
-  if (existing?.status === "ready") return;
-  const put = (row: TablesUpdate<"video_transcripts">) => db.from("video_transcripts").upsert({ video_id: video.id, ...row }, { onConflict: "video_id" });
-  const track = asset.textTrack;
-  if (track?.status === "errored") return void (await put({ status: "failed" }));
-  if (!track || track.status !== "ready" || !asset.playbackId) {
-    if (!existing) await put({ status: "pending" });
-    return;
-  }
-  const vtt = await provider.getCaptions({ assetId: asset.assetId, playbackId: asset.playbackId, media: video.media === "audio" ? "audio" : "video" }, track.id);
-  const cues = vtt ? parseVtt(vtt) : [];
-  if (cues.length === 0) return;
-  await put({ status: "ready", source: "provider", language: track.language, vtt: buildVtt(cues), text: cuesToText(cues).slice(0, 60000) });
+/** How long to wait for the provider's captions to appear before asking the transcription service instead. */
+const CAPTION_WAIT_MS = 10 * 60 * 1000;
+
+interface CaptionVideo {
+  id: string;
+  coach_id: string;
+  client_id: string;
+  media: string;
+}
+
+const putTranscript = (videoId: string, row: TablesUpdate<"video_transcripts">) => admin().from("video_transcripts").upsert({ video_id: videoId, ...row }, { onConflict: "video_id" });
+
+async function saveTranscriptText(video: CaptionVideo, vtt: string, language: string, source: "provider" | "stt"): Promise<boolean> {
+  const cues = parseVtt(vtt);
+  if (cues.length === 0) return false;
+  await putTranscript(video.id, { status: "ready", source, language, vtt: buildVtt(cues), text: cuesToText(cues).slice(0, 60000) });
   await recordVideoEvent("transcript_ready", video.coach_id, video.client_id);
+  return true;
+}
+
+/**
+ * Saves the captions the first time they are there: the provider's, or else the transcription service's. A transcript the coach
+ * has corrected is never overwritten. Never throws for a transcription problem: the video plays without words.
+ */
+async function pullCaptions(video: CaptionVideo, provider: VideoProvider, asset: ProviderAsset, sttJob: string | null): Promise<void> {
+  const { data: existing } = await admin().from("video_transcripts").select("status, created_at").eq("video_id", video.id).maybeSingle();
+  if (existing && existing.status !== "pending") return;
+  const track = asset.textTrack;
+  const ref = asset.playbackId ? { assetId: asset.assetId, playbackId: asset.playbackId, media: video.media === "audio" ? ("audio" as const) : ("video" as const) } : null;
+  if (!sttJob) {
+    if (track?.status === "ready" && ref) {
+      const vtt = await provider.getCaptions(ref, track.id);
+      if (vtt) await saveTranscriptText(video, vtt, track.language, "provider");
+      return;
+    }
+    // Captions may still be on their way; for a voice note with no track there is nothing to wait for.
+    const waiting = track ? track.status !== "errored" : video.media !== "audio" && (!existing || Date.now() - Date.parse(existing.created_at) < CAPTION_WAIT_MS);
+    if (waiting || !ref) {
+      if (!existing) await putTranscript(video.id, { status: "pending" });
+      return;
+    }
+  }
+  await transcribe(video, provider, ref, sttJob, Boolean(existing));
+}
+
+async function transcribe(video: CaptionVideo, provider: VideoProvider, ref: AssetRef | null, sttJob: string | null, started: boolean): Promise<void> {
+  const db = admin();
+  const stt = getSpeechToText();
+  if (!stt) return void (await putTranscript(video.id, { status: "unavailable" }));
+  if (!started) await putTranscript(video.id, { status: "pending" });
+  try {
+    let job = sttJob;
+    if (!job) {
+      // The provider may need a moment to prepare a file the service can fetch; ask again next time.
+      const file = ref ? await provider.createDownload(ref, 3600) : null;
+      if (!file) return;
+      if (stt.name !== "mock" && !file.url.startsWith("https://")) return void (await putTranscript(video.id, { status: "unavailable" }));
+      const { jobId } = await stt.start(file.url);
+      const { data: kept } = await db.from("video_assets").update({ stt_job: jobId }).eq("video_id", video.id).is("stt_job", null).select("video_id");
+      // Someone else started one at the same moment: keep theirs.
+      if (!kept?.length) return void (await stt.remove(jobId));
+      job = jobId;
+    }
+    const result = await stt.poll(job);
+    if (result.status === "pending") return;
+    if (result.status === "ready" && (await saveTranscriptText(video, result.vtt, result.language, "stt"))) {
+      const { data } = await db.from("video_messages").select("duration_s").eq("id", video.id).maybeSingle();
+      const seconds = Number(data?.duration_s ?? 0);
+      if (stt.name === "assemblyai") {
+        const { error } = await db.from("video_cost_log").insert({ coach_id: video.coach_id, video_id: video.id, provider: provider.name, kind: "transcription", minutes: Math.round((seconds / 60) * 100) / 100, est_cost_usd: estimateTranscriptionUsd(seconds) });
+        if (error && error.code !== "23505") log.warn("video.cost_log_failed", { code: error.code ?? "unknown" });
+      }
+    } else await putTranscript(video.id, { status: "failed" });
+    // No copy of what was said stays with the service.
+    await stt.remove(job);
+    await db.from("video_assets").update({ stt_job: null }).eq("video_id", video.id);
+  } catch (e) {
+    log.warn("video.transcription_failed", { code: (e as { code?: string })?.code ?? "unknown" });
+  }
 }
 
 /**
@@ -143,7 +205,7 @@ export async function syncVideo(videoId: string): Promise<VideoStatus | null> {
   const db = admin();
   const [{ data: video }, { data: row }] = await Promise.all([
     db.from("video_messages").select("id, kind, media, status, coach_id, client_id, publish_when_ready, trim_start_s, trim_end_s").eq("id", videoId).maybeSingle(),
-    db.from("video_assets").select("provider, upload_id, asset_id").eq("video_id", videoId).maybeSingle(),
+    db.from("video_assets").select("provider, upload_id, asset_id, stt_job").eq("video_id", videoId).maybeSingle(),
   ]);
   if (!video) return null;
   const status = video.status as VideoStatus;
@@ -184,7 +246,7 @@ export async function syncVideo(videoId: string): Promise<VideoStatus | null> {
       const { error } = await db.from("video_cost_log").insert({ coach_id: video.coach_id, video_id: videoId, provider: provider.name, kind: "processing", minutes: Math.round((asset.durationS / 60) * 100) / 100, est_cost_usd: estimateVideoCostUsd(provider.name, asset.durationS) });
       if (error && error.code !== "23505") log.warn("video.cost_log_failed", { code: error.code ?? "unknown" });
     }
-    await pullCaptions(video, provider, asset);
+    await pullCaptions(video, provider, asset, row.stt_job);
   }
   return now;
 }
@@ -214,7 +276,7 @@ async function trim(videoId: string, provider: VideoProvider, assetId: string, v
   if (!won?.length) return "processing";
   try {
     const next = await provider.clipAsset(assetId, range);
-    const { error } = await db.from("video_assets").update({ asset_id: next.assetId, playback_id: null, text_track_id: null }).eq("video_id", videoId);
+    const { error } = await db.from("video_assets").update({ asset_id: next.assetId, playback_id: null, text_track_id: null, stt_job: null }).eq("video_id", videoId);
     if (error) throw error;
     // The old captions describe the uncut recording, and chapters have to move with the cut.
     await db.from("video_transcripts").delete().eq("video_id", videoId);
@@ -273,4 +335,50 @@ export async function deleteVideo(videoId: string): Promise<void> {
   const { error } = await db.from("video_messages").update({ status: "deleted", title: "", note: "", publish_when_ready: false, trim_start_s: null, trim_end_s: null, mime_type: null, bytes: null }).eq("id", videoId);
   if (error) throw error;
   await processVideoDeletions(10);
+}
+
+/** The coach chooses to keep one longer. The caller has checked it is theirs. */
+export async function extendRetention(videoId: string): Promise<void> {
+  const { error } = await admin().from("video_messages").update({ retention_until: keptUntil(new Date()).toISOString(), retention_notice_at: null }).eq("id", videoId).neq("status", "deleted");
+  if (error) throw error;
+}
+
+export interface VideoMaintenance {
+  videosSynced: number;
+  videoNotices: number;
+  videosExpired: number;
+  videoDeletionsFailed: number;
+}
+
+/**
+ * The daily tidy: move on anything that is waiting (a webhook that never came, a transcript still being written), give notice
+ * and remove videos past their keeping time, and retry provider deletions.
+ */
+export async function videoMaintenance(now: Date = new Date()): Promise<VideoMaintenance> {
+  const db = admin();
+  const done: VideoMaintenance = { videosSynced: 0, videoNotices: 0, videosExpired: 0, videoDeletionsFailed: 0 };
+  const [waiting, wordless] = await Promise.all([
+    db.from("video_messages").select("id").in("status", ["uploading", "processing"]).limit(100),
+    db.from("video_transcripts").select("video_id").eq("status", "pending").limit(100),
+  ]);
+  for (const id of new Set([...(waiting.data ?? []).map((v) => v.id), ...(wordless.data ?? []).map((t) => t.video_id)])) {
+    // One that the provider can't be asked about today doesn't hold up the others.
+    await syncVideo(id).then(() => done.videosSynced++, (e) => log.warn("video.sync_failed", { code: (e as { code?: string })?.code ?? "unknown" }));
+  }
+
+  const soon = new Date(now.getTime() + VIDEO_LIMITS.retentionNoticeDays * 86_400_000).toISOString();
+  const { data: ageing } = await db.from("video_messages").select("id, coach_id, retention_until, retention_notice_at").neq("status", "deleted").lte("retention_until", soon).order("retention_until").limit(200);
+  for (const video of ageing ?? []) {
+    const step = retentionStep({ retentionUntil: video.retention_until, noticeAt: video.retention_notice_at }, now);
+    if (step === "notice") {
+      await db.from("video_messages").update({ retention_notice_at: now.toISOString() }).eq("id", video.id);
+      await createNotification(video.coach_id, notify.videoExpiring(video.id), { video_id: video.id });
+      done.videoNotices++;
+    } else if (step === "delete") {
+      await deleteVideo(video.id);
+      done.videosExpired++;
+    }
+  }
+  done.videoDeletionsFailed = (await processVideoDeletions(100)).failed;
+  return done;
 }

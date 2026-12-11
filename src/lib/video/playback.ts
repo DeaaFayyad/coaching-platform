@@ -16,3 +16,12 @@ export async function grantPlayback(callerDb: SupabaseClient<Database>, videoId:
   const asset = await assetFor(video.id);
   return asset ? asset.provider.createSignedPlayback(asset.ref, ttlSeconds) : null;
 }
+
+/** The same rule as playback, for a download link (a person's own data export). */
+export async function grantDownload(callerDb: SupabaseClient<Database>, videoId: string, assetFor: AssetLookup, ttlSeconds: number): Promise<{ url: string; expiresAt: number } | "preparing" | null> {
+  const { data: video } = await callerDb.from("video_messages").select("id, status").eq("id", videoId).maybeSingle();
+  if (!video || (video.status !== "ready" && video.status !== "published")) return null;
+  const asset = await assetFor(video.id);
+  if (!asset) return null;
+  return (await asset.provider.createDownload(asset.ref, ttlSeconds)) ?? "preparing";
+}

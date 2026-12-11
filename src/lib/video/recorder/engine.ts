@@ -8,7 +8,8 @@ import type { SharedSurface } from "./guard";
  * The browser half of recording: takes the camera, microphone and screen streams, draws the camera circle over the screen on
  * a canvas when both are wanted, mixes the two sounds, and records one file. It knows nothing about React or the server.
  */
-export type RecordMode = "screen_camera" | "camera" | "screen";
+/** "voice" is a voice note: the microphone and no picture. */
+export type RecordMode = "screen_camera" | "camera" | "screen" | "voice";
 
 export interface CameraChoice {
   cameraId?: string;
@@ -18,7 +19,7 @@ export interface CameraChoice {
 export function openCameraAndMic(mode: RecordMode, { cameraId, microphoneId }: CameraChoice): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(microphoneId ? { deviceId: { exact: microphoneId } } : {}) },
-    video: mode === "screen" ? false : { width: { ideal: 1280 }, height: { ideal: 720 }, ...(cameraId ? { deviceId: { exact: cameraId } } : { facingMode: "user" }) },
+    video: mode === "screen" || mode === "voice" ? false : { width: { ideal: 1280 }, height: { ideal: 720 }, ...(cameraId ? { deviceId: { exact: cameraId } } : { facingMode: "user" }) },
   });
 }
 
@@ -80,6 +81,11 @@ export class RecordingEngine {
   private async build() {
     const { mode, camera, screen } = this.options;
     const sound = this.mixSound(camera, screen);
+    if (mode === "voice") {
+      if (!sound) throw new DOMException("no microphone", "NotFoundError");
+      this.output = new MediaStream([sound]);
+      return;
+    }
     let picture: MediaStreamTrack | undefined;
     if (mode === "camera") picture = camera.getVideoTracks()[0];
     else if (mode === "screen") picture = screen?.getVideoTracks()[0];

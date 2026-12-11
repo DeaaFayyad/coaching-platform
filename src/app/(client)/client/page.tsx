@@ -7,6 +7,7 @@ import { StatsRow } from "@/components/ai/digest-card";
 import { InstallPromptLoader } from "@/components/pwa/install-prompt-loader";
 import { RequestsCard } from "@/components/client/requests/requests-card";
 import { TodayHero, type TodayHeroState } from "@/components/client/today-hero";
+import { NewReviewCard } from "@/components/video/review-card";
 import { NewMilestoneCard, QuickLogCard, SupportRow } from "@/components/honest/today-cards";
 import { CalorieRing, MacroBar } from "@/components/nutrition/macro-widgets";
 import { MetricsForm } from "@/components/progress/metrics-form";
@@ -14,6 +15,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireClient } from "@/lib/auth/session";
 import { getPendingCheckIn } from "@/lib/data/checkins";
+import { loadNewReview } from "@/lib/data/video-watch";
 import { listClientRequests } from "@/lib/data/requests";
 import { todayList } from "@/lib/requests/rules";
 import { getHabits } from "@/lib/data/habits";
@@ -34,7 +36,7 @@ export default async function ClientTodayPage() {
   const today = todayIn(ctx.profile.timezone);
   const firstName = ctx.client.full_name.split(/\s+/)[0];
 
-  const [training, day, habits, weighedToday, checkIn, digest, loggedToday, newMilestones, requests] = await Promise.all([
+  const [training, day, habits, weighedToday, checkIn, digest, loggedToday, newMilestones, requests, review] = await Promise.all([
     getClientTraining(supabase, ctx.client.id, today),
     getDayView(supabase, ctx.client.id, today),
     getHabits(supabase, ctx.client.id, today),
@@ -45,6 +47,7 @@ export default async function ClientTodayPage() {
     supabase.from("quick_logs").select("training, nutrition").eq("client_id", ctx.client.id).eq("log_date", today).maybeSingle(),
     supabase.from("milestones").select("key, title, achieved_on").eq("client_id", ctx.client.id).is("seen_at", null).gte("achieved_on", addDays(today, -14)).order("achieved_on", { ascending: false }).limit(50),
     listClientRequests(supabase, ctx.client.id),
+    loadNewReview(supabase, ctx.client.id, ctx.user.id, `${addDays(today, -14)}T00:00:00Z`),
   ]);
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
@@ -75,6 +78,8 @@ export default async function ClientTodayPage() {
       </div>
 
       <TodayHero state={hero} />
+
+      {review ? <NewReviewCard review={review} coachName={ctx.coachName} /> : null}
 
       <InstallPromptLoader />
 

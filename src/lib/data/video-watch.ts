@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
 import type { DataMomentKind } from "@/lib/video/recorder/chapters";
+import { removalDate } from "@/lib/video/retention";
 
 type Db = SupabaseClient<Database>;
 
@@ -20,6 +21,8 @@ export interface WatchData {
   coachId: string;
   createdBy: string;
   checkinId: string | null;
+  /** The day it will be removed, unless the coach keeps it longer. */
+  removedAt: string;
   transcript: { status: string; language: string; vtt: string; source: string } | null;
   chapters: { id: string; startS: number; title: string; dataKind: DataMomentKind | null }[];
   comments: { id: string; tS: number; body: string; author: string; mine: boolean }[];
@@ -33,7 +36,7 @@ export interface WatchData {
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 export async function loadWatch(db: Db, videoId: string, viewer: { id: string; names: { coach: string; client: string } }): Promise<WatchData | null> {
-  const { data: video } = await db.from("video_messages").select("id, status, media, kind, title, note, duration_s, created_at, published_at, client_id, coach_id, created_by, checkin_id").eq("id", videoId).maybeSingle();
+  const { data: video } = await db.from("video_messages").select("id, status, media, kind, title, note, duration_s, created_at, published_at, client_id, coach_id, created_by, checkin_id, retention_until, retention_notice_at").eq("id", videoId).maybeSingle();
   if (!video || video.status === "deleted") return null;
   const [transcript, chapters, comments, summary, views] = await Promise.all([
     db.from("video_transcripts").select("status, language, vtt, source").eq("video_id", videoId).maybeSingle(),
@@ -58,6 +61,7 @@ export async function loadWatch(db: Db, videoId: string, viewer: { id: string; n
     coachId: video.coach_id,
     createdBy: video.created_by,
     checkinId: video.checkin_id,
+    removedAt: removalDate({ retentionUntil: video.retention_until, noticeAt: video.retention_notice_at }).toISOString(),
     transcript: transcript.data ? { status: transcript.data.status, language: transcript.data.language, vtt: transcript.data.vtt, source: transcript.data.source } : null,
     chapters: (chapters.data ?? []).map((c) => ({ id: c.id, startS: Number(c.start_s), title: c.title, dataKind: ((c.data_ref as { kind?: DataMomentKind } | null)?.kind ?? null) })),
     comments: (comments.data ?? []).map((c) => ({ id: c.id, tS: Number(c.t_s), body: c.body, mine: c.author_id === viewer.id, author: c.author_id === viewer.id ? "You" : c.author_role === "coach" ? viewer.names.coach : viewer.names.client })),
@@ -66,4 +70,18 @@ export async function loadWatch(db: Db, videoId: string, viewer: { id: string; n
     progress: { positionS: Number(mine?.last_position_s ?? 0), watchedS: Number(mine?.watched_seconds ?? 0) },
     seenByOther: other ? { watchedS: Number(other.watched_seconds), completed: other.completed, lastAt: other.last_viewed_at } : null,
   };
+}
+
+/** The newest review this client hasn't finished, from the last two weeks, for the Today card. */
+export async function loadNewReview(db: Db, clientId: string, viewerId: string, since: string): Promise<{ id: string; title: string; durationS: number } | null> {
+  const { data } = await db.from("video_messages").select("id, title, duration_s, video_views(viewer_id, completed)").eq("client_id", clientId).in("kind", ["coach_review", "live_call"]).eq("status", "published").gte("published_at", since).order("published_at", { ascending: false }).limit(3);
+  const next = (data ?? []).find((v) => !v.video_views.some((view) => view.viewer_id === viewerId && view.completed));
+  return next ? { id: next.id, title: next.title, durationS: Number(next.duration_s ?? 0) } : null;
+}
+
+/** Which of these check-ins have a published review to watch: check-in id to video id. */
+export async function loadReviewsByCheckIn(db: Db, checkInIds: string[]): Promise<Map<string, string>> {
+  if (checkInIds.length === 0) return new Map();
+  const { data } = await db.from("video_messages").select("id, checkin_id").in("checkin_id", checkInIds).eq("kind", "coach_review").eq("status", "published").order("published_at").limit(100);
+  return new Map((data ?? []).flatMap((v) => (v.checkin_id ? [[v.checkin_id, v.id] as const] : [])));
 }

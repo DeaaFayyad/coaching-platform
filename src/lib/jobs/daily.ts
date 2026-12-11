@@ -21,6 +21,7 @@ import { logoPublicUrl } from "@/lib/brand/logo";
 import { digestEmail, type DigestLine, type EmailBrand } from "@/lib/notifications/templates";
 import { screenAndFlag } from "@/lib/safety/raise";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { videoMaintenance } from "@/lib/video/store";
 
 type Db = SupabaseClient<Database>;
 
@@ -37,6 +38,10 @@ export interface DailyJobStats {
   sweepSources: number;
   digestsSent: number;
   digestsSkipped: number;
+  videosSynced: number;
+  videoNotices: number;
+  videosExpired: number;
+  videoDeletionsFailed: number;
   failedSteps: string[];
 }
 
@@ -58,7 +63,7 @@ interface CoachInfo {
  */
 export async function runDailyJob(now: Date = new Date()): Promise<DailyJobStats> {
   const admin = createAdminClient();
-  const stats: DailyJobStats = { checkInsCreated: 0, remindersSent: 0, markedMissed: 0, risksScored: 0, riskReasons: 0, digestsDrafted: 0, milestonesAwarded: 0, recapsDrafted: 0, sweepSources: 0, digestsSent: 0, digestsSkipped: 0, failedSteps: [] };
+  const stats: DailyJobStats = { checkInsCreated: 0, remindersSent: 0, markedMissed: 0, risksScored: 0, riskReasons: 0, digestsDrafted: 0, milestonesAwarded: 0, recapsDrafted: 0, sweepSources: 0, digestsSent: 0, digestsSkipped: 0, videosSynced: 0, videoNotices: 0, videosExpired: 0, videoDeletionsFailed: 0, failedSteps: [] };
   const run = await admin.from("job_runs").insert({ job: "daily" }).select("id").single();
 
   const coaches = await loadCoaches(admin);
@@ -71,6 +76,7 @@ export async function runDailyJob(now: Date = new Date()): Promise<DailyJobStats
     ["milestones", async () => { stats.milestonesAwarded = await awardAllMilestones(admin, coaches, now); }],
     ["recaps", async () => { stats.recapsDrafted = await draftRecaps(admin, coaches, now); }],
     ["sweep", async () => { stats.sweepSources = await safetySweep(admin, now); }],
+    ["videos", async () => { Object.assign(stats, await videoMaintenance(now)); }],
     ["emails", async () => { Object.assign(stats, await sendDigests(admin, now)); }],
   ];
   for (const [name, step] of steps) {

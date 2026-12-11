@@ -23,7 +23,12 @@ const BY_CLIENT = [
   "nutrition_targets", "workout_sessions", "workout_sets", "workout_exercise_notes", "session_media", "coach_requests", "request_submissions", "request_events", "request_submission_notes", "session_reactions", "session_comments", "readiness_checks", "personal_records", "check_ins", "check_in_answers", "threads", "messages", "weekly_digests",
   // The progress hub and honest check-ins: everything the client wrote, including notes marked "Just for me" (theirs to take with them).
   "quick_logs", "journal_entries", "hub_preferences", "milestones", "hub_notes", "recaps", "recap_shares",
+  // Video reviews they've been sent, and their own replies. Row-level security leaves out drafts and anything not yet published.
+  "video_messages",
 ] as const;
+
+/** A link to download one video, good for a short while. "preparing" means the provider is still making the file. */
+export type VideoLink = (videoId: string) => Promise<{ url: string; expiresAt: number } | "preparing" | null>;
 
 export interface ExportResult {
   filename: string;
@@ -37,7 +42,7 @@ export interface ExportResult {
  * What it deliberately leaves out is the coach's own record-keeping (private notes, risk scores, AI summaries): see
  * the README.txt inside and DECISIONS.md D-105.
  */
-export async function buildClientExport(db: Db, client: { id: string; fullName: string }, profileId: string, now: Date = new Date()): Promise<ExportResult> {
+export async function buildClientExport(db: Db, client: { id: string; fullName: string }, profileId: string, now: Date = new Date(), videoLink?: VideoLink): Promise<ExportResult> {
   const tables: Record<string, Row[]> = {};
   const fetchRows = async (table: string, run: () => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>) => {
     const { data, error } = await run();
@@ -61,7 +66,13 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
   const planIds = tables.meal_plans.map((p) => p.id as string);
   // Comments on their workout photos and videos (their own and their coach's), by the media they belong to.
   const mediaIds = (tables.session_media ?? []).map((m) => m.id as string);
+  const videos = (tables.video_messages ?? []).filter((v) => v.status !== "deleted");
+  tables.video_messages = videos;
+  const videoIds = videos.map((v) => v.id as string);
   await Promise.all([
+    ...(videoIds.length
+      ? (["video_transcripts", "video_chapters", "video_summaries", "video_comments", "video_views"] as const).map((t) => fetchRows(t, () => db.from(t).select("*").in("video_id", videoIds).limit(LIMIT) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>))
+      : []),
     fetchRows("program_weeks", () => (programIds.length ? db.from("program_weeks").select("*").in("program_id", programIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
     fetchRows("program_days", () => (programIds.length ? db.from("program_days").select("*").in("program_id", programIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
     fetchRows("program_exercises", () => (programIds.length ? db.from("program_exercises").select("*").in("program_id", programIds).limit(LIMIT) : Promise.resolve({ data: [], error: null }))),
@@ -101,6 +112,17 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
     });
   }
 
+  const links: string[] = [];
+  if (videoLink) {
+    // One at a time: each is a call to the video provider.
+    for (const v of videos.filter((x) => x.status === "published" || x.status === "ready")) {
+      const link = await videoLink(v.id as string).catch(() => null);
+      const name = `${String(v.created_at).slice(0, 10)} ${v.title || (v.kind === "client_reply" ? "Your reply" : "Review")}`;
+      if (link === "preparing") links.push(`${name}\r\n  Still being prepared. Export again in a few minutes for its link.`);
+      else if (link) links.push(`${name}\r\n  ${link.url}\r\n  Works until ${new Date(link.expiresAt).toISOString()}`);
+    }
+  }
+
   const counts = Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, v.length]));
   const stamp = now.toISOString().slice(0, 10);
   const readme = [
@@ -112,6 +134,7 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
     "- csv/*.csv: one spreadsheet per kind of data (open them in Excel, Numbers or Sheets).",
     "- photos/, message-photos/, workout-media/ and request-media/: your progress photos, the photos you and your coach sent each other, and the photos and videos from your workouts and your coach's requests.",
     "- Your quick logs and journal notes are in there too, including any you marked \"Just for me\". They are yours.",
+    ...(videos.length ? ["- Video reviews and your replies: their details and transcripts are in data.json and csv/. video-links.txt has download links that stop working after about a day."] : []),
     "",
     "What is not in this file",
     "- Your coach's own private notes, planning and records about you, and any summaries or scores they generated. Those belong to your coach's records; ask them if you'd like a copy.",
@@ -128,6 +151,7 @@ export async function buildClientExport(db: Db, client: { id: string; fullName: 
     { name: "csv/profile.csv", data: toCsv(profile.data ? [profile.data] : []), modified: now },
     { name: "csv/client.csv", data: toCsv(clientRow.data ? [clientRow.data] : []), modified: now },
     ...Object.entries(tables).map(([name, rows]) => ({ name: `csv/${name}.csv`, data: toCsv(rows), modified: now })),
+    ...(links.length ? [{ name: "video-links.txt", data: links.join("\r\n\r\n"), modified: now }] : []),
     ...files,
   ];
   const safeName = client.fullName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "client";

@@ -5,6 +5,7 @@ import { InboxDetail } from "@/components/coach/inbox-detail";
 import { FlagBadge, ReviewBadge } from "@/components/coach/review-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { CheckInVideos, VideoReplies } from "@/components/video/inbox-videos";
 import { loadInboxAi } from "@/lib/ai/features/inbox";
 import { loadWeek } from "@/lib/data/week";
 import { requireCoach } from "@/lib/auth/session";
@@ -82,6 +83,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             </p>
           ) : null}
 
+          <VideoReplies coachId={ctx.user.id} timeZone={ctx.profile.timezone} clientId={clientId} />
+
           {items.length === 0 ? (
             <EmptyState icon={InboxIcon} title={filter === "new" ? "Inbox zero" : "Nothing here"} description={filter === "new" ? "No new check-ins to review. Nice." : "No check-ins match this filter."} />
           ) : (
@@ -116,7 +119,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
         <section aria-label="Check-in" className={cn(!openParam && "hidden lg:block")}>
           {detail && ai ? (
-            <InboxDetail key={detail.id} detail={detail} timeZone={ctx.profile.timezone} prevHref={prevHref} nextHref={nextHref} listHref={href(undefined)} ai={ai} week={week} fromFlag={fromFlag} />
+            <InboxDetail key={detail.id} detail={detail} timeZone={ctx.profile.timezone} prevHref={prevHref} nextHref={nextHref} listHref={href(undefined)} ai={ai} week={week} fromFlag={fromFlag} videos={<CheckInVideos checkInId={detail.id} coachId={ctx.user.id} timeZone={ctx.profile.timezone} />} />
           ) : (
             <EmptyState icon={InboxIcon} title="Select a check-in" description="Pick one from the list to read the answers, see trends and reply." className="hidden lg:flex" />
           )}

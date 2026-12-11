@@ -84,7 +84,7 @@ own stored copy, so a coach's corrections show.
    - Server only: `video_upload_grants` (rate limit), `video_deletions` (provider deletes still to do; filled by a
      trigger whenever an asset row goes, so nothing is orphaned).
 3. `video_app`: `coach_settings.video_consent_at`; wider checks for `ai_usage.feature` and
-   `analytics_events.name`; `request_submissions.video_id` (Phase 4).
+   `analytics_events.name`; `video_assets.stt_job` (Phase 4). `request_submissions.video_id` was planned and not needed (D-239).
 4. `video_live` (Phase 6): `live_calls`, with the client's recording consent.
 
 ## 6. Who can see what

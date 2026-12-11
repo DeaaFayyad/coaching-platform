@@ -59,6 +59,8 @@ console.log(`  weekly drafts         ${s.digestsDrafted ?? 0}  (drafted on Monda
 console.log(`  milestones found      ${s.milestonesAwarded ?? 0}`);
 console.log(`  recap drafts          ${s.recapsDrafted ?? 0}`);
 console.log(`  emails sent / skipped ${s.digestsSent ?? 0} / ${s.digestsSkipped ?? 0}`);
+console.log(`  videos moved on       ${s.videosSynced ?? 0}`);
+console.log(`  video notices/removed ${s.videoNotices ?? 0} / ${s.videosExpired ?? 0}`);
 if (failed.length > 0) {
   console.error(`  steps that failed: ${failed.join(", ")} (see the app's server log)`);
   process.exit(1);

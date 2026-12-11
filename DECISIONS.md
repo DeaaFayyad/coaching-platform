@@ -655,3 +655,13 @@ A real phone camera; a real mouse drag on the calendar; the production host. (`n
 **D-237 — A nudge is a draft.** After 48 hours unwatched the coach is offered "Draft a gentle nudge", which fills the message box. Nothing is sent until they press send.
 
 **D-238 — How the player was checked.** Same scratch copy and mock provider as D-232, on a clip recorded there: 29 checks at 1440px and 390px (dark), including keyboard, captions, transcript correction, comments, resume and axe. Not covered: a real Mux stream (hls.js and timeline pictures), iPhone Safari and Android hardware.
+
+**D-239 — Replies, and request videos (phase 4).** A client's reply is a video hanging off the review (`video_messages`, kind `client_reply`). A "form video" request recorded in the app goes through the existing request upload (same 60-second limit and checks) and not through `video_messages`, so the `request_submissions.video_id` column planned in PLAN-v4 was not added: one request flow instead of two.
+
+**D-240 — Transcription fallback.** Provider captions come first. A voice note with no caption track, or a video still without one after 10 minutes, goes to the speech-to-text service (AssemblyAI, EU endpoint, about US$0.21 an hour). The job is deleted there as soon as the words are saved. Without a key the video still plays, with no transcript. This is accessibility, so it also runs for clients excluded from AI.
+
+**D-241 — Keeping and removing videos.** 12 months from publishing. The coach is told 30 days ahead and can keep it another year; nothing is removed until a month after that notice, even if the daily job ran late. Clients see the date on the video's page; only the coach is notified. The daily job also moves on anything stuck processing and retries provider deletions.
+
+**D-242 — Videos in the data export.** Details, transcripts, chapters and comments, plus a `video-links.txt` of download links that last about a day. This is the one place a client gets the file itself (D-236 covers the player): it is their own data. With Mux the first export may say a file is still being prepared.
+
+**D-243 — How phase 4 was checked.** The reply recorder on the scratch copy (D-232): 28 checks at 390px dark and 1440px light, including a failed upload that survives a reload, a voice note and the request hand-off. Unit and database tests cover the numbers, retention, export and transcription. The Today card, the Inbox and Engagement sections and Settings are type-checked and built but have not run against a real database, which needs the video migrations applied.

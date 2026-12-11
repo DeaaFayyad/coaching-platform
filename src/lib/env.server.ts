@@ -29,6 +29,8 @@ const serverSchema = z.object({
   MUX_SIGNING_PRIVATE_KEY: optional(z.string().min(1)),
   MUX_WEBHOOK_SECRET: optional(z.string().min(1)),
   MUX_PLAYBACK_RESTRICTION_ID: optional(z.string().min(1)),
+  STT_PROVIDER: optional(z.enum(["mock", "assemblyai"])),
+  ASSEMBLYAI_API_KEY: optional(z.string().min(1)),
   VIDEO_MOCK_DIR: optional(z.string().min(1)),
   VIDEO_MOCK_PROCESSING_MS: optional(z.coerce.number().int().min(0).max(60000)),
 });

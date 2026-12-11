@@ -1,7 +1,10 @@
 import { buildClientExport } from "@/lib/account/export";
 import { getCurrentUser } from "@/lib/auth/session";
+import { appUrl } from "@/lib/env";
 import { log } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
+import { grantDownload } from "@/lib/video/playback";
+import { storedAsset } from "@/lib/video/store";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -16,7 +19,11 @@ export async function GET() {
   if (!client) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
 
   try {
-    const out = await buildClientExport(db, { id: client.id, fullName: client.full_name }, user.id);
+    const out = await buildClientExport(db, { id: client.id, fullName: client.full_name }, user.id, new Date(), async (videoId) => {
+      const link = await grantDownload(db, videoId, storedAsset, 24 * 3600);
+      // The mock provider's links are paths on this site.
+      return link && link !== "preparing" ? { ...link, url: new URL(link.url, appUrl()).toString() } : link;
+    });
     log.info("account.export", { files: Object.keys(out.counts).length });
     return new Response(new Blob([out.zip as BlobPart], { type: "application/zip" }), {
       headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${out.filename}"`, "Cache-Control": "no-store" },

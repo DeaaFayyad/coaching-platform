@@ -1,6 +1,6 @@
 "use client";
 
-import { CameraIcon, ExternalLinkIcon, ImageIcon, Loader2Icon, SendIcon, VideoIcon } from "lucide-react";
+import { CameraIcon, ExternalLinkIcon, ImageIcon, Loader2Icon, SendIcon, VideoIcon, WebcamIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { recordRequestEvent, submitNumberAnswer, submitTextAnswer } from "@/lib/actions/requests";
+import { ReplyRecorder } from "@/components/video/reply-recorder";
 import { MEDIA_LIMITS } from "@/lib/config";
 import type { ClientRequest } from "@/lib/requests/rules";
 import { CANT_REASONS, TYPE_SPECS, type CantReason } from "@/lib/requests/spec";
@@ -77,6 +78,7 @@ export function AnswerPanel({
   const [unit, setUnit] = useState<"kg" | "cm">("kg");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [recorder, setRecorder] = useState(false);
   const [pending, start] = useTransition();
 
   const wantsVideo = spec.answers.includes("video");
@@ -148,7 +150,24 @@ export function AnswerPanel({
             <Button type="button" variant="outline" className="h-12" disabled={busy} onClick={() => library.current?.click()}>
               <ImageIcon aria-hidden /> Choose from library
             </Button>
+            {wantsVideo ? (
+              <Button type="button" variant="ghost" className="h-12" aria-expanded={recorder} onClick={() => setRecorder((open) => !open)}>
+                <WebcamIcon aria-hidden /> Record in the app
+              </Button>
+            ) : null}
           </div>
+          {recorder ? (
+            <ReplyRecorder
+              voice={false}
+              maxSeconds={MEDIA_LIMITS.maxVideoSeconds}
+              sendLabel="Use this video"
+              onFile={async (file) => {
+                await uploads.add(file, request.id);
+                setRecorder(false);
+                void recordRequestEvent({ request_id: request.id, session_id: sessionId, kind: "started", surface });
+              }}
+            />
+          ) : null}
           {uploads.problem ? (
             <p role="alert" className="text-caption text-destructive">
               {uploads.problem}

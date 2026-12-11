@@ -4,11 +4,14 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { summariseEngagement, type Retention } from "@/lib/analytics/engagement";
+import { summariseVideos } from "@/lib/analytics/video";
+import { loadReviewVideos } from "@/lib/data/engagement";
 import { requireCoach } from "@/lib/auth/session";
 import { loadCheckInsSent } from "@/lib/data/engagement";
 import { getRequestStats } from "@/lib/data/requests";
 import { REASON_LABEL } from "@/lib/requests/spec";
 import { addDays, formatDMY, todayIn } from "@/lib/format/au";
+import { plural } from "@/lib/format/plural";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Engagement" };
@@ -41,12 +44,13 @@ export default async function EngagementPage() {
   const ctx = await requireCoach();
   const db = await createClient();
   const today = todayIn(ctx.profile.timezone);
-  const [clients, events, checkInsSent, requestStats] = await Promise.all([
+  const [clients, events, checkInsSent, requestStats, reviewVideos] = await Promise.all([
     db.from("clients").select("id, full_name, start_date").eq("status", "active").not("profile_id", "is", null).order("full_name").limit(1000),
     // Row-level security returns only events about this coach's own clients.
     db.from("analytics_events").select("client_id, name, created_at, props").gte("created_at", `${addDays(today, -130)}T00:00:00Z`).order("created_at", { ascending: false }).limit(20000),
     loadCheckInsSent(db, today),
     getRequestStats(db, today, 30),
+    loadReviewVideos(db, today),
   ]);
   if (clients.error) throw clients.error;
   if (events.error) throw events.error;
@@ -59,6 +63,7 @@ export default async function EngagementPage() {
     checkInsSent,
   });
   const t = e.totals;
+  const videos = summariseVideos(reviewVideos, new Date());
   const pct = (a: number, b: number) => (b === 0 ? "–" : `${Math.round((a / b) * 100)}%`);
 
   return (
@@ -80,6 +85,20 @@ export default async function EngagementPage() {
             note={requestStats.sent === 0 ? "You haven't sent any in the last 30 days" : `${requestStats.answered} of ${requestStats.sent} sent in the last 30 days${requestStats.reasons.length ? `. Reasons given for "can't right now": ${requestStats.reasons.map((r) => `${REASON_LABEL[r.reason].toLowerCase()} (${r.count})`).join(", ")}` : ""}`}
           />
         </section>
+
+        {videos.reviews > 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Review videos</CardTitle>
+              <CardDescription>{plural(videos.reviews, "review")} published in the last 90 days.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-3">
+              <Tile label="Watched within 48 hours" value={pct(videos.within48.watched, videos.within48.of)} note={`${videos.within48.watched} of ${videos.within48.of}`} />
+              <Tile label="Average watched" value={videos.completion === null ? "–" : `${videos.completion}%`} note="Of the videos that were opened" />
+              <Tile label="Replied to" value={pct(videos.replied, videos.reviews)} note={`${videos.replied} of ${videos.reviews}`} />
+            </CardContent>
+          </Card>
+        ) : null}
 
         <Card>
           <CardHeader>

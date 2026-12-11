@@ -10,6 +10,7 @@ import { requireClient, requireCoach, requireUser } from "@/lib/auth/session";
 import { isLogoPathFor, LOGO_BUCKET } from "@/lib/brand/logo";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { z } from "zod";
+import { processVideoDeletions } from "@/lib/video/store";
 import { changePasswordSchema, deleteAccountSchema, setLogoSchema, updateBrandingSchema, updateProfileSchema } from "@/lib/validation/account";
 
 /** Display name and timezone. Role, email and consent are immutable to users (database triggers). */
@@ -54,6 +55,8 @@ export const deleteMyAccount = formAction("deleteMyAccount", deleteAccountSchema
     if (!(e instanceof LoginNotClosedError)) throw e;
     loginNotClosed = true;
   }
+  // Their videos went with their records; ask the video provider to remove its copies now (the daily job retries).
+  await processVideoDeletions().catch(() => undefined);
 
   // The session cookie is now useless either way; clear it here without calling the server (the user may be gone).
   const supabase = await supabaseServer();

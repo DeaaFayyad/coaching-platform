@@ -166,7 +166,8 @@ export function createMockProvider(config: MockConfig): MockProvider {
       const a = await readJson<MockAsset>(metaPath(assets, assetId));
       if (!a) return null;
       const ready = readyAt(a);
-      return { assetId, status: ready ? "ready" : "preparing", playbackId: `play_${assetId}`, durationS: ready ? lengthOf(a) : null, textTrack: { id: "captions", status: ready ? "ready" : "preparing", language: "en" } };
+      return { assetId, status: ready ? "ready" : "preparing", playbackId: `play_${assetId}`, durationS: ready ? lengthOf(a) : null, // Voice notes get no captions here, which exercises the transcription fallback (a provider may well do the same).
+        textTrack: a.media === "audio" ? null : { id: "captions", status: ready ? "ready" : "preparing", language: "en" } };
     },
 
     async getCaptions(ref) {

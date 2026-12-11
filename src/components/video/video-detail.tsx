@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { checkVideoStatus, publishVideo, removeVideo } from "@/lib/actions/video";
+import { checkVideoStatus, keepVideo, publishVideo, removeVideo } from "@/lib/actions/video";
 
 /** Waits for the provider, asking now and then (a webhook may not be able to reach a laptop). */
 export function useWhileProcessing(videoId: string, status: string) {
@@ -81,34 +81,69 @@ export function VideoControls({ videoId, status, title, note, mine, clientName, 
             Save changes
           </Button>
         ) : null}
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button type="button" variant="ghost">
-              <Trash2Icon aria-hidden /> Delete video
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Delete this video?</DialogTitle>
-              <DialogDescription>It&apos;s removed for both of you, along with its captions and comments. This can&apos;t be undone.</DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={busy}
-                onClick={() =>
-                  start(async () => {
-                    if (await callAction(removeVideo({ video_id: videoId }), { success: "Video deleted" })) router.push(backHref);
-                  })
-                }
-              >
-                Delete it
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <DeleteVideo videoId={videoId} backHref={backHref} />
       </div>
     </div>
+  );
+}
+
+/** Removes a video for both people, after asking. */
+export function DeleteVideo({ videoId, backHref, description = "It's removed for both of you, along with its captions and comments. This can't be undone." }: { videoId: string; backHref: string; description?: string }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button type="button" variant="ghost" className="w-fit">
+          <Trash2Icon aria-hidden /> Delete video
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete this video?</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={busy}
+            onClick={() =>
+              start(async () => {
+                if (await callAction(removeVideo({ video_id: videoId }), { success: "Video deleted" })) router.push(backHref);
+              })
+            }
+          >
+            Delete it
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** When this video will be removed, and the choice to keep it longer. */
+export function KeepVideo({ videoId, untilText, warn }: { videoId: string; untilText: string; warn: boolean }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <span className={warn ? "font-medium text-foreground" : undefined}>Kept until {untilText}, then removed for both of you.</span>
+      {warn ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            start(async () => {
+              if (await callAction(keepVideo({ video_id: videoId }), { success: "Kept for another year" })) router.refresh();
+            })
+          }
+        >
+          Keep it another year
+        </Button>
+      ) : null}
+    </p>
   );
 }

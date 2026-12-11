@@ -5,15 +5,16 @@ import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Watch } from "@/components/video/player/watch";
-import { VideoControls } from "@/components/video/video-detail";
+import { KeepVideo, VideoControls } from "@/components/video/video-detail";
 import { requireCoach } from "@/lib/auth/session";
 import { loadWatch, type WatchData } from "@/lib/data/video-watch";
-import { formatDateTime } from "@/lib/format/au";
+import { formatDateTime, formatDMY, todayIn } from "@/lib/format/au";
 import { nudgeHref } from "@/lib/messaging/nudges";
 import { createClient } from "@/lib/supabase/server";
 import { uuidField } from "@/lib/validation/common";
 import { videoStatusLabel } from "@/lib/video/labels";
 import { canNudge } from "@/lib/video/progress";
+import { removalDate } from "@/lib/video/retention";
 
 export const metadata: Metadata = { title: "Video" };
 export const maxDuration = 120;
@@ -50,7 +51,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
   if (!uuidField.safeParse(id).success) notFound();
   const supabase = await createClient();
   // Row-level security: only this coach's own videos, and never a client's unsent reply.
-  const { data: row } = await supabase.from("video_messages").select("client_id, clients(full_name)").eq("id", id).maybeSingle();
+  const { data: row } = await supabase.from("video_messages").select("client_id, retention_until, retention_notice_at, clients(full_name)").eq("id", id).maybeSingle();
   if (!row) notFound();
   const clientName = row.clients?.full_name ?? "Client";
   const firstName = clientName.split(/\s+/)[0];
@@ -74,6 +75,9 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
         <p className="text-sm text-muted-foreground">{formatDateTime(video.createdAt, ctx.profile.timezone)}</p>
       </div>
       {video.status === "published" && video.createdBy === ctx.user.id ? <Seen video={video} firstName={firstName} timeZone={ctx.profile.timezone} /> : null}
+      {playable ? (
+        <KeepVideo videoId={video.id} untilText={formatDMY(todayIn(ctx.profile.timezone, removalDate({ retentionUntil: row.retention_until, noticeAt: row.retention_notice_at })))} warn={row.retention_notice_at !== null} />
+      ) : null}
       {playable ? (
         <Watch data={video} label={title} side="coach" canComment>
           {controls}

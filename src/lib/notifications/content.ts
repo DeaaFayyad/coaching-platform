@@ -26,6 +26,13 @@ export const notify = {
     link: `/client/reviews/${videoId}`,
   }),
 
+  videoExpiring: (videoId: string): NotificationContent => ({
+    type: "video_expiring",
+    title: "A video will be removed in 30 days",
+    body: "Open it if you'd like to keep it for another year.",
+    link: `/coach/videos/${videoId}`,
+  }),
+
   videoReply: (clientName: string, media: "video" | "audio", videoId: string): NotificationContent => ({
     type: "video_reply",
     title: `${firstName(clientName)} replied with a ${media === "audio" ? "voice note" : "video"}`,
