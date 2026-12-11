@@ -123,6 +123,7 @@ describe("upload, processing and publishing", () => {
     const { id } = await send();
     await flush();
     const before = (await assetOf(id)).asset_id!;
+    await db.query(`insert into public.video_chapters (video_id, start_s, title) values ($1, 1, 'cut away'), ($1, 2, 'covers the new start'), ($1, 12, 'kept'), ($1, 28, 'cut away too')`, [id]);
     await db.query(`update public.video_messages set trim_start_s = 5, trim_end_s = 25 where id = $1`, [id]);
     expect(await store.syncVideo(id)).toBe("processing");
     const after = (await assetOf(id)).asset_id!;
@@ -130,6 +131,10 @@ describe("upload, processing and publishing", () => {
     expect((await one<{ n: number }>(`select count(*)::int as n from public.video_deletions where asset_id = $1 and done_at is null`, [before])).n).toBe(1);
     expect(await store.syncVideo(id)).toBe("ready");
     expect(Number((await video(id)).duration_s)).toBe(20);
+    expect((await db.query<{ start_s: string; title: string }>(`select start_s, title from public.video_chapters where video_id = $1 order by start_s`, [id])).rows.map((r) => [Number(r.start_s), r.title])).toEqual([
+      [0, "covers the new start"],
+      [7, "kept"],
+    ]);
     expect(await store.processVideoDeletions()).toMatchObject({ failed: 0 });
     expect(await providerModule.getMockProvider().getAsset(before)).toBeNull();
     expect(await providerModule.getMockProvider().getAsset(after)).not.toBeNull();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildVtt, cueAt, cuesToText, formatTime, parseTime, parseVtt } from "./vtt";
+import { buildVtt, cueAt, cuesToText, formatTime, parseTime, parseVtt, clockTime } from "./vtt";
 
 describe("WebVTT", () => {
   it("reads cues with or without hours, numbers, settings and tags", () => {
@@ -31,5 +31,11 @@ describe("WebVTT", () => {
   it("finds the cue on screen", () => {
     const cues = [{ start: 0, end: 2, text: "a" }, { start: 3, end: 4, text: "b" }];
     expect([cueAt(cues, 1), cueAt(cues, 2.5), cueAt(cues, 3), cueAt(cues, 9), cueAt([], 1)]).toEqual([0, -1, 1, -1, -1]);
+  });
+});
+
+describe("a running time", () => {
+  it("reads the way people say it", () => {
+    expect([clockTime(0), clockTime(7.9), clockTime(723), clockTime(3729), clockTime(-2)]).toEqual(["0:00", "0:07", "12:03", "1:02:09", "0:00"]);
   });
 });

@@ -1,5 +1,6 @@
 import { CoachShell } from "@/components/coach/shell";
 import { BrandScope } from "@/components/ds/brand-scope";
+import { RecorderProvider } from "@/components/video/recorder-provider";
 import { requireCoach } from "@/lib/auth/session";
 import { inboxCounts } from "@/lib/data/checkins";
 import { countToReview } from "@/lib/data/requests";
@@ -27,6 +28,7 @@ export default async function CoachLayout({ children }: { children: React.ReactN
 
   return (
     <BrandScope colour={ctx.coach.brand_colour} className="contents">
+      <RecorderProvider>
       <CoachShell
         appName={appName()}
         displayName={ctx.coach.business_name || ctx.profile.full_name}
@@ -37,6 +39,7 @@ export default async function CoachLayout({ children }: { children: React.ReactN
       >
         {children}
       </CoachShell>
+      </RecorderProvider>
     </BrandScope>
   );
 }

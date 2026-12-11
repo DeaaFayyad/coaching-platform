@@ -56,3 +56,12 @@ export function cueAt(cues: Cue[], t: number): number {
   for (let i = cues.length - 1; i >= 0; i--) if (t >= cues[i].start) return t < cues[i].end ? i : -1;
   return -1;
 }
+
+/** A running time for people to read: 0:07, 12:03, 1:02:09. */
+export function clockTime(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}

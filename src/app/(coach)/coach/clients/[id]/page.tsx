@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftIcon, MessageSquareIcon } from "lucide-react";
+import { ArrowLeftIcon, MessageSquareIcon, VideoIcon } from "lucide-react";
 import { InviteBadge, StatusBadge } from "@/components/coach/client-badges";
 import { CheckInScheduleForm } from "@/components/coach/checkin-schedule-form";
 import { ClientPrivateForm, ClientProfileForm, InvitePanel, type LastInvite } from "@/components/coach/client-forms";
@@ -11,6 +11,7 @@ import { getClientOverview } from "@/lib/data/overview";
 import { getHub } from "@/lib/data/hub";
 import { Hub } from "@/components/hub/hub";
 import { ClientNotes } from "@/components/coach/client-notes";
+import { ClientVideos } from "@/components/video/client-videos";
 import { ClientWeekStory } from "@/components/coach/client-week-story";
 import { aiAvailability } from "@/lib/ai/runtime";
 import { loadWeek } from "@/lib/data/week";
@@ -133,6 +134,11 @@ export default async function ClientDetailPage({ params, searchParams }: { param
             <span className="ml-auto flex items-center gap-2">
               <RequestButton clientId={client.id} />
               <Button asChild variant="outline" size="sm">
+                <Link href={`/coach/clients/${client.id}/review`}>
+                  <VideoIcon aria-hidden /> Record video
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
                 <Link href={`/coach/messages?client=${client.id}`}>
                   <MessageSquareIcon aria-hidden /> Message
                 </Link>
@@ -164,7 +170,11 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       <div className="grid min-w-0 gap-6">
       {tab === "overview" ? (
         <>
-          {overview ? <ClientSummary o={overview} today={today} firstName={client.full_name.split(/\s+/)[0]} /> : null}
+          {overview ? (
+            <div data-coach-only>
+              <ClientSummary o={overview} today={today} firstName={client.full_name.split(/\s+/)[0]} />
+            </div>
+          ) : null}
           {hub ? <Hub d={hub} basePath={`/coach/clients/${id}`} /> : null}
           <ClientRecaps firstName={client.full_name.split(/\s+/)[0]} recaps={recaps} shares={shares} />
           {notes ? <ClientNotes firstName={client.full_name.split(/\s+/)[0]} journal={notes[0].journal} quickLogs={notes[0].quickLogs} activity={notes[1].get(id)} release={notes[2].data?.journal_release === "immediately" ? "immediately" : "at_check_in"} today={today} highlight={noteHighlight} /> : null}
@@ -201,11 +211,13 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       {joined ? (
         <aside aria-label="Brief, requests and notes" className="grid content-start gap-4 lg:sticky lg:top-28">
           {tab === "overview" && weekStory?.[2].data ? (
-            <ClientWeekStory
-              checkInId={weekStory[2].data.id}
-              firstName={client.full_name.split(/\s+/)[0]}
-              week={{ patterns: weekStory[0].patterns.map((p) => p.summary), worth: weekStory[0].mismatches.map((m) => m.note), daysLogged: weekStory[0].logs.length, ai: { available: weekStory[1].ok, message: weekStory[1].ok ? undefined : weekStory[1].message } }}
-            />
+            <div data-coach-only>
+              <ClientWeekStory
+                checkInId={weekStory[2].data.id}
+                firstName={client.full_name.split(/\s+/)[0]}
+                week={{ patterns: weekStory[0].patterns.map((p) => p.summary), worth: weekStory[0].mismatches.map((m) => m.note), daysLogged: weekStory[0].logs.length, ai: { available: weekStory[1].ok, message: weekStory[1].ok ? undefined : weekStory[1].message } }}
+              />
+            </div>
           ) : null}
           {tab !== "requests" ? (
           <Card>
@@ -224,7 +236,8 @@ export default async function ClientDetailPage({ params, searchParams }: { param
             </CardContent>
           </Card>
           ) : null}
-          <Card>
+          <ClientVideos clientId={client.id} timeZone={ctx.profile.timezone} />
+          <Card data-coach-only>
             <CardHeader>
               <CardTitle>Private notes</CardTitle>
               <CardDescription>Visible only to you.</CardDescription>
@@ -247,7 +260,9 @@ async function TrainingTab({ clientId, clientName, today }: { clientId: string; 
   const progression = await getProgressionSuggestions(supabase, clientId, today, training);
   return (
     <div className="grid gap-5">
-      <ProgressionPanel clientId={clientId} firstName={clientName.split(/\s+/)[0]} suggestions={progression.suggestions} />
+      <div data-coach-only>
+        <ProgressionPanel clientId={clientId} firstName={clientName.split(/\s+/)[0]} suggestions={progression.suggestions} />
+      </div>
       <ClientTrainingCard clientId={clientId} clientName={clientName} training={training} templates={templates.data} today={today} />
     </div>
   );
@@ -371,7 +386,11 @@ async function RequestsTab({ clientId, startDate, today, joined }: { clientId: s
   return (
     <div className="grid gap-5">
       <AutoRefresh />
-      {joined ? <SuggestionsPanel clientId={clientId} suggestions={suggestions} /> : <p className="text-sm text-muted-foreground">You can ask for things once they have joined.</p>}
+      {joined ? (
+        <div data-coach-only>
+          <SuggestionsPanel clientId={clientId} suggestions={suggestions} />
+        </div>
+      ) : <p className="text-sm text-muted-foreground">You can ask for things once they have joined.</p>}
       <section aria-labelledby="sent" className="grid gap-2">
         <h2 id="sent" className="text-headline">
           Sent to this client

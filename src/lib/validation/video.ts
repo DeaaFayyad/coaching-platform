@@ -29,6 +29,21 @@ export const videoDetailsSchema = z.object({
   note: note.optional(),
   trim_start_s: z.number().min(0).max(VIDEO_LIMITS.maxCoachSeconds).nullable().optional(),
   trim_end_s: z.number().min(0.1).max(VIDEO_LIMITS.maxCoachSeconds + VIDEO_LIMITS.graceSeconds).nullable().optional(),
+  /** False takes back an earlier "publish when it's ready" (the sender chose a draft on a second try). */
+  publish_when_ready: z.boolean().optional(),
+});
+
+export const videoChaptersSchema = z.object({
+  video_id: uuidField,
+  chapters: z
+    .array(
+      z.object({
+        start_s: z.number().min(0).max(VIDEO_LIMITS.maxCoachSeconds + VIDEO_LIMITS.graceSeconds),
+        title: z.string().trim().min(1).max(80),
+        data_ref: z.object({ kind: z.enum(["weight_trend", "strength_prs", "consistency", "nutrition"]) }).nullable(),
+      }),
+    )
+    .max(40),
 });
 
 export type BeginVideoInput = z.input<typeof beginVideoSchema>;

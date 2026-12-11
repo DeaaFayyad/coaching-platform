@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangleIcon, CheckIcon, FlagIcon, Loader2Icon, SendIcon, SparklesIcon, UndoIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckIcon, FlagIcon, Loader2Icon, SendIcon, SparklesIcon, UndoIcon, VideoIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -142,7 +142,16 @@ export function InboxDetail({ detail, timeZone, prevHref, nextHref, listHref, ai
             </Link>
           </h2>
           <ReviewBadge state={detail.state} status={detail.reviewStatus} />
-          <RequestButton clientId={detail.clientId} className="ml-auto" />
+          <span className="ml-auto flex flex-wrap items-center gap-2">
+            {submitted ? (
+              <Button asChild size="sm">
+                <Link href={`/coach/clients/${detail.clientId}/review?checkin=${detail.id}`}>
+                  <VideoIcon aria-hidden /> Record review
+                </Link>
+              </Button>
+            ) : null}
+            <RequestButton clientId={detail.clientId} />
+          </span>
         </div>
         <p className="text-sm text-muted-foreground">
           {detail.formName} · due {formatDMY(detail.dueOn)}

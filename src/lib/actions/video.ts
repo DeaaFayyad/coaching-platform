@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { rethrowDb } from "@/lib/actions/db-errors";
 import { jsonAction, UserError } from "@/lib/actions/safe-action";
-import { requireUser } from "@/lib/auth/session";
+import { requireCoach, requireUser } from "@/lib/auth/session";
 import type { TablesUpdate } from "@/lib/db/types";
 import { appUrl } from "@/lib/env";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
-import { beginVideoSchema, publishVideoSchema, videoDetailsSchema, videoIdSchema } from "@/lib/validation/video";
+import { z } from "zod";
+import { beginVideoSchema, publishVideoSchema, videoChaptersSchema, videoDetailsSchema, videoIdSchema } from "@/lib/validation/video";
 import { grantPlayback } from "@/lib/video/playback";
 import { getVideoProvider } from "@/lib/video/provider";
 import { checkUpload, type VideoKind } from "@/lib/video/rules";
@@ -145,8 +146,7 @@ export const saveVideoDetails = jsonAction("saveVideoDetails", videoDetailsSchem
   if (video.created_by !== id) throw new UserError(NOT_FOUND);
   const { error } = await supabase.from("video_messages").update(fields).eq("id", video_id);
   if (error) rethrowDb(error, "That can't be changed any more.");
-  const trimming = fields.trim_start_s != null || fields.trim_end_s != null;
-  if (trimming) await syncVideo(video_id);
+  if (fields.trim_start_s != null || fields.trim_end_s != null) await syncVideo(video_id);
   refresh();
   return { saved: true };
 });
@@ -158,4 +158,26 @@ export const removeVideo = jsonAction("removeVideo", videoIdSchema, async ({ vid
   await deleteVideo(video_id);
   refresh();
   return { deleted: true };
+});
+
+/** The chapters the coach made while recording (or edited since). Row-level security allows this for the coach only. */
+export const saveVideoChapters = jsonAction("saveVideoChapters", videoChaptersSchema, async ({ video_id, chapters }) => {
+  const { supabase, id, video } = await visibleVideo(video_id);
+  if (video.coach_id !== id) throw new UserError(NOT_FOUND);
+  const { error: gone } = await supabase.from("video_chapters").delete().eq("video_id", video_id).eq("source", "coach");
+  if (gone) rethrowDb(gone, NOT_FOUND);
+  if (chapters.length) {
+    const { error } = await supabase.from("video_chapters").insert(chapters.map((c) => ({ video_id, start_s: c.start_s, title: c.title, data_ref: c.data_ref, source: "coach" as const })));
+    if (error) rethrowDb(error, NOT_FOUND);
+  }
+  return { saved: chapters.length };
+});
+
+/** The coach has read the privacy line shown before their first recording. */
+export const acceptVideoConsent = jsonAction("acceptVideoConsent", z.object({}), async () => {
+  const ctx = await requireCoach();
+  const supabase = await supabaseServer();
+  const { error } = await supabase.from("coach_settings").upsert({ coach_id: ctx.coach.id, video_consent_at: new Date().toISOString() }, { onConflict: "coach_id" });
+  if (error) throw error;
+  return { accepted: true };
 });

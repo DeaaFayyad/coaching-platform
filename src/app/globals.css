@@ -307,3 +307,9 @@
     display: none !important;
   }
 }
+
+/* While the screen is being recorded for a client, anything meant only for the coach is blanked (PLAN-v4, data guard). */
+html[data-recording="screen"] [data-coach-only],
+html[data-recording="screen_camera"] [data-coach-only] {
+  visibility: hidden;
+}

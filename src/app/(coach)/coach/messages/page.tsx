@@ -74,7 +74,10 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                   </Link>
                   <h2 className="font-semibold">{selected.clientName}</h2>
                 </div>
-                <div className="flex gap-3 text-sm">
+                <div className="flex flex-wrap justify-end gap-3 text-sm">
+                  <Link href={`/coach/clients/${selected.clientId}/review`} className="underline-offset-4 hover:underline">
+                    Record video reply
+                  </Link>
                   <Link href={`/coach/clients/${selected.clientId}`} className="underline-offset-4 hover:underline">
                     Profile
                   </Link>

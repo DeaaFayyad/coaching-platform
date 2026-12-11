@@ -10,6 +10,7 @@ import { createNotification } from "@/lib/notifications/service";
 import { videoEmail } from "@/lib/notifications/templates";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { estimateVideoCostUsd } from "./cost";
+import { chapterAfterTrim } from "./recorder/chapters";
 import { providerFor } from "./provider";
 import type { VideoKind, VideoStatus, UploadUsage } from "./rules";
 import { nextStep } from "./state";
@@ -188,6 +189,20 @@ export async function syncVideo(videoId: string): Promise<VideoStatus | null> {
   return now;
 }
 
+async function moveChapters(videoId: string, range: { startS: number; endS: number | null }): Promise<void> {
+  const db = admin();
+  const { data } = await db.from("video_chapters").select("id, start_s").eq("video_id", videoId).order("start_s").limit(100);
+  const chapters = data ?? [];
+  // Of the chapters that began in the part cut from the front, only the last still describes the new opening.
+  const opening = chapters.filter((c) => Number(c.start_s) <= range.startS).at(-1)?.id;
+  for (const chapter of chapters) {
+    const cutFromFront = Number(chapter.start_s) <= range.startS && chapter.id !== opening;
+    const start = cutFromFront ? null : chapterAfterTrim(Number(chapter.start_s), range);
+    if (start === null) await db.from("video_chapters").delete().eq("id", chapter.id);
+    else await db.from("video_chapters").update({ start_s: start }).eq("id", chapter.id);
+  }
+}
+
 /** Cuts the recording by making a new, shorter asset. The database queues the original for deletion when the id changes. */
 async function trim(videoId: string, provider: VideoProvider, assetId: string, video: { trim_start_s: number | null; trim_end_s: number | null }, range: { startS: number; endS: number | null }): Promise<VideoStatus> {
   const db = admin();
@@ -201,8 +216,9 @@ async function trim(videoId: string, provider: VideoProvider, assetId: string, v
     const next = await provider.clipAsset(assetId, range);
     const { error } = await db.from("video_assets").update({ asset_id: next.assetId, playback_id: null, text_track_id: null }).eq("video_id", videoId);
     if (error) throw error;
-    // The old captions describe the uncut recording.
+    // The old captions describe the uncut recording, and chapters have to move with the cut.
     await db.from("video_transcripts").delete().eq("video_id", videoId);
+    await moveChapters(videoId, range);
   } catch (e) {
     await db.from("video_messages").update({ trim_start_s: video.trim_start_s, trim_end_s: video.trim_end_s }).eq("id", videoId);
     throw e;

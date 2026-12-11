@@ -4,6 +4,7 @@ import { LogOutIcon, MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { NotificationBell } from "@/components/shared/notification-bell";
+import { useIsRecording } from "@/components/video/recorder-provider";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -24,13 +25,15 @@ interface ShellProps {
 }
 
 function UserFooter({ displayName, userId, notifications }: { displayName: string; userId: string; notifications: ShellProps["notifications"] }) {
+  // While recording, nothing that names another client may appear: the bell and its pop-ups come off.
+  const recording = useIsRecording();
   return (
     <div className="flex items-center justify-between gap-2 border-t pt-3">
       <p className="truncate text-sm font-medium" title={displayName}>
         {displayName}
       </p>
       <div className="flex items-center">
-        <NotificationBell userId={userId} items={notifications.items} unread={notifications.unread} />
+        {recording ? null : <NotificationBell userId={userId} items={notifications.items} unread={notifications.unread} />}
         <ThemeToggle />
         <form action={logout}>
           <Button type="submit" variant="ghost" size="icon" aria-label="Log out">
@@ -45,6 +48,8 @@ function UserFooter({ displayName, userId, notifications }: { displayName: strin
 /** Coach shell: fixed sidebar on desktop, slide-over menu on small screens. */
 export function CoachShell({ appName, displayName, userId, clients, notifications, badges, children }: ShellProps) {
   const [open, setOpen] = useState(false);
+  // The jump-to menu lists every client, so it is off too.
+  const recording = useIsRecording();
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
@@ -55,7 +60,7 @@ export function CoachShell({ appName, displayName, userId, clients, notification
         <Link href="/coach" className="px-3 pt-1 text-lg font-semibold tracking-tight">
           {appName}
         </Link>
-        <CommandMenu clients={clients} />
+        {recording ? null : <CommandMenu clients={clients} />}
         <div className="flex-1">
           <SidebarNav badges={badges} />
         </div>
@@ -75,7 +80,7 @@ export function CoachShell({ appName, displayName, userId, clients, notification
                 <SheetTitle>{appName}</SheetTitle>
                 <SheetDescription className="sr-only">Main navigation</SheetDescription>
               </SheetHeader>
-              <CommandMenu clients={clients} />
+              {recording ? null : <CommandMenu clients={clients} />}
               <div className="flex-1">
                 <SidebarNav onNavigate={() => setOpen(false)} badges={badges} />
               </div>

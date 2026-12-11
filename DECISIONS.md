@@ -633,3 +633,13 @@ A real phone camera; a real mouse drag on the calendar; the production host. (`n
 **D-226 — How the pipeline is tested.** `tests/video` runs the real store, upload, playback and webhook routes on the mock provider against every real migration in the in-process Postgres, through a small stand-in for the Supabase client. It does not prove anything about hosted Supabase (PostgREST, Realtime) or about Mux; those need the migrations applied and real keys.
 
 **D-227 — What the mock does not do.** It keeps files in `.video-mock/` on local disk, plays back exactly what was recorded (no transcoding, so a WebM recording will not play in Safari), makes up captions, and "trims" by giving the player a time window rather than cutting the file.
+
+**D-228 — The recording lives above the pages.** A provider in the coach layout holds the recorder, so the coach can walk through a client's own pages while it runs, and uploads carry on wherever they go next. Recording starts only from `/coach/clients/[id]/review`.
+
+**D-229 — The data guard pauses first.** While a recording is on, a link that leaves this client's pages is stopped on the click, and a change of address made by code or the back button pauses before the new page draws. So nothing from the other page is ever recorded, and the brief's "resume or discard that part" becomes "stay, or go and stay paused"; Resume stays off until the coach is back. Also off while recording: the notification bell and its pop-ups, the jump-to menu, upload notices for other clients, and switching the shared tab. In a screen recording, coach-only parts (private notes, at-risk summary, week patterns, suggestions) are blanked, and the AI brief stays shut unless opened on purpose.
+
+**D-230 — Nothing is lost to a bad connection.** Each second of a recording is written to IndexedDB as it happens, with the sender's choices. It is removed only once the provider has the whole file; until then the screen offers "Retry upload" and "Download my recording", also after a reload.
+
+**D-231 — Trimming** happens at the provider after upload (a new asset; the original is queued for deletion), so there is no video editing in the browser. Chapters move with the cut.
+
+**D-232 — How the recorder was checked.** In Chromium with a fake camera, microphone and screen, on a scratch copy of the app with sign-in switched off and the mock provider: recording, pause, the data guard, review, a failed upload and its retry, 390px and 1440px, and axe scans (26 checks). The same flows on the real signed-in app need the video migrations on a Supabase project first. Real cameras, the real screen picker and Safari are not covered.
