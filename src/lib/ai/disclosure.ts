@@ -6,7 +6,7 @@
 export const AI_FACTS = {
   processor: "Anthropic",
   where: "outside Australia",
-  sent: { coach: "first names, numbers and the text they write", client: "your first name, your numbers and the text you write" },
+  sent: { coach: "first names, numbers, the text they write and what is said in your review videos", client: "your first name, your numbers, the text you write and what your coach says in review videos for you" },
   never: { coach: "emails, photos or surnames", client: "your email, photos or surname" },
   guarantees: {
     coach: "AI never sends anything: you review and send.",
@@ -23,4 +23,4 @@ export const AI_FACTS = {
 export const aiCoachSentence = `For each request your clients' ${AI_FACTS.sent.coach} are sent to ${AI_FACTS.processor}, which processes it ${AI_FACTS.where}. Never ${AI_FACTS.never.coach}. ${AI_FACTS.notes.coach}`;
 
 /** The client, on their invite and in their account. */
-export const aiClientSentence = `Your coach may use AI tools to summarise your check-ins and draft replies for them to review. To do that, ${AI_FACTS.sent.client} may be sent to ${AI_FACTS.processor}, which processes it ${AI_FACTS.where}. Never ${AI_FACTS.never.client}. ${AI_FACTS.guarantees.client} ${AI_FACTS.notes.client} You can ask your coach to switch it off for you.`;
+export const aiClientSentence = `Your coach may use AI tools to summarise your check-ins and review videos and draft replies for them to review. To do that, ${AI_FACTS.sent.client} may be sent to ${AI_FACTS.processor}, which processes it ${AI_FACTS.where}. Never ${AI_FACTS.never.client}. ${AI_FACTS.guarantees.client} ${AI_FACTS.notes.client} You can ask your coach to switch it off for you.`;

@@ -36,11 +36,19 @@ export function transcriptParts(cues: Cue[]): { parts: UntrustedItem[]; lineCoun
   return { parts: parts.map((text, i) => ({ label: `transcript_part_${i + 1}`, text })), lineCount };
 }
 
+/** Takes the client's surname out where it is said after their first name, since only first names are ever sent. */
+export function withoutSurname(text: string, fullName: string): string {
+  const [first, ...rest] = fullName.trim().split(/\s+/).map((part) => part.replace(/[^\p{L}\p{N}'-]/gu, ""));
+  if (!first || rest.length === 0) return text;
+  return text.replace(new RegExp(`(?<![\\p{L}])(${first})(?:\\s+(?:${rest.filter(Boolean).join("|")}))+(?![\\p{L}])`, "giu"), "$1");
+}
+
 /** The request, as data (so tests can run it against any model). */
 export function videoSummaryRequest(p: { clientName: string; durationS: number; cues: Cue[]; model: string; clientId: string; videoId: string; fresh?: boolean; nonce?: string }): StructuredRequest<VideoSummary> {
-  const { parts, lineCount } = transcriptParts(p.cues);
+  const cues = p.cues.map((c) => ({ ...c, text: withoutSurname(c.text, p.clientName) }));
+  const { parts, lineCount } = transcriptParts(cues);
   const facts = { clientFirstName: firstName(p.clientName), durationSeconds: Math.round(p.durationS), lineCount };
-  const spoken = p.cues.slice(0, lineCount).map((c) => c.text);
+  const spoken = cues.slice(0, lineCount).map((c) => c.text);
   return {
     feature: "video_summary",
     kind: "video_summary",

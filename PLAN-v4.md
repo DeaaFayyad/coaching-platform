@@ -174,6 +174,14 @@ signed private playback, the data guard, deletion and retention, captions.
 Public share links, external embeds, Loom-style calls to action, filler-word removal, background blur, 4K, mobile
 screen recording (browsers cannot), editing beyond trim and restart, team libraries.
 
+Not built yet:
+
+* **Live calls (phase 6).** Gated on phases 1 to 5 being verified; that needs the video migrations on a Supabase
+  project and a run with real Mux keys.
+* Telling clients (not only the coach) a month before a video is removed; they see the date on the video's page.
+* Remembering, after a reload, which action items were already sent as requests or habits.
+* Drafted notes for client replies, and for talks longer than about 20 minutes beyond what fits.
+
 ## 14. Mux keys to create (when you want real video)
 
 You add these to `.env.local` and Vercel yourself; never paste them into chat.
@@ -183,5 +191,4 @@ You add these to `.env.local` and Vercel yourself; never paste them into chat.
 3. Settings → Signing Keys → new key: `MUX_SIGNING_KEY_ID`, `MUX_SIGNING_PRIVATE_KEY` (the base64 text Mux shows).
 4. Settings → Webhooks → `https://<your domain>/api/video/webhook`: `MUX_WEBHOOK_SECRET`. Needs the deployed site;
    a laptop works without it.
-5. Optional, restricts playback to your domain: `MUX_PLAYBACK_RESTRICTION_ID` (steps in `docs/video-privacy.md`,
-   written in Phase 4).
+5. Optional, restricts playback to your domain: `MUX_PLAYBACK_RESTRICTION_ID` (steps in `docs/video-privacy.md`).

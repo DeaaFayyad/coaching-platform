@@ -262,7 +262,7 @@ export function Preflight({ target, consented, onStream }: { target: RecordingTa
       {!consented ? (
         <div className="flex items-start gap-3 rounded-xl border p-3 text-sm">
           <Checkbox id="video-consent" checked={agreed} onCheckedChange={(v) => setAgreed(v === true)} className="mt-0.5" />
-          <label htmlFor="video-consent">I understand these videos can contain health information. They are stored by our video provider, visible only to me and the client they&apos;re for, and I&apos;ll only publish what that client should see.</label>
+          <label htmlFor="video-consent">I understand these videos can contain health information. They are stored by our video provider outside Australia, visible only to me and the client they&apos;re for, and I&apos;ll only publish what that client should see.</label>
         </div>
       ) : null}
 

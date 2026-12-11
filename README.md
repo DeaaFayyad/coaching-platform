@@ -102,9 +102,19 @@ The app works fully without AI. To try it:
 
 What it does, always as drafts for you: a **brief** of each check-in (with themes), **Draft with AI** in the reply box (in your voice, never when something is flagged), a one-sentence **explanation** of each risk score, **weekly summaries** to approve before a client sees them, and **Ask** for questions about your own clients with sources. On a check-in it can also write **a client's week story** and **suggest questions to ask** (rules find the patterns in the quick logs and notes you can read; the model only puts them into words), and on a milestone it can **draft a congratulations in your voice**. A gentle **tone hint** appears under your reply boxes if the words might land as pressure. It only ever sees notes and logs a client has shared and you can already read: anything marked "Just for me" is out of reach. AI never messages anyone, never gives medical or nutrition advice, and every number it writes must come from your data. Each client can be switched off individually (their *Overview* tab).
 
+### Video check-ins (optional)
+
+A coach records a review (camera, or screen and camera on a laptop) from a client's page or check-in; the client watches it in the app with captions, transcript, chapters and comments, and can reply by video or voice. It needs the video migrations (`npm run db:migrate`).
+
+* **No accounts, no keys:** `VIDEO_PROVIDER=mock` (the default in development when no Mux keys are set). Recordings stay in `.video-mock/`; processing and captions are pretend.
+* **Real video:** add the `MUX_*` keys (steps in [PLAN-v4.md](PLAN-v4.md), section 14), and `ASSEMBLYAI_API_KEY` if you want voice notes transcribed. Put keys in `.env.local` and your host yourself.
+* **Drafted summaries** use the AI assistant above. Your client sees one only after you approve it.
+
+Limits are in `src/lib/config.ts`; testing in [docs/video-testing.md](docs/video-testing.md); privacy in [docs/video-privacy.md](docs/video-privacy.md). Live video calls are not built yet.
+
 ### 7. Install it like an app (clients, optional)
 
-The client side is an installable app (PWA). On **Android Chrome** an *Install* card appears on the client's home screen; on **iPhone** it shows how to use *Share → Add to Home Screen*. Installing needs HTTPS, so try it on your deployed site (or `localhost`). The app keeps only its own icons and styles for speed and shows an "offline" page when there is no connection. It never stores pages or health data on the phone, and logging food or workouts needs a connection.
+The client side is an installable app (PWA). On **Android Chrome** an *Install* card appears on the client's home screen; on **iPhone** it shows how to use *Share → Add to Home Screen*. Installing needs HTTPS, so try it on your deployed site (or `localhost`). The app keeps only its own icons and styles for speed and shows an "offline" page when there is no connection. It never stores pages or health data on the phone (the one exception: a video or voice reply is held on the device until it has uploaded), and logging food or workouts needs a connection.
 
 ### 8. Run the smoke tests (optional)
 
@@ -150,6 +160,12 @@ Things the code can't do for you:
 5. **Check Supabase backups** and how long they are kept: deleted data persists in backups until they rotate.
 6. **Set a strong `CRON_SECRET`, keep `SUPABASE_SERVICE_ROLE_KEY` server-side**, and turn *Confirm email* back on for production.
 7. **Billing is a placeholder page.** Nothing takes payments yet.
+8. **Video, before you turn on real Mux** (details in [docs/video-privacy.md](docs/video-privacy.md)). Ask your adviser:
+   * Is storing client video and voice in the United States acceptable, and what must your notice and consent say? Mux offers no Australian storage that we found.
+   * Add Mux, AssemblyAI (if used) and Anthropic's receipt of video transcripts to your list of processors.
+   * Clients who joined before this agreed to a notice that did not mention video. Tell them, and consider asking again, before you send one.
+   * Is 12 months' keeping right for you, and does anything oblige you to keep videos longer or delete them sooner?
+   * What do you say to clients about others being able to record their own screen?
 
 ## Food database: TBC
 

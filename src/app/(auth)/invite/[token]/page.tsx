@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { readableOn, safeBrand } from "@/lib/brand/contrast";
 import { appName, isSupabaseConfigured } from "@/lib/env";
 import { lookupInvite } from "@/lib/invites/lookup";
+import { videoClientSentence } from "@/lib/video/disclosure";
+import { currentVideoMode } from "@/lib/video/provider";
 
 export const metadata: Metadata = { title: "Accept your invitation" };
 
@@ -39,6 +41,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   }
 
   const brand = safeBrand(invite.brandColour);
+  const video = currentVideoMode() === "mux";
   const style = { "--primary": brand, "--primary-foreground": readableOn(brand) } as React.CSSProperties;
 
   return (
@@ -58,7 +61,8 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
             <ul className="list-disc space-y-1.5 pl-5 text-muted-foreground">
               <li>Your coach sees what you log: workouts, food, weight, photos, check-ins and messages. Other clients never do.</li>
               <li>We collect only what coaching needs. Photos and measurements are optional.</li>
-              <li>Your data is stored in Australia (Sydney). Emails never contain your health information.</li>
+              <li>Your data is stored in Australia (Sydney){video ? ", apart from video and voice recordings (below)" : ""}. Emails never contain your health information.</li>
+              {video ? <li>{videoClientSentence}</li> : null}
               <li>You can log how each day went and write notes for your coach. They read what you share once you send your check-in, or sooner if they have chosen that (the app always tells you which). Anything you mark &ldquo;Just for me&rdquo; is never visible to your coach or to any AI tool.</li>
               <li>If something you write suggests you may be at risk, such as thoughts of harming yourself or punishing yourself over food, we show you support numbers straight away (Lifeline 13 11 14, or 000). If you shared it with your coach, they are told you may need a personal follow-up. If you kept it to yourself, they are not told unless you choose to tell them. This app is a coaching tool, not a crisis service.</li>
               <li>{aiClientSentence}</li>

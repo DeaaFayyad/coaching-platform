@@ -1,6 +1,7 @@
 /**
  * Removes what the Playwright suites leave behind in the project they ran against:
  *  - every coach request whose title starts "[e2e]" (and the answers and files sent to it), and
+ *  - every video whose title starts "[e2e]", with the replies to it (the daily job then removes the provider's copies), and
  *  - files in the session-media bucket whose workout no longer exists (a workout the suite started and discarded).
  * Nothing else is touched. Run with:  npm run e2e:cleanup   (add --dry to list without deleting)
  */
@@ -34,6 +35,18 @@ async function main() {
   if (!dry && ids.length > 0) {
     const { error: delError } = await db.from("coach_requests").delete().in("id", ids);
     if (delError) throw delError;
+  }
+
+  const { data: videos, error: videoError } = await db.from("video_messages").select("id").like("title", "[e2e]%");
+  // A project without the video migrations has no table to tidy.
+  if (videoError && videoError.code !== "PGRST205" && videoError.code !== "42P01") throw videoError;
+  const videoIds = (videos ?? []).map((v) => v.id);
+  console.log(`${videoIds.length} test video(s) and the replies to them${dry ? " (dry run)" : ""}`);
+  if (!dry && videoIds.length > 0) {
+    for (const column of ["parent_id", "id"]) {
+      const { error: delError } = await db.from("video_messages").delete().in(column, videoIds);
+      if (delError) throw delError;
+    }
   }
 
   // Orphans in session-media: <client>/<session>/<file>. Keep a file when its workout still exists.

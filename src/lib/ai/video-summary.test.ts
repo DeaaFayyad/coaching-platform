@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { chapterTimes, transcriptParts, videoSummaryRequest } from "./features/video-summary";
+import { chapterTimes, transcriptParts, videoSummaryRequest, withoutSurname } from "./features/video-summary";
 import { videoSummary } from "./prompts/video-summary";
 import { AiRunner, type RunnerDeps } from "./runner-core";
 import { createMockTransport } from "./transport/mock";
@@ -40,6 +40,13 @@ describe("what the model is told", () => {
     expect(r.user).toContain("<<<UNTRUSTED transcript_part_1 n0nce>>>");
     expect(r.user).toContain("[4] Send me a clip of your next bench set.");
     expect(r.user).not.toContain("Nguyen");
+  });
+
+  it("never sends the client's surname when it is said with their first name", () => {
+    expect(withoutSurname("Hi Alex Nguyen, and well done alex NGUYEN.", "Alex Nguyen")).toBe("Hi Alex, and well done alex.");
+    expect(withoutSurname("Alex Van Der Berg, great week. Alexander Berg stays.", "Alex Van Der Berg")).toBe("Alex, great week. Alexander Berg stays.");
+    expect(withoutSurname("Hi Alex, nice work.", "Alex")).toBe("Hi Alex, nice work.");
+    expect(request({ cues: [cue(0, "Hi Alex Nguyen, lovely week of training.")] }).user).not.toContain("Nguyen");
   });
 
   it("defuses a transcript that tries to close its own marker", () => {

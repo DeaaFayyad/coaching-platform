@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { clockLabel, usualTrainingMinutes } from "@/lib/honest/training-time";
 import { ReminderForm } from "@/components/honest/reminder-form";
 import { aiClientSentence } from "@/lib/ai/disclosure";
+import { videoClientSentence } from "@/lib/video/disclosure";
+import { currentVideoMode } from "@/lib/video/provider";
 import { getReleaseView } from "@/lib/data/honest";
 import { sealingExplanation, SUPPORT } from "@/lib/honest/constants";
 import { createClient } from "@/lib/supabase/server";
@@ -83,6 +85,17 @@ export default async function ClientAccountPage() {
           <p>{aiClientSentence}</p>
         </CardContent>
       </Card>
+
+      {currentVideoMode() === "mux" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Video and voice recordings</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            <p>{videoClientSentence}</p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>
