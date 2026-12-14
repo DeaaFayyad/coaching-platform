@@ -27,6 +27,7 @@
     "import:exercises": "tsx --env-file=.env.local scripts/import-exercises.ts",
     "ui:shots": "tsx --env-file=.env.local scripts/ui-shots.ts",
     "demo:cleanup": "tsx --env-file=.env.local scripts/demo-cleanup.ts",
+    "demo:reset": "tsx --env-file-if-exists=.env.demo scripts/demo/reset.ts",
     "e2e:cleanup": "tsx --env-file=.env.local scripts/e2e-cleanup.ts",
     "load:times": "tsx --env-file=.env.local scripts/load-times.ts"
   },

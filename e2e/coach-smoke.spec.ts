@@ -19,3 +19,12 @@ test("a coach logs in and sees Today, the inbox and their clients, and each scre
   await expect(page.getByText("Mia Thompson").first()).toBeVisible();
   await expectNoAxeViolations(page);
 });
+
+test("the menu opens on a phone-sized screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await logIn(page, COACH_EMAIL);
+  await page.getByRole("button", { name: "Open menu" }).click();
+  // The menu holds a second notification bell; it once shared the first one's live channel and crashed the page.
+  await expect(page.getByRole("dialog").getByRole("button", { name: /^Notifications/ })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("link", { name: /Inbox/ })).toBeVisible();
+});

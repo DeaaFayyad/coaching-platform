@@ -6,7 +6,7 @@ import { FormMessage, SelectField, SubmitButton, TextField } from "@/components/
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { assignPlan, createPlan, createRecipe } from "@/lib/actions/meal-plans";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 
 function NameForm({ action, label, placeholder }: { action: (prev: ActionState, fd: FormData) => Promise<ActionState>; label: string; placeholder: string }) {
   const [state, run] = useActionState<ActionState, FormData>(action, idle);

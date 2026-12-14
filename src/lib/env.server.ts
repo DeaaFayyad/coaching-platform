@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { EnvError } from "@/lib/env";
+import { demoMode, EnvError } from "@/lib/env";
 
 /** Empty strings in .env files should behave like "unset". */
 const optional = <T extends z.ZodType>(schema: T) =>
@@ -37,6 +37,22 @@ const serverSchema = z.object({
 
 export type ServerEnv = z.infer<typeof serverSchema>;
 
+/** What DEMO_MODE forces: stand-in AI, video and transcripts, and no email. */
+const DEMO_OVERRIDES: Partial<ServerEnv> = {
+  AI_PROVIDER: "mock",
+  ANTHROPIC_API_KEY: undefined,
+  VIDEO_PROVIDER: "mock",
+  MUX_TOKEN_ID: undefined,
+  MUX_TOKEN_SECRET: undefined,
+  MUX_SIGNING_KEY_ID: undefined,
+  MUX_SIGNING_PRIVATE_KEY: undefined,
+  MUX_WEBHOOK_SECRET: undefined,
+  MUX_PLAYBACK_RESTRICTION_ID: undefined,
+  STT_PROVIDER: "mock",
+  ASSEMBLYAI_API_KEY: undefined,
+  RESEND_API_KEY: undefined,
+};
+
 let cached: ServerEnv | undefined;
 
 /** Validated server-only environment. Never import this from client code. */
@@ -46,6 +62,7 @@ export function getServerEnv(): ServerEnv {
   if (!parsed.success) {
     throw new EnvError(parsed.error.issues.map((i) => String(i.path[0])));
   }
-  cached = parsed.data;
+  // The public demo never reaches an outside service, whatever keys its host happens to hold.
+  cached = demoMode() ? { ...parsed.data, ...DEMO_OVERRIDES } : parsed.data;
   return cached;
 }

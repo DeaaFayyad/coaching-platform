@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { changePassword, updateBranding, updateProfile } from "@/lib/actions/account";
 import { LogoUploader } from "@/components/shared/logo-uploader";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import { contrastRatio, readableOn } from "@/lib/brand/contrast";
 import { TIMEZONE_OPTIONS } from "@/lib/format/au";
 

@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormMessage, SelectField, SubmitButton, TextField } from "@/components/shared/form-fields";
 import { createHabit } from "@/lib/actions/habits";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 
 const KINDS = [
   { value: "steps", label: "Steps (target per day)" },

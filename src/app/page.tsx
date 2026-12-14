@@ -4,7 +4,7 @@ import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { SetupNotice } from "@/components/shared/setup-notice";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser, homeFor } from "@/lib/auth/session";
-import { appName, isSupabaseConfigured } from "@/lib/env";
+import { appName, demoMode, isSupabaseConfigured } from "@/lib/env";
 import { cn } from "@/lib/utils";
 
 const POINTS = [
@@ -20,7 +20,7 @@ export default async function Home() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex flex-1 flex-col">
       <header className="flex items-center justify-between px-4 py-3 sm:px-6">
         <span className="text-lg font-semibold tracking-tight">{appName()}</span>
         <ThemeToggle />
@@ -34,12 +34,20 @@ export default async function Home() {
                 Programs, nutrition, check-ins and messaging for online coaches, with AI that works on your clients&apos; data and never speaks for you.
               </p>
               <div className="flex flex-wrap gap-3">
-                <Link href="/signup" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5 text-base")}>
-                  Start coaching
-                </Link>
-                <Link href="/login" className={cn(buttonVariants({ size: "lg", variant: "outline" }), "h-11 px-5 text-base")}>
-                  Log in
-                </Link>
+                {demoMode() ? (
+                  <Link href="/login" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5 text-base")}>
+                    Try the demo
+                  </Link>
+                ) : (
+                  <>
+                    <Link href="/signup" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5 text-base")}>
+                      Start coaching
+                    </Link>
+                    <Link href="/login" className={cn(buttonVariants({ size: "lg", variant: "outline" }), "h-11 px-5 text-base")}>
+                      Log in
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
             <ul className="grid gap-4 sm:grid-cols-3">

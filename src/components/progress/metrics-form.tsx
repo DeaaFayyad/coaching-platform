@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormMessage, SubmitButton, TextField } from "@/components/shared/form-fields";
 import { logMetrics } from "@/lib/actions/progress";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 
 export function MetricsForm({ today }: { today: string }) {
   const [state, action] = useActionState<ActionState, FormData>(logMetrics, idle);

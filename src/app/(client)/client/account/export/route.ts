@@ -1,6 +1,7 @@
 import { buildClientExport } from "@/lib/account/export";
 import { getCurrentUser } from "@/lib/auth/session";
-import { appUrl } from "@/lib/env";
+import { isDemoEmail } from "@/lib/demo/constants";
+import { appUrl, demoMode } from "@/lib/env";
 import { log } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { grantDownload } from "@/lib/video/playback";
@@ -13,6 +14,12 @@ export const maxDuration = 120;
 export async function GET() {
   const user = await getCurrentUser();
   if (!user?.profile || user.profile.role !== "client") return new Response(null, { status: 401, headers: { "Cache-Control": "no-store" } });
+  // The public demo only ever hands out a made-up person's made-up data, and not many times an hour.
+  if (demoMode()) {
+    const { takeDemoLimit } = await import("@/lib/demo/rate-limit");
+    if (!isDemoEmail(user.email)) return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
+    if (!(await takeDemoLimit("export"))) return new Response("The demo is busy. Please try again later.", { status: 429, headers: { "Cache-Control": "no-store" } });
+  }
 
   const db = await createClient();
   const { data: client } = await db.from("clients").select("id, full_name").eq("profile_id", user.id).maybeSingle();

@@ -1,28 +1,10 @@
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
+import { UserError, type ActionResult, type ActionState } from "@/lib/actions/action-state";
+import { demoMode } from "@/lib/env";
 import { log } from "@/lib/logger";
 
-/**
- * State returned to `useActionState` forms. User-facing messages are generic on purpose:
- * details that might contain client data stay out of responses and logs.
- */
-export type ActionState<T = undefined> =
-  | { status: "idle" }
-  | { status: "success"; message?: string; data?: T }
-  | {
-      status: "error";
-      message: string;
-      fieldErrors?: Record<string, string[] | undefined>;
-      /** Submitted text values (never passwords) so forms can re-populate after React resets them. */
-      values?: Record<string, string>;
-    };
-
-/** Result of a programmatic (non-form) action called from client code with a plain object. */
-export type ActionResult<T = undefined> =
-  | { ok: true; data: T }
-  | { ok: false; message: string; fieldErrors?: Record<string, string[] | undefined> };
-
-export const idle: ActionState<never> = { status: "idle" };
+export { idle, UserError, type ActionResult, type ActionState } from "@/lib/actions/action-state";
 
 const NEVER_ECHO = /password|confirm|token|secret/i;
 
@@ -36,17 +18,6 @@ function echoValues(input: Record<string, unknown>): Record<string, string> {
   return out;
 }
 
-/** Throw from a handler to show a safe, specific message to the user. */
-export class UserError extends Error {
-  constructor(
-    message: string,
-    public readonly fieldErrors?: Record<string, string[]>,
-  ) {
-    super(message);
-    this.name = "UserError";
-  }
-}
-
 /** FormData -> plain object. Repeated keys become arrays; Next's internal `$ACTION_*` fields are dropped. */
 export function formDataToObject(formData: FormData): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -56,6 +27,13 @@ export function formDataToObject(formData: FormData): Record<string, unknown> {
     out[key] = values.length > 1 ? values : values[0];
   }
   return out;
+}
+
+/** The public demo refuses some actions and limits the rest, in one place for all of them (lib/demo/policy.ts). */
+async function checkDemo(name: string, input: unknown): Promise<void> {
+  if (!demoMode()) return;
+  const { demoGate } = await import("@/lib/demo/gate");
+  await demoGate(name, input);
 }
 
 function errorCode(error: unknown): string {
@@ -89,6 +67,7 @@ export function formAction<S extends z.ZodType, T = undefined>(
           values: echoValues(raw),
         };
       }
+      await checkDemo(name, parsed.data);
       const result = await handler(parsed.data);
       return { status: "success", ...(result ?? {}) };
     } catch (error) {
@@ -115,6 +94,7 @@ export function jsonAction<S extends z.ZodType, T = undefined>(name: string, sch
         const first = flat.formErrors[0] ?? Object.values(flat.fieldErrors).flat()[0] ?? "Please check your entries.";
         return { ok: false, message: String(first), fieldErrors: flat.fieldErrors as Record<string, string[]> };
       }
+      await checkDemo(name, parsed.data);
       return { ok: true, data: await handler(parsed.data) };
     } catch (error) {
       unstable_rethrow(error);

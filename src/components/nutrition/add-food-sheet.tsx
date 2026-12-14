@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { addFoodEntry, addQuickEntry, addSavedMeal, deleteSavedMeal, getFood, toggleFavourite } from "@/lib/actions/diary";
 import { createFood } from "@/lib/actions/foods";
-import { idle } from "@/lib/actions/safe-action";
+import { idle } from "@/lib/actions/action-state";
 import type { QuickPick, SavedMealView } from "@/lib/data/nutrition";
 import type { FoodItem } from "@/lib/nutrition/providers/types";
 import { MEAL_LABEL, unitLabel, type MealType } from "@/lib/nutrition/types";

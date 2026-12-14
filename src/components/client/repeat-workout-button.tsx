@@ -4,7 +4,7 @@ import { Loader2Icon, RepeatIcon } from "lucide-react";
 import { useActionState } from "react";
 import { FormMessage } from "@/components/shared/form-fields";
 import { Button } from "@/components/ui/button";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import { repeatWorkout } from "@/lib/actions/workouts";
 
 /** "Repeat this workout": starts a new session from a finished one, with last time's weights as the starting point. */

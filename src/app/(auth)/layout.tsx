@@ -4,7 +4,7 @@ import { appName } from "@/lib/env";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex flex-1 flex-col">
       <header className="flex items-center justify-between px-4 py-3 sm:px-6">
         <Link href="/" className="text-lg font-semibold tracking-tight">
           {appName()}

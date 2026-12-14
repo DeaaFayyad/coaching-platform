@@ -40,6 +40,7 @@ Food search runs on a small set of **placeholder values**, not a real food datab
 | Invite and summary emails | printed to the console | never sent through Resend |
 | Daily and hourly jobs | run by hand | never run by a host's scheduler |
 | Install to a phone's home screen (PWA) | desktop browser | not checked on real phones |
+| Public demo mode (`DEMO_MODE=1`) | run on a developer machine; storage and limits against stand-ins | never deployed; recording a video in the demo has not run against real storage |
 
 ### Planned, not built
 
@@ -114,16 +115,16 @@ All decisions, with the alternatives considered, are in [DECISIONS.md](DECISIONS
 
 | What | Count |
 | --- | --- |
-| Automated tests that pass | **3,638** in 127 files (3 skipped) |
-| of which unit tests | 1,471 |
-| of which row-level security tests (in-process Postgres) | 2,000 |
-| of which other database-backed tests (seed data, video pipeline) | 167 |
-| End-to-end browser tests (need a database; not in CI) | 40 |
-| Database migrations | 33 |
-| Tables with row-level security | **76 of 76** (203 policies, storage included) |
+| Automated tests that pass | **3,670** in 131 files (3 skipped) |
+| of which unit tests | 1,483 |
+| of which row-level security tests (in-process Postgres) | 2,017 |
+| of which other database-backed tests (seed data, video pipeline) | 170 |
+| End-to-end browser tests (need a database; not in CI) | 41 |
+| Database migrations | 34 |
+| Tables with row-level security | **77 of 77** (203 policies, storage included) |
 | Pages / API route handlers | 53 / 7 |
 | Exercises created by the migrations | 105 (`npm run import:exercises` adds an open dataset) |
-| Lines of code, non-blank, tracked files | 47,273 app, 17,010 tests, 3,715 SQL, 3,337 scripts |
+| Lines of code, non-blank, tracked files | 47,724 app, 17,243 tests, 3,748 SQL, 3,670 scripts |
 
 Counted on 14/12/2026. Regenerate with `npm run facts`.
 
@@ -163,6 +164,7 @@ AI, video, email and the scheduled jobs are optional; [docs/setup.md](docs/setup
 | `npm run test:e2e` | browser tests (needs Supabase and demo data) |
 | `npm run db:migrate` / `db:types` | apply migrations / regenerate database types |
 | `npm run seed` / `seed:refresh` / `seed:reset` | demo data: create, move to today, start again |
+| `npm run demo:reset` | wipe and re-seed the public demo's own project ([docs/deploy-demo.md](docs/deploy-demo.md)) |
 | `npm run import:exercises` | add the open exercise library |
 | `npm run facts` | recount the numbers above |
 | `npm run licences` | regenerate [THIRD_PARTY.md](THIRD_PARTY.md) |
@@ -175,6 +177,10 @@ Built for Vercel with Supabase: set the variables named in [.env.example](.env.e
 and set `CRON_SECRET` (`vercel.json` already schedules the daily job). Without it, the job endpoints stay switched off.
 Before real clients, read "Before you launch" in [docs/setup.md](docs/setup.md): privacy advice, processors, backups.
 
+**Public demo:** `DEMO_MODE=1` on a separate Supabase project gives visitors "Try as coach" and "Try as client" buttons,
+stand-ins for every outside service, blocked account actions, rate limits and a daily reset. Steps and limits:
+[docs/deploy-demo.md](docs/deploy-demo.md).
+
 ## Food database: TBC
 
 No food database has been chosen yet (licences have to be checked first). Food search uses about 46 approximate,
@@ -186,7 +192,7 @@ interface is ready for a real source. Details in [docs/setup.md](docs/setup.md).
 * Not deployed, no real users, no load testing. Page timings were measured from Australia against a database in Europe.
 * The "only tested with a stand-in" table above is the first list of work: one real AI run, one real email, the video flow
   on real Mux and phones.
-* No general rate limiting, and anyone can sign up as a coach on a normal deployment.
+* No general rate limiting outside demo mode, and anyone can sign up as a coach on a normal deployment.
 * Food values are placeholders until a database with a suitable licence is chosen.
 * Accessibility is checked automatically (axe) on tested screens; no manual screen reader testing has been done.
 * The privacy notice and consent wording have not had legal review.

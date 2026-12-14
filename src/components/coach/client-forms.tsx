@@ -5,7 +5,7 @@ import { FormMessage, SelectField, SubmitButton, TextAreaField, TextField } from
 import { Button } from "@/components/ui/button";
 import { updateClient, updateClientPrivate } from "@/lib/actions/clients";
 import { createInviteLink, resendInvite, revokeInvite, type AddClientResult } from "@/lib/actions/invites";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import { formatDMY } from "@/lib/format/au";
 import type { Enums } from "@/lib/db/types";
 import { GOAL_LABEL } from "./client-badges";

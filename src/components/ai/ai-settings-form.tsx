@@ -5,7 +5,7 @@ import { useActionState, useEffect } from "react";
 import { toast } from "sonner";
 import { FormMessage, SubmitButton, TextField, fieldErrors } from "@/components/shared/form-fields";
 import { saveAiSettings } from "@/lib/actions/ai";
-import { idle } from "@/lib/actions/safe-action";
+import { idle } from "@/lib/actions/action-state";
 
 export interface AiSettingsView {
   enabled: boolean;

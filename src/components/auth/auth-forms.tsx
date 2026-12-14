@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { acceptInvite } from "@/lib/actions/invites";
 import { completeOnboarding, login, requestPasswordReset, signup, updatePassword } from "@/lib/actions/auth";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import { MIN_PASSWORD_LENGTH } from "@/lib/config";
 
 export function LoginForm({ next }: { next?: string }) {

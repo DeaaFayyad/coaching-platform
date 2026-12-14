@@ -6,7 +6,7 @@ import { useActionState } from "react";
 import { FormMessage, SelectField, SubmitButton, TextAreaField, TextField } from "@/components/shared/form-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import { assignProgram, createProgram, type AssignResult } from "@/lib/actions/programs";
 
 export function NewProgramDialog({ label = "New program" }: { label?: string }) {

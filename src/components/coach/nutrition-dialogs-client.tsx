@@ -7,7 +7,7 @@ import { FormMessage, SelectField, SubmitButton } from "@/components/shared/form
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { assignPlan } from "@/lib/actions/meal-plans";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 
 /** From a client's page: choose one of your meal-plan templates for this client. */
 export function AssignClientPlanDialog({ clientId, clientName, templates, hasActive }: { clientId: string; clientName: string; templates: { id: string; name: string }[]; hasActive: boolean }) {

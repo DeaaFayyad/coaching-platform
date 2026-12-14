@@ -596,6 +596,7 @@ async function seedVideo(db: PGlite): Promise<void> {
     insert into public.video_assets (video_id, provider, upload_id, asset_id, playback_id) values
       ('${F.videoA1}', 'mock', 'up-a1', 'asset-a1', 'play-a1'), ('${F.videoB1}', 'mock', 'up-b1', 'asset-b1', 'play-b1');
     insert into public.video_deletions (provider, asset_id) values ('mock', 'asset-old');
+    insert into public.demo_rate_limits (bucket, window_start) values ('signin:fixture', now());
     insert into public.video_upload_grants (user_id, video_id) values ('${F.coachA}', '${F.videoA1}'), ('${F.coachB}', '${F.videoB1}');
     insert into public.video_transcripts (video_id, text, vtt, status) values
       ('${F.videoA1}', 'Nice squats this week', 'WEBVTT', 'ready'),

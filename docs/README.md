@@ -5,6 +5,7 @@ Start with the [project README](../README.md).
 ## Running it
 
 * [Setup and operations](setup.md): first run, optional services, before real clients, troubleshooting.
+* [Deploying the public demo](deploy-demo.md): a separate project, demo mode, the daily reset and what it cannot stop.
 * [Moving the database to Sydney](move-to-sydney.md): a runbook for changing a Supabase project's region.
 
 ## How it was designed

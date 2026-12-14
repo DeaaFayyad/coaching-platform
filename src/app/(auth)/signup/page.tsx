@@ -5,11 +5,13 @@ import { SignupForm } from "@/components/auth/auth-forms";
 import { SetupNotice } from "@/components/shared/setup-notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser, homeFor } from "@/lib/auth/session";
-import { isSupabaseConfigured } from "@/lib/env";
+import { demoMode, isSupabaseConfigured } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Create your coaching account" };
 
 export default async function SignupPage() {
+  // Accounts and passwords are fixed in the public demo.
+  if (demoMode()) redirect("/login");
   if (!isSupabaseConfigured()) return <SetupNotice />;
   const user = await getCurrentUser();
   if (user) redirect(homeFor(user));

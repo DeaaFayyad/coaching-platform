@@ -40,7 +40,7 @@ const REVIEWED_DEFINER_FUNCTIONS = new Set([
 ]);
 
 /** Tables that intentionally have no end-user policies (service role only). */
-const SERVICE_ONLY_TABLES = new Set<string>(["job_runs", "exercise_import_map", "video_assets", "video_deletions", "video_upload_grants"]);
+const SERVICE_ONLY_TABLES = new Set<string>(["job_runs", "exercise_import_map", "video_assets", "video_deletions", "video_upload_grants", "demo_rate_limits"]);
 
 describe("RLS meta checks (these fail the build if a table ships without coverage)", () => {
   it("every public table has row level security enabled", async () => {

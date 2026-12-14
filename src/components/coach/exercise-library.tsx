@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { createExercise, requestExercise, setExerciseArchived, setExerciseFavourite, updateExercise } from "@/lib/actions/exercises";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import { Constants } from "@/lib/db/types";
 import type { ExerciseRow } from "@/lib/data/training";
 import { searchExercises } from "@/lib/exercises/search";

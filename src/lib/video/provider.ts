@@ -1,7 +1,10 @@
 import "server-only";
 import { join } from "node:path";
+import { demoMode } from "@/lib/env";
 import { getServerEnv } from "@/lib/env.server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createMockProvider, type MockProvider } from "./mock";
+import { createBucketStore } from "./mock-store-supabase";
 import { createMuxProvider } from "./mux";
 import type { ProviderName, VideoProvider } from "./types";
 
@@ -27,8 +30,13 @@ export function videoMode(env: ModeEnv, production: boolean): VideoMode {
 
 let mock: MockProvider | undefined;
 export function getMockProvider(): MockProvider {
+  if (mock) return mock;
   const env = getServerEnv();
-  mock ??= createMockProvider({ dir: env.VIDEO_MOCK_DIR ?? join(/* turbopackIgnore: true */ process.cwd(), ".video-mock"), processingMs: env.VIDEO_MOCK_PROCESSING_MS ?? 800 });
+  const processingMs = env.VIDEO_MOCK_PROCESSING_MS ?? 800;
+  // The public demo's host has no lasting disk, so the stand-in keeps its files in a private bucket there.
+  mock = demoMode()
+    ? createMockProvider({ store: createBucketStore(createAdminClient(), env.SUPABASE_SERVICE_ROLE_KEY), processingMs })
+    : createMockProvider({ dir: env.VIDEO_MOCK_DIR ?? join(/* turbopackIgnore: true */ process.cwd(), ".video-mock"), processingMs });
   return mock;
 }
 

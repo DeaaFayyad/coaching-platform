@@ -902,6 +902,24 @@ export type Database = {
           },
         ];
       };
+      demo_rate_limits: {
+        Row: {
+          bucket: string;
+          window_start: string;
+          hits: number;
+        };
+        Insert: {
+          bucket: string;
+          window_start: string;
+          hits?: number;
+        };
+        Update: {
+          bucket?: string;
+          window_start?: string;
+          hits?: number;
+        };
+        Relationships: [];
+      };
       exercise_coach_notes: {
         Row: {
           coach_id: string;
@@ -4077,6 +4095,14 @@ export type Database = {
           p_on: string;
         };
         Returns: undefined;
+      };
+      take_demo_rate_limit: {
+        Args: {
+          p_bucket: string;
+          p_max: number;
+          p_window_seconds: number;
+        };
+        Returns: boolean;
       };
     };
     Enums: {

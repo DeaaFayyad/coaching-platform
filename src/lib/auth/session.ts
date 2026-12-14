@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { Tables } from "@/lib/db/types";
-import { isSupabaseConfigured } from "@/lib/env";
+import { isDemoEmail } from "@/lib/demo/constants";
+import { demoMode, isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
 export interface CurrentUser {
@@ -19,7 +20,10 @@ const getVerifiedClaims = cache(async (): Promise<{ id: string; email: string | 
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) return null;
-  return { id: claims.sub, email: (claims.email as string | undefined) ?? null };
+  const email = (claims.email as string | undefined) ?? null;
+  // The public demo has no business with anyone but its seeded people, however a session was obtained.
+  if (demoMode() && !isDemoEmail(email)) return null;
+  return { id: claims.sub, email };
 });
 
 /** The verified signed-in user for this request (deduplicated per request). */

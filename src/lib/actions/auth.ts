@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { formAction, UserError } from "@/lib/actions/safe-action";
 import { homeFor, requireUser } from "@/lib/auth/session";
-import { getPublicEnv } from "@/lib/env";
+import { demoMode, getPublicEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient as supabaseServer } from "@/lib/supabase/server";
 import { forgotPasswordSchema, loginSchema, onboardingSchema, resetPasswordSchema, signupSchema } from "@/lib/validation/auth";
@@ -73,7 +73,8 @@ export const completeOnboarding = formAction("onboarding", onboardingSchema, asy
 
 export async function logout() {
   const supabase = await supabaseServer();
-  await supabase.auth.signOut();
+  // Demo visitors share an account: the default would sign all of them out.
+  await supabase.auth.signOut(demoMode() ? { scope: "local" } : undefined);
   redirect("/login");
 }
 

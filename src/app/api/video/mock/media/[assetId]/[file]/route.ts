@@ -27,10 +27,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ asse
   const download = await provider.checkToken(token, assetId, "download");
   if (!download && !(await provider.checkToken(token, assetId, "view"))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
 
-  const media = await provider.readMedia(assetId);
-  if (!media) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (file === "thumbnail.svg") return new Response(THUMBNAIL, { headers: { ...PRIVATE, "Content-Type": "image/svg+xml" } });
   if (file !== "media") return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+  const media = await provider.readMedia(assetId, download ? "recording" : undefined);
+  if (!media) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  // Files kept in a bucket are fetched from it directly, over a link that lasts a few minutes.
+  if ("url" in media) return new Response(null, { status: 302, headers: { ...PRIVATE, Location: media.url } });
 
   const type = baseType(media.asset.mimeType);
   const range = parseRange(request.headers.get("range"), media.size);

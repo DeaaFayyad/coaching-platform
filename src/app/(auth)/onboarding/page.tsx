@@ -4,12 +4,14 @@ import { OnboardingForm } from "@/components/auth/auth-forms";
 import { SetupNotice } from "@/components/shared/setup-notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser, homeFor } from "@/lib/auth/session";
-import { isSupabaseConfigured } from "@/lib/env";
+import { demoMode, isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Set up your coaching space" };
 
 export default async function OnboardingPage() {
+  // Accounts and passwords are fixed in the public demo.
+  if (demoMode()) redirect("/login");
   if (!isSupabaseConfigured()) return <SetupNotice />;
   const user = await getCurrentUser();
   if (!user) redirect("/login");

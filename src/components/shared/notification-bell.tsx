@@ -25,11 +25,13 @@ export function NotificationBell({ userId, items, unread, size = "icon" }: { use
 
   useEffect(() => {
     const supabase = createClient();
+    // Each bell needs its own channel: the sidebar and the phone menu can both be on the page, and asking for a name that
+    // is already subscribed throws.
     const channel = supabase
-      .channel(`notifications:${userId}`)
+      .channel(`notifications:${userId}:${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_id=eq.${userId}` }, (payload) => {
-        const title = (payload.new as { title?: string }).title;
-        if (title) toast(title);
+        const { id, title } = payload.new as { id?: string; title?: string };
+        if (title) toast(title, { id }); // the id keeps two bells from announcing it twice
         router.refresh();
       })
       .subscribe();

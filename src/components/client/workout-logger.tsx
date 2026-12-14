@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { discardSession, finishWorkout, getExerciseHistory, type FinishedWorkout } from "@/lib/actions/workouts";
 import type { Readiness } from "@/lib/readiness/spec";
 import type { ClientRequest } from "@/lib/requests/rules";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import type { LoggerData } from "@/lib/data/training";
 import type { SessionMediaView } from "@/lib/data/session-media";
 import { blankSet, draftExerciseNotes, draftStats, draftToSaveSets, describePrevious, effectiveRest, firstInt, initialDraft, mergeDraft, parseNumber, previousToDraft, rowSuggestion, type Draft, type ExerciseDraft, type SetDraft } from "@/lib/training/draft";

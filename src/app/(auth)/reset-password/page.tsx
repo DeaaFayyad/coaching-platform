@@ -1,14 +1,17 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ResetPasswordForm } from "@/components/auth/auth-forms";
 import { SetupNotice } from "@/components/shared/setup-notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth/session";
-import { isSupabaseConfigured } from "@/lib/env";
+import { demoMode, isSupabaseConfigured } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Choose a new password" };
 
 export default async function ResetPasswordPage() {
+  // Accounts and passwords are fixed in the public demo.
+  if (demoMode()) redirect("/login");
   if (!isSupabaseConfigured()) return <SetupNotice />;
   const user = await getCurrentUser();
 

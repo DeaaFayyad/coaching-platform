@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { createFood, deleteFood, setFoodVerified, updateFood } from "@/lib/actions/foods";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import type { FoodRow } from "@/lib/data/nutrition";
 import type { Tables } from "@/lib/db/types";
 import { PortionFields } from "@/components/nutrition/portion-fields";

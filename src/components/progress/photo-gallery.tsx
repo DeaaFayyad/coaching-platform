@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { deletePhoto } from "@/lib/actions/progress";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import type { PhotoView } from "@/lib/data/progress";
 import { formatDMY } from "@/lib/format/au";
 import { cn } from "@/lib/utils";

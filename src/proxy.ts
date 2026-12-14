@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { demoMode } from "@/lib/env";
 import { buildCsp, newNonce } from "@/lib/security/csp";
 import { updateSession } from "@/lib/supabase/proxy";
 
@@ -11,7 +12,7 @@ export async function proxy(request: NextRequest) {
   // scripts while rendering (D-102); the response copy is what the browser enforces.
   const nonce = newNonce();
   // The same rule as lib/video/provider (which the proxy can't import): keys mean Mux unless the mock was asked for.
-  const mux = process.env.VIDEO_PROVIDER !== "mock" && Boolean(process.env.MUX_TOKEN_ID && process.env.MUX_TOKEN_SECRET);
+  const mux = !demoMode() && process.env.VIDEO_PROVIDER !== "mock" && Boolean(process.env.MUX_TOKEN_ID && process.env.MUX_TOKEN_SECRET);
   const csp = buildCsp({ nonce, dev: process.env.NODE_ENV === "development", supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, mux });
   request.headers.set("x-nonce", nonce);
   request.headers.set("content-security-policy", csp);

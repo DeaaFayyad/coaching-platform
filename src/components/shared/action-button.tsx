@@ -4,7 +4,7 @@ import { Loader2Icon } from "lucide-react";
 import { useActionState, useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import { useConfirmSubmit, type ConfirmOptions } from "@/components/shared/confirm";
 
 type Variant = React.ComponentProps<typeof Button>["variant"];

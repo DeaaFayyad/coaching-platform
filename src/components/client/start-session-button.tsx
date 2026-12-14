@@ -4,7 +4,7 @@ import { Loader2Icon, PlayIcon } from "lucide-react";
 import { useActionState } from "react";
 import { FormMessage } from "@/components/shared/form-fields";
 import { Button } from "@/components/ui/button";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import { startSession } from "@/lib/actions/workouts";
 
 export function StartSessionButton({

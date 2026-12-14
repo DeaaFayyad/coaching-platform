@@ -5,7 +5,7 @@ import { AcceptInviteForm } from "@/components/auth/auth-forms";
 import { SetupNotice } from "@/components/shared/setup-notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { readableOn, safeBrand } from "@/lib/brand/contrast";
-import { appName, isSupabaseConfigured } from "@/lib/env";
+import { appName, demoMode, isSupabaseConfigured } from "@/lib/env";
 import { lookupInvite } from "@/lib/invites/lookup";
 import { videoClientSentence } from "@/lib/video/disclosure";
 import { currentVideoMode } from "@/lib/video/provider";
@@ -21,6 +21,21 @@ const PROBLEMS = {
 
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   if (!isSupabaseConfigured()) return <SetupNotice />;
+  if (demoMode()) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-xl">Invitations are switched off in the demo</CardTitle>
+          <CardDescription>Nobody new can join this demo.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Link href="/login" className="text-sm underline underline-offset-4">
+            Try the demo
+          </Link>
+        </CardContent>
+      </Card>
+    );
+  }
   const { token } = await params;
   const invite = await lookupInvite(token);
 

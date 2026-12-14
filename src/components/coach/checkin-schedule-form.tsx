@@ -4,7 +4,7 @@ import { useActionState, useEffect } from "react";
 import { toast } from "sonner";
 import { FormMessage, SelectField, SubmitButton } from "@/components/shared/form-fields";
 import { setCheckInSchedule } from "@/lib/actions/checkins";
-import { idle } from "@/lib/actions/safe-action";
+import { idle } from "@/lib/actions/action-state";
 import { WEEKDAY_NAMES } from "@/lib/format/au";
 
 interface Props {

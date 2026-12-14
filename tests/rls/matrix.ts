@@ -1896,6 +1896,13 @@ export const matrix: Record<string, TableSpec> = {
     `delete from public.video_upload_grants`,
   ]),
 
+  demo_rate_limits: serviceOnly("bucket", "signin:fixture", [
+    `insert into public.demo_rate_limits (bucket, window_start) values ('signin:x', now())`,
+    `update public.demo_rate_limits set hits = 1`,
+    `delete from public.demo_rate_limits`,
+    `select public.take_demo_rate_limit('signin:x', 1, 60)`,
+  ]),
+
   video_transcripts: {
     cls: "SPECIAL",
     reads: videoReads("video_id", {

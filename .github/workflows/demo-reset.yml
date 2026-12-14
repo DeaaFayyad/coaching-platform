@@ -1,0 +1,39 @@
+name: Demo reset
+
+# For the public demo only (docs/deploy-demo.md). Deletes every demo person and upload, then seeds them again.
+#
+# It does nothing until you set, under the repository's Settings > Secrets and variables > Actions:
+#   variables: DEMO_RESET_ENABLED = true, DEMO_PROJECT_HOST = the DEMO Supabase project's host (xxxx.supabase.co)
+#   secrets:   DEMO_SUPABASE_URL, DEMO_SUPABASE_SERVICE_ROLE_KEY   (the DEMO project's, never a project with real people)
+# The script refuses to run if the host does not match or any account in the project is not an @example.com one.
+# 16:00 UTC is 2 or 3 am in Sydney.
+on:
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-reset
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    if: vars.DEMO_RESET_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run demo:reset
+        env:
+          DEMO_MODE: "1"
+          DEMO_PROJECT_HOST: ${{ vars.DEMO_PROJECT_HOST }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.DEMO_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DEMO_SUPABASE_SERVICE_ROLE_KEY }}

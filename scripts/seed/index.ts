@@ -93,8 +93,11 @@ async function main() {
   console.log("\nDone.");
   console.log(`  Coach login:   ${result.coachEmail}`);
   console.log(`  Client logins: ${result.clientEmails.join(", ")}`);
-  console.log("  Password:      the SEED_PASSWORD you set");
-  console.log(`  Invite link for Sam Rivera (invited, not joined; works once): ${invited.inviteUrl}`);
+  // The public demo uses no passwords and no invites, and this output may land in a public job log.
+  if (!process.env.DEMO_MODE) {
+    console.log("  Password:      the SEED_PASSWORD you set");
+    console.log(`  Invite link for Sam Rivera (invited, not joined; works once): ${invited.inviteUrl}`);
+  }
 }
 
 async function resetDemoUsers({ admin }: SeedContext) {

@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormMessage, SubmitButton, TextField } from "@/components/shared/form-fields";
 import { setTargets } from "@/lib/actions/nutrition-review";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import type { TargetRow } from "@/lib/nutrition/day-type";
 
 /** Training-day and rest-day calorie and macro targets. Saving adds a row from the chosen date; history is kept. */

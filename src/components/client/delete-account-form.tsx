@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormMessage, SubmitButton, TextField } from "@/components/shared/form-fields";
 import { deleteMyAccount } from "@/lib/actions/account";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 
 export function DeleteAccountForm({ email }: { email: string }) {
   const [state, action] = useActionState<ActionState, FormData>(deleteMyAccount, idle);

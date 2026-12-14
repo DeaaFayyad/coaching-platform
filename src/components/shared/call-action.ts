@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import type { ActionResult } from "@/lib/actions/safe-action";
+import type { ActionResult } from "@/lib/actions/action-state";
 
 /**
  * Await a programmatic server action from a client component: failures become a toast and `null`,

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { coachEditEntry, flagEntry } from "@/lib/actions/nutrition-review";
-import { idle, type ActionState } from "@/lib/actions/safe-action";
+import { idle, type ActionState } from "@/lib/actions/action-state";
 import { entryChecks, type DiaryEntry } from "@/lib/nutrition/entries";
 import { amountText } from "@/lib/nutrition/portions";
 import { unitLabel } from "@/lib/nutrition/types";

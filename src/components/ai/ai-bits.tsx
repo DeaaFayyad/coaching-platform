@@ -6,7 +6,7 @@ import { callAction } from "@/components/shared/call-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { parseMarkdown } from "@/lib/ai/markdown";
-import type { ActionResult } from "@/lib/actions/safe-action";
+import type { ActionResult } from "@/lib/actions/action-state";
 import { cn } from "@/lib/utils";
 
 /** Every AI output carries this, so nobody mistakes it for the coach's own words or for the app's arithmetic. */

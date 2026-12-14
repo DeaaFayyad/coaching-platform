@@ -5,7 +5,8 @@ import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { appName } from "@/lib/env";
+import { DemoBanner } from "@/components/shared/demo-banner";
+import { appName, demoMode } from "@/lib/env";
 import "./globals.css";
 import { ConfirmProvider } from "@/components/shared/confirm";
 
@@ -51,6 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en-AU" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <ThemeProvider nonce={nonce}>
+          {demoMode() ? <DemoBanner /> : null}
           <ConfirmProvider>
             <TooltipProvider>{children}</TooltipProvider>
           </ConfirmProvider>
