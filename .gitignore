@@ -58,3 +58,6 @@ seed-output*
 
 # the mock video provider keeps recordings here (they are real recordings of real faces: never commit them)
 /.video-mock/
+
+# temporary files macOS video tools leave behind
+*.sb-*
