@@ -1,6 +1,6 @@
 # FitnessApp
 
-[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+[![CI](https://github.com/DeaaFayyad/coaching-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/DeaaFayyad/coaching-platform/actions/workflows/ci.yml)
 
 A coaching platform for online fitness coaches and personal trainers. A coach's week is usually spread across
 spreadsheets, chat apps and a separate video tool, so no client's story is in one place and the ones drifting away are easy
