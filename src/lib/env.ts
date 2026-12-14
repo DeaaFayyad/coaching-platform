@@ -61,14 +61,23 @@ export function barcodeFeatureEnabled(): boolean {
 }
 
 /**
+ * The public demo (docs/deploy-demo.md): fictional data on its own database, with everything that reaches the outside world
+ * switched off. Read on the server only.
+ */
+export function demoMode(): boolean {
+  const set = process.env.DEMO_MODE?.trim().toLowerCase();
+  return set === "1" || set === "true";
+}
+
+/**
  * Whether exercise pictures are shown. Their rights are not settled (docs/exercise-data.md), so unless EXERCISE_IMAGES_ENABLED says
- * otherwise they are on in development and off in production. Read on the server only.
+ * otherwise they are on in development and off in production and in the demo. Read on the server only.
  */
 export function exerciseImagesEnabled(): boolean {
   const set = process.env.EXERCISE_IMAGES_ENABLED?.trim().toLowerCase();
   if (set === "1" || set === "true") return true;
   if (set === "0" || set === "false") return false;
-  return process.env.NODE_ENV !== "production";
+  return process.env.NODE_ENV !== "production" && !demoMode();
 }
 
 /** Public base URL of the app (no trailing slash), for links in emails. Never throws. */

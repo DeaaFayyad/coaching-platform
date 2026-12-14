@@ -22,6 +22,13 @@ describe("the exercise pictures switch", () => {
     expect(exerciseImagesEnabled()).toBe(false);
   });
 
+  it("is off in the public demo when unset, even on a development build", () => {
+    vi.stubEnv("EXERCISE_IMAGES_ENABLED", "");
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("DEMO_MODE", "1");
+    expect(exerciseImagesEnabled()).toBe(false);
+  });
+
   it("does what it is told, either way", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("EXERCISE_IMAGES_ENABLED", "1");

@@ -6,9 +6,12 @@ name: Evening nudge
 #   CRON_SECRET  the same value as the app's CRON_SECRET
 # Safe to run twice: each client is nudged at most once a day. Without this workflow the rest of the app works as normal
 # and only the reminder is missing.
+#
+# Runs only by hand until you turn the schedule on (so a fresh or public copy of the repository does not fire it every hour):
+# uncomment the two "schedule" lines below once the secrets are set.
 on:
-  schedule:
-    - cron: "7 * * * *"
+  # schedule:
+  #   - cron: "7 * * * *"
   workflow_dispatch:
 
 jobs:

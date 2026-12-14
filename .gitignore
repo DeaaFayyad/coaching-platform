@@ -47,6 +47,12 @@ next-env.d.ts
 
 # local tooling
 /.claude/
+/supabase/.temp/
+
+# seed or script output, stray screen captures (the curated ones in docs/screenshots are committed on purpose)
+seed-output*
+/screenshots/
+*.log
 
 # the mock video provider keeps recordings here (they are real recordings of real faces: never commit them)
 /.video-mock/

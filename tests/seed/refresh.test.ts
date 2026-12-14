@@ -120,11 +120,11 @@ beforeAll(async () => {
     -- The invited client the seed adds: its start date is the seed day.
     insert into public.clients (coach_id, full_name, email, start_date) values ('${COACH_ID}', 'Sam Rivera', 'sam.rivera.invited@example.com', '${SEEDED}');
     -- A real person invited to the demo coach, and a second coach with their own client: neither is demo.
-    insert into auth.users (id, email) values ('${REAL_USER}', 'real.person@gmail.com');
-    insert into public.profiles (id, role, full_name, email) values ('${REAL_USER}', 'client', 'Real Person', 'real.person@gmail.com');
-    insert into public.clients (id, coach_id, profile_id, full_name, email, start_date) values ('${REAL_CLIENT}', '${COACH_ID}', '${REAL_USER}', 'Real Person', 'real.person@gmail.com', '2026-09-01');
-    insert into auth.users (id, email) values ('${OTHER_COACH}', 'someone.else@gmail.com');
-    insert into public.profiles (id, role, full_name, email) values ('${OTHER_COACH}', 'coach', 'Other Coach', 'someone.else@gmail.com');
+    insert into auth.users (id, email) values ('${REAL_USER}', 'real.person@example.org');
+    insert into public.profiles (id, role, full_name, email) values ('${REAL_USER}', 'client', 'Real Person', 'real.person@example.org');
+    insert into public.clients (id, coach_id, profile_id, full_name, email, start_date) values ('${REAL_CLIENT}', '${COACH_ID}', '${REAL_USER}', 'Real Person', 'real.person@example.org', '2026-09-01');
+    insert into auth.users (id, email) values ('${OTHER_COACH}', 'someone.else@example.org');
+    insert into public.profiles (id, role, full_name, email) values ('${OTHER_COACH}', 'coach', 'Other Coach', 'someone.else@example.org');
     insert into public.coaches (id) values ('${OTHER_COACH}');
     insert into public.clients (id, coach_id, full_name, email, start_date) values ('${OTHER_CLIENT}', '${OTHER_COACH}', 'Their Client', 'their.client@example.com', '2026-09-01');
     insert into public.daily_logs (client_id, log_date) values ('${REAL_CLIENT}', '2026-10-30'), ('${OTHER_CLIENT}', '2026-10-30');

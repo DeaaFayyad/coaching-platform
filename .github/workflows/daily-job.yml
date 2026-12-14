@@ -4,9 +4,12 @@ name: Daily job
 #   APP_URL      the address of your deployed app, e.g. https://coach.example.com.au
 #   CRON_SECRET  the same value as the app's CRON_SECRET
 # 19:00 UTC is 5 or 6 am in Sydney. The job is safe to run twice, so a retry or a manual run does no harm.
+#
+# Runs only by hand until you turn the schedule on (so a fresh or public copy of the repository does not fire it): uncomment
+# the two "schedule" lines below once the secrets are set.
 on:
-  schedule:
-    - cron: "0 19 * * *"
+  # schedule:
+  #   - cron: "0 19 * * *"
   workflow_dispatch:
 
 jobs:
