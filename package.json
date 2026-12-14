@@ -24,6 +24,8 @@
     "check:bundle": "tsx scripts/check-bundle-secrets.ts",
     "licences": "tsx scripts/third-party.ts",
     "facts": "tsx scripts/facts.ts",
+    "ai:smoke": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/ai-smoke.ts",
+    "video:smoke": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/video-smoke.ts",
     "screenshots": "tsx --env-file=.env.local scripts/screenshots.ts",
     "record": "tsx --env-file=.env.local scripts/screenshots.ts --serve",
     "import:exercises": "tsx --env-file=.env.local scripts/import-exercises.ts",

@@ -141,7 +141,9 @@ export function RecorderProvider({ children }: { children: React.ReactNode }) {
   const pause = useCallback(() => {
     if (!engine.current) return;
     engine.current.pause();
-    setState((s) => (s.phase === "recording" ? { ...s, phase: "paused" } : s));
+    // The exact time now: the display is refreshed every quarter second and would otherwise move on once after pausing.
+    const seconds = engine.current.seconds;
+    setState((s) => (s.phase === "recording" ? { ...s, phase: "paused", seconds } : s));
   }, []);
 
   const start = useCallback<RecorderApi["start"]>(

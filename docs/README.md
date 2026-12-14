@@ -12,6 +12,8 @@ Start with the [project README](../README.md).
 
 * [Demo video script](demo-script.md): shot list, narration and how to record safely.
 * [Screenshots](screenshots/): retaken with `npm run screenshots`.
+* [Verified facts](resume-facts.md): counted numbers, and what may and may not be claimed.
+* [Resume bullets and interview notes](resume-bullets.md).
 
 ## How it was designed
 

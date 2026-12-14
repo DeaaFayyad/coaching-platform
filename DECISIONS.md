@@ -694,3 +694,5 @@ A real phone camera; a real mouse drag on the calendar; the production host. (`n
 
 **D-256 — Screenshots and recording.** One script takes the pictures and, with `--serve`, runs the same app for a screen recording. It adds a sample video and a few requests and removes them afterwards. The Today picture starts below the safety flags, which quote a made-up client in distress.
 
+
+**D-257 — Real-provider smoke tests (14/12/2026).** `npm run video:smoke` uses the app's Mux adapter with the upload marked as a test (free, cut to 10 seconds), and deletes what it made. `npm run ai:smoke` sends one check-in brief with the app's prompt and reply schema, and sends nothing without a key. Both say what they did not check, and print no keys, IDs or signed addresses. Video passed; AI is unverified, with no key set.

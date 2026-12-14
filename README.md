@@ -61,8 +61,8 @@ Food search runs on a small set of **placeholder values**, not a real food datab
 
 | Feature | Tested with | Not yet done |
 | --- | --- | --- |
-| AI assistant: check-in briefs, reply drafts, risk explanations, weekly summaries, "Ask" | a mock provider | never run against a real Claude model |
-| Video check-ins: record, upload, captions, player, video and voice replies | a mock video provider | the real provider (Mux) passed a one-off API smoke test; the full in-app flow on real Mux, its webhooks and phone browsers are unchecked |
+| AI assistant: check-in briefs, reply drafts, risk explanations, weekly summaries, "Ask" | a mock provider | never run against a real Claude model (`npm run ai:smoke` is ready; it needs a key) |
+| Video check-ins: record, upload, captions, player, video and voice replies | a mock video provider | with real Mux, upload, processing, signed playback and deletion pass `npm run video:smoke` (14/12/2026); the in-app flow on real Mux, its webhooks and phone browsers are unchecked |
 | Voice note transcripts | a mock | the transcription service (AssemblyAI) has never been called |
 | Invite and summary emails | printed to the console | never sent through Resend |
 | Daily and hourly jobs | run by hand | never run by a host's scheduler |
@@ -151,7 +151,7 @@ All decisions, with the alternatives considered, are in [DECISIONS.md](DECISIONS
 | Tables with row-level security | **77 of 77** (203 policies, storage included) |
 | Pages / API route handlers | 53 / 7 |
 | Exercises created by the migrations | 105 (`npm run import:exercises` adds an open dataset) |
-| Lines of code, non-blank, tracked files | 47,746 app, 17,243 tests, 3,748 SQL, 3,931 scripts |
+| Lines of code, non-blank, tracked files | 47,748 app, 17,243 tests, 3,748 SQL, 4,048 scripts |
 
 Counted on 14/12/2026. Regenerate with `npm run facts`.
 
@@ -194,6 +194,7 @@ AI, video, email and the scheduled jobs are optional; [docs/setup.md](docs/setup
 | `npm run demo:reset` | wipe and re-seed the public demo's own project ([docs/deploy-demo.md](docs/deploy-demo.md)) |
 | `npm run import:exercises` | add the open exercise library |
 | `npm run screenshots` / `record` | retake the pictures above / run the app with sample data for a screen recording ([docs/demo-script.md](docs/demo-script.md)) |
+| `npm run ai:smoke` / `video:smoke` | one real request to the model / to Mux; skips without keys and prints no secrets |
 | `npm run facts` | recount the numbers above |
 | `npm run licences` | regenerate [THIRD_PARTY.md](THIRD_PARTY.md) |
 | `npm run check:bundle` | prove no server secret reaches the browser |
