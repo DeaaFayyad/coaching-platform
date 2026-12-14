@@ -3,6 +3,7 @@
 import { SparklesIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { callAction } from "@/components/shared/call-action";
+import { useStandInAi } from "@/components/ai/stand-in";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { parseMarkdown } from "@/lib/ai/markdown";
@@ -11,6 +12,15 @@ import { cn } from "@/lib/utils";
 
 /** Every AI output carries this, so nobody mistakes it for the coach's own words or for the app's arithmetic. */
 export function AiLabel({ model, className }: { model?: string; className?: string }) {
+  // Stand-in text must never pass for a model's: say so wherever the label appears.
+  const standIn = useStandInAi() || model === "mock";
+  if (standIn) {
+    return (
+      <Badge variant="outline" className={cn("gap-1", className)} title="Made-up sample output from the stand-in provider. No AI model was called.">
+        <SparklesIcon aria-hidden /> Sample AI text
+      </Badge>
+    );
+  }
   return (
     <Badge variant="outline" className={cn("gap-1", className)} title={model ? `Written by an AI model (${model}). Check it before relying on it.` : "Written by an AI model. Check it before relying on it."}>
       <SparklesIcon aria-hidden /> AI-generated

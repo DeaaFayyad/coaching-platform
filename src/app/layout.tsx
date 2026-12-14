@@ -5,6 +5,7 @@ import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { StandInAiProvider } from "@/components/ai/stand-in";
 import { DemoBanner } from "@/components/shared/demo-banner";
 import { appName, demoMode } from "@/lib/env";
 import "./globals.css";
@@ -53,9 +54,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-full flex flex-col">
         <ThemeProvider nonce={nonce}>
           {demoMode() ? <DemoBanner /> : null}
-          <ConfirmProvider>
-            <TooltipProvider>{children}</TooltipProvider>
-          </ConfirmProvider>
+          <StandInAiProvider on={demoMode() || process.env.AI_PROVIDER === "mock"}>
+            <ConfirmProvider>
+              <TooltipProvider>{children}</TooltipProvider>
+            </ConfirmProvider>
+          </StandInAiProvider>
           <Toaster position="top-center" />
           <RegisterServiceWorker />
         </ThemeProvider>

@@ -43,6 +43,8 @@ export async function removeSampleVideo(admin: Admin, store: MockStore): Promise
     if (asset?.asset_id) await store.remove(`assets/${asset.asset_id}.json`, `assets/${asset.asset_id}.bin`);
     const { error } = await admin.from("video_messages").delete().eq("id", video.id);
     if (error) throw new Error(`removing the sample: ${error.message}`);
+    // Deleting it queued the file for the daily job; it is already gone.
+    if (asset?.asset_id) await admin.from("video_deletions").delete().eq("asset_id", asset.asset_id);
   }
 }
 

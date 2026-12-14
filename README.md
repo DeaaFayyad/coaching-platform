@@ -14,6 +14,33 @@ rule: a lapse is information, never a failing.
 **Demo video:** _to be added_ &nbsp;·&nbsp; **Live demo:** _to be added_
 
 <!-- screenshots -->
+## Screenshots
+
+Made-up people and numbers, captured by `npm run screenshots`. AI text comes from a stand-in and is labelled on screen; the
+video is a drawn sample clip.
+
+<img src="docs/screenshots/coach-today.png" alt="Coach Today screen: milestones, counts, and clients ranked by risk with the reasons" width="100%">
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/coach-inbox-brief.png" alt="Coach inbox: a check-in with a brief above the client's answers"></td>
+    <td width="50%"><img src="docs/screenshots/coach-client-progress.png" alt="One client's page: this week, then and now, requests and videos"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/coach-training-calendar.png" alt="Training calendar with sets for each muscle group"></td>
+    <td width="50%"><img src="docs/screenshots/coach-requests.png" alt="Requests: ready to review, waiting and reviewed"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="20%" valign="top"><img src="docs/screenshots/client-today.png" alt="Client Today screen: today's workout and a video review from the coach"></td>
+    <td width="20%" valign="top"><img src="docs/screenshots/client-workout.png" alt="Workout screen with last time's numbers"></td>
+    <td width="20%" valign="top"><img src="docs/screenshots/client-progress.png" alt="Progress: milestones, the goal, then and now"></td>
+    <td width="20%" valign="top"><img src="docs/screenshots/client-video-review.png" alt="Video review with a chart, captions and an approved summary"></td>
+    <td width="20%" valign="top"><img src="docs/screenshots/client-journal.png" alt="Notes for the coach, with the choice to keep one just for yourself"></td>
+  </tr>
+</table>
 
 ## What works, and how far it has been checked
 
@@ -124,7 +151,7 @@ All decisions, with the alternatives considered, are in [DECISIONS.md](DECISIONS
 | Tables with row-level security | **77 of 77** (203 policies, storage included) |
 | Pages / API route handlers | 53 / 7 |
 | Exercises created by the migrations | 105 (`npm run import:exercises` adds an open dataset) |
-| Lines of code, non-blank, tracked files | 47,724 app, 17,243 tests, 3,748 SQL, 3,670 scripts |
+| Lines of code, non-blank, tracked files | 47,746 app, 17,243 tests, 3,748 SQL, 3,931 scripts |
 
 Counted on 14/12/2026. Regenerate with `npm run facts`.
 
@@ -166,6 +193,7 @@ AI, video, email and the scheduled jobs are optional; [docs/setup.md](docs/setup
 | `npm run seed` / `seed:refresh` / `seed:reset` | demo data: create, move to today, start again |
 | `npm run demo:reset` | wipe and re-seed the public demo's own project ([docs/deploy-demo.md](docs/deploy-demo.md)) |
 | `npm run import:exercises` | add the open exercise library |
+| `npm run screenshots` / `record` | retake the pictures above / run the app with sample data for a screen recording ([docs/demo-script.md](docs/demo-script.md)) |
 | `npm run facts` | recount the numbers above |
 | `npm run licences` | regenerate [THIRD_PARTY.md](THIRD_PARTY.md) |
 | `npm run check:bundle` | prove no server secret reaches the browser |

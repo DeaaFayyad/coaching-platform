@@ -685,3 +685,12 @@ A real phone camera; a real mouse drag on the calendar; the production host. (`n
 **D-252 — First signed-in run of video check-ins (14/12/2026), and what it changed.** `e2e/coach-video.spec.ts` passes on the hosted database with the pretend provider. Two faults found and fixed: (1) deletions queued for a switched-off provider were never processed yet still filled the batch of 50, which could have stopped real Mux copies being deleted; they are now left out of the query. (2) Deleting a review left the client's reply with no page leading to it; the client's Reviews page now lists "Your recordings". The test skips itself on a server using real Mux, and the cleanup also removes the notifications, cost and AI records of test videos.
 
 **Known limit:** the watch position is saved on pause, one save at a time. Reloading within about 2 seconds of a second pause can resume from the earlier place.
+
+**D-253 — Made ready to be public (14/12/2026).** The licence is "all rights reserved, source available for portfolio review", because the app may be sold. Exercise pictures are off in production and the demo, since the dataset does not say who took them. The scheduled workflows run by hand only, so a fresh copy of the repository does nothing on its own.
+
+**D-254 — Public demo mode.** `DEMO_MODE=1` overrides the settings itself: stand-in AI and video, every outside key dropped, so a mistake in the host's variables cannot turn a real provider on. Sign-in is a button that only works for the seeded `.demo@example.com` accounts. Blocked actions are a list by name, with a test that each name exists. Sign-in, AI, video, upload and export limits are counted in the database by a keyed hash of the visitor, with an in-memory fallback.
+
+**D-255 — Stand-in AI output says what it is.** The mock filed its replies under the real model's name, so sample text was labelled as AI-written by a Claude model. It is now filed as `mock`, shown as "Sample AI text", and "Written with AI" appears on a video summary only when a model drafted it. The screenshots rely on this: nothing in them can pass for real model output.
+
+**D-256 — Screenshots and recording.** One script takes the pictures and, with `--serve`, runs the same app for a screen recording. It adds a sample video and a few requests and removes them afterwards. The Today picture starts below the safety flags, which quote a made-up client in distress.
+

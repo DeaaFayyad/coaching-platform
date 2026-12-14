@@ -24,6 +24,8 @@
     "check:bundle": "tsx scripts/check-bundle-secrets.ts",
     "licences": "tsx scripts/third-party.ts",
     "facts": "tsx scripts/facts.ts",
+    "screenshots": "tsx --env-file=.env.local scripts/screenshots.ts",
+    "record": "tsx --env-file=.env.local scripts/screenshots.ts --serve",
     "import:exercises": "tsx --env-file=.env.local scripts/import-exercises.ts",
     "ui:shots": "tsx --env-file=.env.local scripts/ui-shots.ts",
     "demo:cleanup": "tsx --env-file=.env.local scripts/demo-cleanup.ts",

@@ -13,6 +13,7 @@ import type { Database } from "../../src/lib/db/types";
 import { DEMO_UPLOADS } from "../../src/lib/demo/constants";
 import { createBucketStore, MOCK_BUCKET } from "../../src/lib/video/mock-store-supabase";
 import { realAccounts, resetProblem } from "./guard";
+import { seedSampleRequests } from "./sample-requests";
 import { seedSampleVideo } from "./sample-video";
 
 type Admin = SupabaseClient<Database>;
@@ -86,7 +87,8 @@ async function main() {
   const seed = spawnSync("npx", ["tsx", "scripts/seed/index.ts", "--reset"], { env, stdio: "inherit" });
   if (seed.status !== 0) throw new Error("The seed did not finish; the demo may be half empty. Run demo:reset again.");
 
-  console.log("Adding the sample video review ...");
+  console.log("Adding sample requests and a sample video review ...");
+  await seedSampleRequests(admin);
   await seedSampleVideo(admin, createBucketStore(admin, serviceKey));
   console.log("The demo is reset.");
 }

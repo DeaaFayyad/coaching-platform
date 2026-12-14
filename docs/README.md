@@ -8,6 +8,11 @@ Start with the [project README](../README.md).
 * [Deploying the public demo](deploy-demo.md): a separate project, demo mode, the daily reset and what it cannot stop.
 * [Moving the database to Sydney](move-to-sydney.md): a runbook for changing a Supabase project's region.
 
+## Showing it
+
+* [Demo video script](demo-script.md): shot list, narration and how to record safely.
+* [Screenshots](screenshots/): retaken with `npm run screenshots`.
+
 ## How it was designed
 
 * [DECISIONS.md](../DECISIONS.md): every significant choice, why, and what was not verified.

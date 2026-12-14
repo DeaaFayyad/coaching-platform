@@ -26,7 +26,7 @@ export interface WatchData {
   transcript: { status: string; language: string; vtt: string; source: string } | null;
   chapters: { id: string; startS: number; title: string; dataKind: DataMomentKind | null }[];
   comments: { id: string; tS: number; body: string; author: string; mine: boolean }[];
-  summary: { points: string[]; actions: string[] } | null;
+  summary: { points: string[]; actions: string[]; aiDrafted: boolean } | null;
   /** The viewer's own progress. */
   progress: { positionS: number; watchedS: number };
   /** For the sender: whether the other person has watched it. */
@@ -42,7 +42,7 @@ export async function loadWatch(db: Db, videoId: string, viewer: { id: string; n
     db.from("video_transcripts").select("status, language, vtt, source").eq("video_id", videoId).maybeSingle(),
     db.from("video_chapters").select("id, start_s, title, data_ref, source, approved").eq("video_id", videoId).order("start_s").limit(100),
     db.from("video_comments").select("id, t_s, body, author_id, author_role").eq("video_id", videoId).order("t_s").limit(200),
-    db.from("video_summaries").select("summary, action_items, approved_by_coach").eq("video_id", videoId).maybeSingle(),
+    db.from("video_summaries").select("summary, action_items, approved_by_coach, ai_insight_id").eq("video_id", videoId).maybeSingle(),
     db.from("video_views").select("viewer_id, watched_seconds, completed, last_position_s, last_viewed_at").eq("video_id", videoId).limit(5),
   ]);
   const mine = (views.data ?? []).find((v) => v.viewer_id === viewer.id);
@@ -67,7 +67,7 @@ export async function loadWatch(db: Db, videoId: string, viewer: { id: string; n
     chapters: (chapters.data ?? []).filter((c) => c.source === "coach" || c.approved).map((c) => ({ id: c.id, startS: Number(c.start_s), title: c.title, dataKind: ((c.data_ref as { kind?: DataMomentKind } | null)?.kind ?? null) })),
     comments: (comments.data ?? []).map((c) => ({ id: c.id, tS: Number(c.t_s), body: c.body, mine: c.author_id === viewer.id, author: c.author_id === viewer.id ? "You" : c.author_role === "coach" ? viewer.names.coach : viewer.names.client })),
     // Only what the coach has approved is shown here; a draft is edited in its own panel.
-    summary: summary.data?.approved_by_coach ? { points: strings(summary.data.summary), actions: strings(summary.data.action_items) } : null,
+    summary: summary.data?.approved_by_coach ? { points: strings(summary.data.summary), actions: strings(summary.data.action_items), aiDrafted: Boolean(summary.data.ai_insight_id) } : null,
     progress: { positionS: Number(mine?.last_position_s ?? 0), watchedS: Number(mine?.watched_seconds ?? 0) },
     seenByOther: other ? { watchedS: Number(other.watched_seconds), completed: other.completed, lastAt: other.last_viewed_at } : null,
   };

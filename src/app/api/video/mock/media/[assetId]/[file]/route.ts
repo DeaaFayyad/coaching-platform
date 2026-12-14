@@ -6,7 +6,7 @@ import { baseType } from "@/lib/video/rules";
 
 export const dynamic = "force-dynamic";
 
-const THUMBNAIL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#27272a"/><path d="M135 62l60 28-60 28z" fill="#a1a1aa"/></svg>`;
+const THUMBNAIL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#27272a"/><text x="160" y="34" font-family="sans-serif" font-size="15" fill="#a1a1aa" text-anchor="middle">Sample recording</text></svg>`;
 const PRIVATE = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
 /** "bytes=100-" and friends. Null for none; "bad" for one outside the file. */

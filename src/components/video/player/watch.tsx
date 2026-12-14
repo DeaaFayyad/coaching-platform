@@ -66,7 +66,7 @@ export function Watch({ data, label, side, canComment, children }: { data: Watch
                   </ul>
                 </div>
               ) : null}
-              <p className="text-xs text-muted-foreground">Written with AI from what was said, and checked by your coach.</p>
+              {data.summary.aiDrafted ? <p className="text-xs text-muted-foreground">Written with AI from what was said, and checked by your coach.</p> : null}
             </CardContent>
           </Card>
         ) : null}

@@ -22,7 +22,8 @@ const respond = (req: LlmRequest, body: unknown): LlmResponse => ({
   stopReason: "end",
   raw: [{ type: "text", text: JSON.stringify(body) }],
   usage: { inputTokens: 400, outputTokens: 120, cacheReadTokens: 0 },
-  model: req.model,
+  // Recorded as itself, so made-up text is never filed (or priced) under a real model's name.
+  model: "mock",
 });
 
 /** A few of the client's own words from the answers, copied exactly (the mock stands in for a model that quotes). */
@@ -37,8 +38,8 @@ function brief(req: LlmRequest): LlmResponse {
   const scales = arr<{ label: string; value: number; max: number }>(f.scales);
   const flags = arr<string>(f.safetyFlags);
   const everything = (req.messages.find((m) => m.role === "user") as { content: string }).content;
-  const wins = scales.filter((s) => s.value >= s.max * 0.7 && !/stress/i.test(s.label)).slice(0, 2).map((s) => `${s.label} was strong this week`);
-  const struggles = scales.filter((s) => (/stress/i.test(s.label) ? s.value >= s.max * 0.7 : s.value <= s.max * 0.4)).slice(0, 2).map((s) => (/stress/i.test(s.label) ? "Stress was running high" : `${s.label} was low`));
+  const wins = scales.filter((s) => s.value >= s.max * 0.7 && !/stress/i.test(s.label)).slice(0, 2).map((s) => `${s.label.replace(/ this week$/i, "")}: strong this week`);
+  const struggles = scales.filter((s) => (/stress/i.test(s.label) ? s.value >= s.max * 0.7 : s.value <= s.max * 0.4)).slice(0, 2).map((s) => (/stress/i.test(s.label) ? "Stress was running high" : `${s.label.replace(/ this week$/i, "")}: low this week`));
   return respond(req, {
     headline: `${name}'s check-in is in. Here is what stood out.`,
     wins: wins.length ? wins : ["Sent the check-in on time"],
@@ -134,7 +135,7 @@ function ask(req: LlmRequest): LlmResponse {
     stopReason: "tool_use",
     raw: [{ type: "tool_use", id: `mock_${req.messages.length}`, name, input }],
     usage: { inputTokens: 500, outputTokens: 60, cacheReadTokens: 0 },
-    model: req.model,
+    model: "mock",
   });
   if (!results) return call("getRiskRanking", { limit: 5 });
   const parsed = (() => {

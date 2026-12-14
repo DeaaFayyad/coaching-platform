@@ -19,7 +19,7 @@ export async function ClientVideos({ clientId, timeZone }: { clientId: string; t
       <CardContent>
         <ul className="grid gap-2 text-sm">
           {data.map((v) => (
-            <li key={v.id} className="flex items-center justify-between gap-2">
+            <li key={v.id} className="flex min-w-0 items-center justify-between gap-2">
               <Link href={`/coach/videos/${v.id}`} className="min-w-0 truncate font-medium underline-offset-4 hover:underline">
                 {v.title || (v.kind === "client_reply" ? (v.media === "audio" ? "Voice note" : "Video reply") : "Review")}
                 <span className="block text-xs font-normal text-muted-foreground">
