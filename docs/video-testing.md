@@ -5,10 +5,11 @@
 * `npm run check`: access rules (drafts invisible, no cross-client access), upload, signed webhooks, signed playback,
   deletion, retention, export, transcription fallback, the data guard's rules, watch progress, drafted summaries and
   their prompt-injection cases. All on the mock provider and an in-process database.
-* `npx playwright test e2e/coach-video.spec.ts`: record, publish, watch, reply, signed in, with a fake camera and
-  microphone. It needs the video migrations applied (`npm run db:migrate`), the demo data, and the server started with
-  `VIDEO_PROVIDER=mock`. It creates videos in that project; `npm run e2e:cleanup` removes them.
-  **It has not been run yet.**
+* `npx playwright test e2e/coach-video.spec.ts`: record, publish, watch, reply and delete, signed in, with a fake camera
+  and microphone. It needs the video tables (`npm run db:migrate`), the demo data and a server on the pretend provider. It
+  creates videos in that project; `npm run e2e:cleanup` removes them. Last passed 14/12/2026 (4 tests).
+  With Mux keys in `.env.local`, stop any running `npm run dev` first, so the test starts its own:
+  `VIDEO_PROVIDER=mock npx playwright test e2e/coach-video.spec.ts`. Against a server on real Mux it skips itself.
 
 ## What automation can't cover
 

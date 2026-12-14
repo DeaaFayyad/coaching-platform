@@ -32,7 +32,9 @@ test("the coach records, is stopped from showing another page, survives a failed
   await page.getByRole("link", { name: /Mia Thompson/ }).first().click();
   await page.waitForURL(/\/coach\/clients\/[0-9a-f-]{36}/);
   const clientUrl = new URL(page.url()).pathname;
-  await page.goto(`${clientUrl}/review`);
+  const studio = await page.goto(`${clientUrl}/review`);
+  // Real Mux shows in the page's security rules. This suite never uploads to it.
+  test.skip(Boolean(studio?.headers()["content-security-policy"]?.includes("mux.com")), "This server is using real Mux: start it with VIDEO_PROVIDER=mock.");
 
   const camera = page.getByText("Camera only", { exact: true });
   ready = await camera.waitFor({ timeout: 30_000 }).then(() => true, () => false);
@@ -60,7 +62,8 @@ test("the coach records, is stopped from showing another page, survives a failed
   await expect(page.getByText("You're leaving Mia's pages")).toBeVisible();
   await page.getByRole("button", { name: "Stay here" }).click();
   await page.getByRole("button", { name: "Resume" }).click();
-  await page.waitForTimeout(9000);
+  // Long enough that a place part-way through is worth resuming: the player ignores the first and last 5 seconds.
+  await page.waitForTimeout(17_000);
   await page.getByRole("button", { name: "Stop" }).click();
   await page.getByRole("heading", { name: "Check it, then send it" }).waitFor();
   await expectNoAxeViolations(page);
@@ -95,12 +98,14 @@ test("the client finds it on Today, watches with captions and transcript, picks 
   expect(await videoState(page, (v) => v.playbackRate)).toBe(1.5);
 
   await page.getByRole("tab", { name: "Transcript" }).click();
+  // The place is saved on pause, and saves go one at a time: wait for this one to reach the server before reloading.
+  const saved = page.waitForResponse((r) => Number(/"position_s":([\d.]+)/.exec(r.request().postData() ?? "")?.[1] ?? 0) > 5, { timeout: 30_000 });
   await page.getByRole("tabpanel").getByRole("listitem").nth(2).getByRole("button").click();
   await page.waitForTimeout(500);
   await videoState(page, (v) => v.pause());
   const left = await videoState(page, (v) => v.currentTime);
   expect(left).toBeGreaterThan(5);
-  await page.waitForTimeout(1500);
+  await saved;
   await page.reload();
   await expect.poll(() => videoState(page, (v) => v.currentTime), { timeout: 20_000 }).toBeGreaterThan(left - 3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -130,5 +135,36 @@ test("the coach is told, sees the reply and that the review was watched, then re
 
   await page.goto("/coach/engagement");
   await expect(page.getByText("Watched within 48 hours")).toBeVisible();
+
+  // Deleting the review through the app takes it off the client's page, and its address stops working.
+  await page.goto("/coach/clients");
+  await page.getByRole("link", { name: /Mia Thompson/ }).first().click();
+  await page.waitForURL(/\/coach\/clients\/[0-9a-f-]{36}/);
+  const clientPath = new URL(page.url()).pathname;
+  await page.getByRole("link", { name: /\[e2e\] Week review/ }).first().click();
+  await page.waitForURL(/\/coach\/videos\//);
+  const videoPath = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: "Delete video" }).click();
+  await page.getByRole("button", { name: "Delete it" }).click();
+  await page.waitForURL((url) => url.pathname === clientPath);
+  await expect(page.locator(`a[href="${videoPath}"]`)).toHaveCount(0);
+  await page.goto(videoPath);
+  await expect(page.locator('[aria-label^="Video player"]')).toHaveCount(0);
+  await context.close();
+});
+
+test("the client can still reach their reply once the review has gone, and remove it", async ({ browser }) => {
+  test.skip(!ready, "The review wasn't recorded.");
+  const { context, page } = await signedIn(browser, CLIENT_EMAIL, { width: 390, height: 844 }, "light");
+  await page.goto("/client/reviews");
+  const mine = page.getByRole("region", { name: "Your recordings" }).getByRole("link");
+  await expect(mine.first()).toBeVisible();
+  const before = await mine.count();
+  await expectNoAxeViolations(page);
+  await mine.first().click();
+  await page.getByRole("button", { name: "Delete video" }).click();
+  await page.getByRole("button", { name: "Delete it" }).click();
+  await page.waitForURL(/\/client\/reviews$/);
+  await expect(mine).toHaveCount(before - 1);
   await context.close();
 });

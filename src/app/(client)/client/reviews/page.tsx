@@ -1,4 +1,4 @@
-import { PlayIcon, VideoIcon } from "lucide-react";
+import { MicIcon, PlayIcon, VideoIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageBack } from "@/components/honest/page-back";
@@ -25,6 +25,8 @@ export default async function ReviewsPage() {
     .eq("status", "published")
     .order("published_at", { ascending: false })
     .limit(30);
+  // What the client has sent, listed here too: a reply outlives a deleted review, and they can always remove their own.
+  const { data: mine } = await supabase.from("video_messages").select("id, media, created_at").eq("client_id", ctx.client.id).eq("created_by", ctx.user.id).eq("kind", "client_reply").neq("status", "deleted").order("created_at", { ascending: false }).limit(30);
   // Thumbnails are signed like the video itself, and looked up as this client.
   const videos = await Promise.all(
     (data ?? []).map(async (v) => ({
@@ -72,6 +74,23 @@ export default async function ReviewsPage() {
           ))}
         </ul>
       )}
+      {mine?.length ? (
+        <section aria-labelledby="your-recordings" className="grid gap-2">
+          <h2 id="your-recordings" className="font-semibold">
+            Your recordings
+          </h2>
+          <ul className="grid gap-2 text-sm">
+            {mine.map((r) => (
+              <li key={r.id}>
+                <Link href={`/client/reviews/${r.id}`} className="flex min-h-11 items-center gap-2 rounded-lg border px-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+                  {r.media === "audio" ? <MicIcon className="size-4" aria-hidden /> : <VideoIcon className="size-4" aria-hidden />}
+                  Your {r.media === "audio" ? "voice note" : "video"}, {formatDateTime(r.created_at, ctx.profile.timezone)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

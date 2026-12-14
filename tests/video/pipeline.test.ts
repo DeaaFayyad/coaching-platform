@@ -277,6 +277,20 @@ describe("deleting", () => {
     expect(await providerModule.getMockProvider().getAsset(assetId)).toBeNull();
   });
 
+  it("never lets copies held by a switched-off provider hold up the ones it can delete", async () => {
+    await store.processVideoDeletions(100);
+    const { id } = await send();
+    await flush();
+    const assetId = (await assetOf(id)).asset_id!;
+    // Older rows for Mux, which has no keys here: they wait, without taking a place in the batch.
+    await db.query(`insert into public.video_deletions (provider, asset_id, created_at) select 'mux', 'waiting-' || n, now() - interval '1 day' from generate_series(1, 3) as n`);
+    await db.query(`delete from public.video_assets where video_id = $1`, [id]);
+    expect(await store.processVideoDeletions(1)).toEqual({ done: 1, failed: 0 });
+    expect(await providerModule.getMockProvider().getAsset(assetId)).toBeNull();
+    expect((await one<{ n: number }>(`select count(*)::int as n from public.video_deletions where asset_id like 'waiting-%' and done_at is null`)).n).toBe(3);
+    await db.query(`delete from public.video_deletions where asset_id like 'waiting-%'`);
+  });
+
   it("queues every provider copy when a client's account goes, however the rows are removed", async () => {
     const { id } = await send();
     await flush();

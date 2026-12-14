@@ -1,7 +1,8 @@
 /**
  * Removes what the Playwright suites leave behind in the project they ran against:
  *  - every coach request whose title starts "[e2e]" (and the answers and files sent to it), and
- *  - every video whose title starts "[e2e]", with the replies to it (the daily job then removes the provider's copies), and
+ *  - every video whose title starts "[e2e]", with the replies to it, their notifications and their cost and AI records (the
+ *    suite runs on the pretend video provider, so there is no hosted copy to remove), and
  *  - files in the session-media bucket whose workout no longer exists (a workout the suite started and discarded).
  * Nothing else is touched. Run with:  npm run e2e:cleanup   (add --dry to list without deleting)
  */
@@ -42,10 +43,29 @@ async function main() {
   if (videoError && videoError.code !== "PGRST205" && videoError.code !== "42P01") throw videoError;
   const videoIds = (videos ?? []).map((v) => v.id);
   console.log(`${videoIds.length} test video(s) and the replies to them${dry ? " (dry run)" : ""}`);
-  if (!dry && videoIds.length > 0) {
-    for (const column of ["parent_id", "id"]) {
-      const { error: delError } = await db.from("video_messages").delete().in(column, videoIds);
-      if (delError) throw delError;
+  if (videoIds.length > 0) {
+    const { data: replies, error: replyError } = await db.from("video_messages").select("id").in("parent_id", videoIds);
+    if (replyError) throw replyError;
+    const all = [...new Set([...videoIds, ...(replies ?? []).map((v) => v.id)])];
+    const { data: assets, error: assetError } = await db.from("video_assets").select("asset_id").eq("provider", "mock").in("video_id", all);
+    if (assetError) throw assetError;
+    const pretend = (assets ?? []).map((a) => a.asset_id).filter((a): a is string => !!a);
+    const { count, error: countError } = await db.from("notifications").select("id", { count: "exact", head: true }).in("data->>video_id", all);
+    if (countError) throw countError;
+    console.log(`  ${all.length - videoIds.length} more that are replies, ${count ?? 0} notification(s) about them`);
+    if (!dry) {
+      const steps = [
+        () => db.from("notifications").delete().in("data->>video_id", all),
+        () => db.from("video_cost_log").delete().in("video_id", all),
+        () => db.from("ai_insights").delete().in("subject_key", all.map((id) => `video:${id}`)),
+        () => db.from("video_messages").delete().in("id", all),
+        // Deleting the rows queued the pretend copies; they are only files in a test folder, so the queue entry goes too.
+        () => db.from("video_deletions").delete().eq("provider", "mock").in("asset_id", pretend),
+      ];
+      for (const step of steps) {
+        const { error: stepError } = await step();
+        if (stepError) throw stepError;
+      }
     }
   }
 

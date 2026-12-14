@@ -301,12 +301,15 @@ export async function applyWebhookEvent(event: WebhookEvent): Promise<void> {
 /** Provider copies still to remove. Runs straight after a delete, and again from the daily job for any that failed. */
 export async function processVideoDeletions(limit = 50): Promise<{ done: number; failed: number }> {
   const db = admin();
-  const { data } = await db.from("video_deletions").select("id, provider, upload_id, asset_id, attempts").is("done_at", null).order("created_at").limit(limit);
+  // Rows for a provider that is switched off right now stay queued, and are left out here so they never fill the batch.
+  const usable = ["mux", "mock"].filter((name) => providerFor(name));
+  if (usable.length === 0) return { done: 0, failed: 0 };
+  const { data } = await db.from("video_deletions").select("id, provider, upload_id, asset_id, attempts").is("done_at", null).in("provider", usable).order("created_at").limit(limit);
   let done = 0;
   let failed = 0;
   for (const row of data ?? []) {
     const provider = providerFor(row.provider);
-    if (!provider) continue; // keys for that provider are not set right now: leave it queued
+    if (!provider) continue;
     try {
       const assetId = row.asset_id ?? (row.upload_id ? await provider.assetIdForUpload(row.upload_id) : null);
       if (row.upload_id) await provider.cancelUpload(row.upload_id);
