@@ -53,6 +53,8 @@ next-env.d.ts
 seed-output*
 /screenshots/
 *.log
+# working screenshots from `npm run ui:shots`
+/docs/ui/
 
 # the mock video provider keeps recordings here (they are real recordings of real faces: never commit them)
 /.video-mock/

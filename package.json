@@ -2,6 +2,7 @@
   "name": "fitnessapp",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -22,6 +23,7 @@
     "jobs:daily": "npm run job:daily",
     "check:bundle": "tsx scripts/check-bundle-secrets.ts",
     "licences": "tsx scripts/third-party.ts",
+    "facts": "tsx scripts/facts.ts",
     "import:exercises": "tsx --env-file=.env.local scripts/import-exercises.ts",
     "ui:shots": "tsx --env-file=.env.local scripts/ui-shots.ts",
     "demo:cleanup": "tsx --env-file=.env.local scripts/demo-cleanup.ts",
