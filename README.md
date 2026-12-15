@@ -12,7 +12,6 @@ rule: a lapse is information, never a failing.
 
 **Status:** an MVP, still being built. It has not been deployed for real clients.
 
-<!-- demo-links: add the video and live demo addresses here -->
 **Demo video:** _to be added_ &nbsp;·&nbsp; **Live demo:** _to be added_
 
 <!-- screenshots -->
@@ -153,9 +152,9 @@ All decisions, with the alternatives considered, are in [DECISIONS.md](DECISIONS
 | Tables with row-level security | **77 of 77** (203 policies, storage included) |
 | Pages / API route handlers | 53 / 7 |
 | Exercises created by the migrations | 105 (`npm run import:exercises` adds an open dataset) |
-| Lines of code, non-blank, tracked files | 47,748 app, 17,243 tests, 3,748 SQL, 4,048 scripts |
+| Lines of code, non-blank, tracked files | 47,748 app, 17,243 tests, 3,748 SQL, 4,050 scripts |
 
-Counted on 14/12/2026. Regenerate with `npm run facts`.
+Counted on 15/12/2026. Regenerate with `npm run facts`.
 
 <!-- facts:end -->
 
@@ -195,7 +194,7 @@ AI, video, email and the scheduled jobs are optional; [docs/setup.md](docs/setup
 | `npm run seed` / `seed:refresh` / `seed:reset` | demo data: create, move to today, start again |
 | `npm run demo:reset` | wipe and re-seed the public demo's own project ([docs/deploy-demo.md](docs/deploy-demo.md)) |
 | `npm run import:exercises` | add the open exercise library |
-| `npm run screenshots` / `record` | retake the pictures above / run the app with sample data for a screen recording ([docs/demo-script.md](docs/demo-script.md)) |
+| `npm run screenshots` / `record` | retake the pictures above / run the app with sample data for a screen recording |
 | `npm run ai:smoke` / `video:smoke` | one real request to the model / to Mux; skips without keys and prints no secrets |
 | `npm run facts` | recount the numbers above |
 | `npm run licences` | regenerate [THIRD_PARTY.md](THIRD_PARTY.md) |
@@ -234,7 +233,6 @@ interface is ready for a real source. Details in [docs/setup.md](docs/setup.md).
 Spec-driven development with [Claude Code](https://claude.com/claude-code). I wrote the product briefs and made the product
 calls; Claude Code did the implementation, tests and browser checks from them, recording its choices in
 [DECISIONS.md](DECISIONS.md) and the plans ([PLAN.md](PLAN.md) onwards). Commits carry a co-author trailer.
-<!-- Edit this to match your experience: what you reviewed, tested or changed by hand. -->
 
 ## Licence
 

@@ -21,11 +21,11 @@
 - 6 phases, ~16–17 working days of effort. Cut order if tight: **f (themes) → d (weekly digest) → branding upload
   → habits.** Never cut RLS, the check-in inbox, or AI guardrails.
 
-### What I need from you (none of it blocks starting Phase 1)
+### What the build needs (none of it blocks starting Phase 1)
 
 | Need | When | Why / fallback |
 |---|---|---|
-| A **hosted Supabase project** (free tier, region `ap-southeast-2` Sydney): URL, anon key, service-role key, direct DB connection string | Before I can run the app or Playwright (end of Phase 1) | There is no Docker on this machine, so `supabase start` is unavailable. Without creds I can still write, typecheck, unit-test and RLS-test everything, but e2e tests will be written and **reported as unrun**. Alternative: install Docker Desktop and I'll use the Supabase CLI. |
+| A **hosted Supabase project** (free tier, region `ap-southeast-2` Sydney): URL, anon key, service-role key, direct DB connection string | Before the app or Playwright can run (end of Phase 1) | There is no Docker, so `supabase start` is unavailable. Without credentials everything can still be written, type-checked, unit-tested and RLS-tested, but e2e tests are **reported as unrun**. Alternative: Docker Desktop and the Supabase CLI. |
 | `ANTHROPIC_API_KEY` (+ choose `AI_MODEL`) | Phase 5 live verification | Mock AI mode (D-036) covers dev, demo and tests meanwhile. |
 | `RESEND_API_KEY` | Optional | Falls back to a console email provider; invite links are always shown to the coach to copy. |
 
@@ -58,8 +58,8 @@
 | @electric-sql/pglite | 0.5.14 | pg | 8.23.1 |
 
 **Stack verdict:** the stack as specified is right. Deviations, all logged: no Serwist (hand-written service
-worker, D-020), PGlite for RLS tests (D-005), npm (D-001). Several of these majors are newer than my training data,
-so at scaffold I will read the installed packages' docs/changelogs rather than rely on memory (e.g. Next 16's
+worker, D-020), PGlite for RLS tests (D-005), npm (D-001). Several of these majors are very new,
+so at scaffold the installed packages' docs and changelogs are read instead of relying on memory (e.g. Next 16's
 middleware → `proxy.ts` rename, async request APIs, no `next lint`).
 
 ---
@@ -308,7 +308,7 @@ Fixtures: coach A (clients A1, A2), coach B (client B1), an unlinked auth user, 
 
 **Per-phase definition of done:** lint + typecheck + tests green; RLS matrix extended for any new table; every new
 screen has loading/empty/error states, labels, focus states and dark-mode check; seed extended; one commit;
-5-line summary to you (works / cut / next).
+5-line summary (works / cut / next).
 
 ### Phase 1 — Foundations (size M, ~2.5 days)
 Scaffold (Next 16, Tailwind 4, shadcn, ESLint incl. a11y + `no-console`, Vitest, Playwright config, CI workflow,
@@ -416,7 +416,7 @@ rate-limit/budget/cache/fallback behaviour; import-boundary test for `lib/ai`.
 
 **Models:** `AI_MODEL` (required to enable AI) plus optional `AI_MODEL_FAST` for high-volume low-stakes calls
 (themes, risk reasons); falls back to `AI_MODEL`. Pricing table lives in `lib/ai/pricing.ts` and is marked as an
-estimate. Before writing the runner I'll consult current Anthropic SDK docs for tool-use/structured output.
+estimate. Current Anthropic SDK docs for tool use and structured output are checked before the runner is written.
 
 ---
 
@@ -550,7 +550,7 @@ inbox shortcuts. **Never cut:** RLS + tests, the check-in inbox, AI guardrails.
 | Risk | Mitigation |
 |---|---|
 | PGlite differs from Supabase's Postgres | Suite also targets real Postgres via `RLS_TEST_DATABASE_URL`; re-run on the hosted project once creds exist; storage/realtime verified in e2e |
-| Can't run the app until Supabase creds exist | Everything logic-heavy is testable without it; I'll flag clearly which results are unrun |
+| Can't run the app until Supabase creds exist | Everything logic-heavy is testable without it; unrun results are marked as such |
 | New major versions (Next 16, React 19.3, Tailwind 4, shadcn 4, Vitest 5) | Read installed docs at scaffold; pin exact versions; small spikes before committing to patterns |
 | Scope is large | Per-phase DoD, explicit cut order, deterministic features first, AI last |
 | LLM structured output flakiness | Forced tool-use + Zod + one retry + deterministic fallback |

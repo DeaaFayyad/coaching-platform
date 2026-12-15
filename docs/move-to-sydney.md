@@ -5,7 +5,7 @@ is, and a page makes between two and seven of them one after another. The speed 
 there are; this removes what each one costs. The README's setup already says to choose Sydney, so this is putting the project where
 it was meant to be.
 
-You do this part yourself: it creates a project in your Supabase account and changes your keys. Nothing below has been run against
+These steps are done by hand by whoever holds the Supabase account: they create a project and change keys. Nothing below has been run against
 a Sydney project, so the timings in step 8 are what to expect, not what was measured.
 
 ## What moves, and what does not
@@ -16,8 +16,8 @@ A Supabase project cannot change region in place. You create a second project in
   live-update setup, the demo people and their history (`npm run seed`), and the exercise library with its pictures
   (`npm run import:exercises -- --images`).
 * **Does not move:** anything entered by hand in the old project that is not in `supabase/migrations` or the seed: people who signed
-  up, real clients, uploaded photos and videos, the `[e2e]` test rows. Today the old project holds only the demo, so nothing is lost.
-  **If real people's data ever goes in before you move, stop and ask me first.** Moving it means copying the auth users (with their
+  up, real clients, uploaded photos and videos, the `[e2e]` test rows. With only demo data in the old project, nothing is lost.
+  **If real people's data has gone in, these steps are not enough.** Moving it means copying the auth users (with their
   passwords) as well as the tables and files, which is a different job, and Supabase's own backup-restore options depend on your plan.
 * **Everyone signs in again.** Sign-in cookies are named after the project, so the old ones stop working. Invite links minted by the
   old project do not work either; the seed makes a fresh one for Sam Rivera.
@@ -45,7 +45,7 @@ Keep a copy of the old file first (`cp .env.local .env.local.stockholm`; it is i
 
 In the new project's **Authentication → URL Configuration**, add `http://localhost:3000/auth/callback` to *Redirect URLs* and, when
 you have a live address, `<that address>/auth/callback`. Look at the old project's **Authentication → Sign In / Providers → Email**
-and **SMTP Settings** and set the new ones the same (*Confirm email*, and your own SMTP provider if you added one). Leave *Allow new
+and **SMTP Settings** and set the new ones the same (*Confirm email*, and any custom SMTP provider). Leave *Allow new
 users to sign up* on: coaches register that way, and a direct sign-up gets no profile and so no access.
 
 ### 5. Build the database
@@ -54,7 +54,7 @@ users to sign up* on: coaches register that way, and a direct sign-up gets no pr
 npm run db:migrate
 ```
 
-You should see one "Applying …" line per migration, 29 of them, ending in "Applied 29 migration(s)." This also creates the buckets
+You should see one "Applying …" line per migration, ending in "Applied N migration(s)." This also creates the buckets
 `progress-photos`, `message-attachments`, `branding`, `session-media`, `exercise-images` and `request-media`.
 
 ### 6. Fill it
@@ -88,7 +88,7 @@ LOAD_BASE_URL=http://localhost:3101 npm run load:times
 ```
 
 Compare with D-208 (coach Today 0.8 s to first byte and 1.8 s to largest content; client Today 0.45 s and 2.0 s; workout screen
-0.44 s and 2.1 s). Each database call should drop from about 400 ms to a few tens of milliseconds from your laptop, and less from a
+0.44 s and 2.1 s). Each database call should drop from about 400 ms to a few tens of milliseconds from Australia, and less from a
 host in Sydney. `scripts/profile-page.ts` and the `PERF_LOG` log (`src/lib/supabase/perf.ts`) show the per-call times.
 
 ### 9. The host

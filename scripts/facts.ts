@@ -1,19 +1,20 @@
 /**
- * npm run facts: numbers about this repository, counted from the repository itself, written into README.md and
- * docs/resume-facts.md between the `facts:start` and `facts:end` comments. Nothing there is typed by hand.
+ * npm run facts: numbers about this repository, counted from the repository itself, written between the `facts:start`
+ * and `facts:end` comments in README.md, and in any note under private-notes/ that has them. Nothing there is typed by hand.
  *
  * It runs the whole test suite to count tests, and stops if anything fails, so a count is never published from a red run.
  * No keys, hosted database or network are needed: the table counts come from the real migrations applied in-process.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { createTestDb } from "../tests/rls/harness";
 import { formatDMY, localDate } from "../src/lib/format/au";
 import { listMigrations } from "./lib/migrations";
 
-const TARGETS = ["README.md", "docs/resume-facts.md"];
+/** Local notes that git ignores, so the folder is usually not there. */
+const PRIVATE_DIR = "private-notes";
 const START = "<!-- facts:start (written by `npm run facts`; do not edit) -->";
 const END = "<!-- facts:end -->";
 
@@ -127,7 +128,8 @@ async function main() {
     END,
   ].join("\n");
 
-  for (const target of TARGETS) {
+  const notes = existsSync(PRIVATE_DIR) ? readdirSync(PRIVATE_DIR).filter((f) => f.endsWith(".md")).map((f) => join(PRIVATE_DIR, f)) : [];
+  for (const target of ["README.md", ...notes.filter((f) => readFileSync(f, "utf8").includes(START))]) {
     const text = readFileSync(target, "utf8");
     const from = text.indexOf(START);
     const to = text.indexOf(END);

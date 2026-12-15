@@ -61,3 +61,6 @@ seed-output*
 
 # temporary files macOS video tools leave behind
 *.sb-*
+
+# Personal notes, kept on this machine only
+private-notes/

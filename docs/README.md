@@ -8,12 +8,9 @@ Start with the [project README](../README.md).
 * [Deploying the public demo](deploy-demo.md): a separate project, demo mode, the daily reset and what it cannot stop.
 * [Moving the database to Sydney](move-to-sydney.md): a runbook for changing a Supabase project's region.
 
-## Showing it
+## Screenshots
 
-* [Demo video script](demo-script.md): shot list, narration and how to record safely.
 * [Screenshots](screenshots/): retaken with `npm run screenshots`.
-* [Verified facts](resume-facts.md): counted numbers, and what may and may not be claimed.
-* [Resume bullets and interview notes](resume-bullets.md).
 
 ## How it was designed
 
@@ -24,7 +21,6 @@ Start with the [project README](../README.md).
 
 ## Trust and safety
 
-* [Public-readiness audit](public-readiness.md): secrets, personal data, exposure and licences.
 * [Video privacy](video-privacy.md): processors, signed links, retention and deletion.
 * [Exercise data](exercise-data.md): where it comes from and why its pictures are off in production.
 * [Testing video](video-testing.md): the automated test and the manual device checklist.

@@ -164,7 +164,7 @@ signed private playback, the data guard, deletion and retention, captions.
 
 | Question | Default |
 |---|---|
-| Is storing client video in the United States (Mux) acceptable? | Build it; put it in "Before you launch" for your advice |
+| Is storing client video in the United States (Mux) acceptable? | Build it; disclose it in "Before you launch" and get legal advice |
 | Action items: requests, habits, or a new Task record? | Request or habit |
 | May a client reply without a review to reply to? | Only to a review or a form-video request |
 | Monthly minutes per coach | 600 |
@@ -182,9 +182,9 @@ Not built yet:
 * Remembering, after a reload, which action items were already sent as requests or habits.
 * Drafted notes for client replies, and for talks longer than about 20 minutes beyond what fits.
 
-## 14. Mux keys to create (when you want real video)
+## 14. Mux keys (for real video)
 
-You add these to `.env.local` and Vercel yourself; never paste them into chat.
+They go in `.env.local` and the host's environment settings, and nowhere else.
 
 1. Sign up at mux.com and use a **Development** environment first.
 2. Settings → Access Tokens → new token with Mux Video read and write: `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`.
