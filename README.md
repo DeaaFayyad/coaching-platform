@@ -1,5 +1,5 @@
 # FitnessApp
-
+**Live Demo:** https://coaching-platform-ashen.vercel.app/
 [![CI](https://github.com/DeaaFayyad/coaching-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/DeaaFayyad/coaching-platform/actions/workflows/ci.yml)
 
 A coaching platform for online fitness coaches and personal trainers. A coach's week is usually spread across
