@@ -1,5 +1,4 @@
 # FitnessApp
-**Live Demo:** https://coaching-platform-ashen.vercel.app/
 
 
 [![CI](https://github.com/DeaaFayyad/coaching-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/DeaaFayyad/coaching-platform/actions/workflows/ci.yml)
@@ -12,7 +11,7 @@ rule: a lapse is information, never a failing.
 
 **Status:** an MVP, still being built. It has not been deployed for real clients.
 
-**Demo video:** _to be added_ &nbsp;·&nbsp; **Live demo:** _to be added_
+**Live Demo:** https://coaching-platform-ashen.vercel.app/
 
 <!-- screenshots -->
 ## Screenshots
